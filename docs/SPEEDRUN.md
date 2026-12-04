@@ -39,8 +39,11 @@ Then do the printed `setup_steps` in order:
    `adventure skim` command. On `scene_required`, fill `scene` from its private `source_span` and run it
    again. (Skipped when the cached prep already accepted the opening.)
 3. Start with the character: the printed `start --db $RUN/kit.sqlite --sheet <pc.json>` command.
-4. Optional: record each line the player saw during setup (the landing line, the ready line):
-   save it to a file and run `speedrun.py record --run-dir $RUN --spoken-file <file>`.
+4. When Kit's ready line asks for Yes, the scripted player says it: `prepare` with
+   `--action-file $RUN/yes.txt` (written by `init`). The opening it returns is still setup.
+5. Record each line the player saw during setup (landing line, ready line, opening): save it to a file
+   (or keep Kit's JSON output) and run `speedrun.py record --run-dir $RUN --spoken-file <file>`.
+   Setup ends at your first `next`.
 
 A fixture room instead of a book (engineering only): `init --room <room.json> --sheet <pc.json> ...`
 mounts the room and prepares its opening; complete that opening (`setup_steps` has the command), then
@@ -66,6 +69,15 @@ record its `spoken`.
 
 Then `next` again. If the player saw something you had to say yourself (for example after a hand
 ruling), write that text to a file and record that file.
+
+**Rolls.** The key holds only the player's actions, not dice. When a recorded line has Kit asking for a
+roll (a `Kit:` line such as `Roll Perception for it.`), the next `next` prints the scripted player's
+roll total instead of the next key line: a d20 (seeded, `init --seed`, default 1) plus the sheet's
+bonus for that skill, ability, save or initiative. `init --rolls high` uses 15 plus the bonus;
+`--rolls 12` always answers 12. Prepare that total like any player message and record it; it is timed
+like a turn and shown in the transcript as a roll. If Kit called a roll the harness missed, run
+`next --roll <skill>` (or `--roll d20`); if it saw a roll that was not called, `next --no-roll`. At
+most three roll answers are given per key step.
 
 ## When you are stuck: nudge
 
@@ -119,10 +131,11 @@ Written by the book factory (one per book, kept outside the repo). The harness n
  "ending": "what reaching the end looks like (any JSON)"}
 ```
 
-Any other field is kept and ignored. The ending counts as reached when the step marked
-`"ending": true` is recorded, or the last step if none is marked.
+The book factory's names work too: `intent` for `say`, `expected_dm` for `expect`, and a step's
+`check` is shown in the report. Any other field is kept and ignored. The ending counts as reached
+when the step marked `"ending": true` is recorded, or the last step if none is marked.
 
 ## Self-test
 
-`python3 -m unittest tests.test_speedrun_harness -q` drives init, next, record, nudge, continue and
-report on a synthetic fixture room with a canned decision (`tests/fixtures/speedrun/`), no model.
+`python3 -m unittest tests.test_speedrun_harness -q` drives init, next, record, rolls, nudge, continue
+and report on a synthetic fixture room with a canned decision (`tests/fixtures/speedrun/`), no model.

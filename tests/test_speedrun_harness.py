@@ -117,8 +117,8 @@ class SpeedrunHarnessTests(unittest.TestCase):
             code = speedrun.main([str(a) for a in argv] + ['--run-dir', str(self.run_dir)])
         return code, out.getvalue().strip()
 
-    def init(self, mode):
-        code, out = self.sr('init', '--room', ROOM, '--key', KEY, '--sheet', SHEET, '--mode', mode)
+    def init(self, mode, *extra):
+        code, out = self.sr('init', '--room', ROOM, '--key', KEY, '--sheet', SHEET, '--mode', mode, *extra)
         self.assertEqual(code, 0, out)
         reply = json.loads(out)
         self.assertEqual(reply['stage'], 'speedrun_ready')
@@ -128,8 +128,8 @@ class SpeedrunHarnessTests(unittest.TestCase):
     def spoken(self, path):
         return speedrun.read_spoken(path)['spoken']
 
-    def test_full_loop_on_fixture_room_with_cap_breach_and_nudge(self):
-        self.init('nudged')
+    def test_full_loop_on_fixture_room_with_cap_breach_roll_and_nudge(self):
+        self.init('nudged', '--rolls', '14')
         host = FakeHost(self.run_dir)
         silent = 0
         opening = host.opening()
@@ -146,16 +146,18 @@ class SpeedrunHarnessTests(unittest.TestCase):
         code, out = self.sr('record', '--spoken-file', result)
         self.assertEqual(code, 0, out)
         self.assertEqual(json.loads(out)['elapsed_s'], 12.0)
+        called = json.loads(out)['roll_called']
 
-        self.assertEqual(self.sr('next')[1], '14')
+        # Kit called the roll (detected from its line) or the host names it: the player answers 14.
+        self.assertEqual(self.sr('next', *([] if called else ['--roll', 'perception']))[1], '14')
         self.clock.t += 100  # a slow turn: over the 90 s cap
         result = host.turn()
         silent += not self.spoken(result)
         self.assertTrue(json.loads(self.sr('record', '--spoken-file', result)[1])['over_cap'])
 
-        self.assertEqual(self.sr('next')[1], 'I search the rubble in the south corner.')
+        self.assertEqual(self.sr('next', '--no-roll')[1], 'I search the rubble in the south corner.')
         self.clock.t += 60
-        code, out = self.sr('nudge', '--kind', 'missing_link', '--reason', 'no exit to the rubble pile')
+        code, out = self.sr('nudge', '--kind', 'missing_link', '--reason', 'no way to the rubble pile')
         self.assertEqual(code, 0, out)
         self.assertFalse(json.loads(out)['run_ended'])
         self.clock.t += 50  # the cap restarted at the nudge: 50 s is inside it
@@ -166,8 +168,7 @@ class SpeedrunHarnessTests(unittest.TestCase):
         code, out = self.sr('report')
         self.assertEqual(code, 0, out)
         report = json.loads((self.run_dir / 'report.json').read_text(encoding='utf-8'))
-        self.assertEqual(report['steps_reached'], 3)
-        self.assertEqual(report['steps_total'], 5)
+        self.assertEqual((report['steps_reached'], report['roll_answers'], report['steps_total']), (2, 1, 3))
         self.assertFalse(report['ending_reached'])
         self.assertEqual(report['nudges_by_kind'], {'missing_link': 1})
         expected = {'cap': 1, 'missing_link': 1}
@@ -179,16 +180,22 @@ class SpeedrunHarnessTests(unittest.TestCase):
         self.assertEqual(report['setup']['seconds'], 20.0)
         self.assertFalse(report['setup']['over_cap'])
         nudge = [f for f in report['failures'] if f.get('type') == 'nudge'][0]
-        self.assertEqual(nudge['step'], 3)
+        self.assertEqual(nudge['step'], 2)
         self.assertEqual(nudge['player_line'], 'I search the rubble in the south corner.')
         self.assertTrue(nudge['last_kit_output'])
         self.assertEqual(report['transcript'][2]['nudges'], [nudge['id']])
-        self.assertEqual([r['say'] for r in report['transcript']],
-                         ['I look closely at the tapestry.', '14', 'I search the rubble in the south corner.'])
+        self.assertEqual([(r['step'], r['say']) for r in report['transcript']],
+                         [(1, 'I look closely at the tapestry.'), (1, '14'),
+                          (2, 'I search the rubble in the south corner.')])
+        self.assertEqual(report['transcript'][1]['roll']['total'], 14)
+        self.assertEqual(report['transcript'][2]['expect'],
+                         'The rubble gives up what it hides, or Kit calls a check.')
         self.assertTrue(report['setup_spoken'][0]['spoken'])
         md = (self.run_dir / 'report.md').read_text(encoding='utf-8')
-        self.assertIn('NOT FINISHED: 3 of 5 steps recorded', md)
+        self.assertIn('NOT FINISHED: 2 of 3 steps recorded', md)
         self.assertIn('### 1. Player: "I look closely at the tapestry."', md)
+        self.assertIn('### 1 (roll perception: fixed). Player: "14"', md)
+        self.assertIn('*Key check:* Intelligence (Investigation)', md)
         self.assertIn('missing_link', md)
         for record in report['transcript']:
             self.assertNotIn('dm_only', json.dumps(record))  # only spoken is kept, not the packet
@@ -200,7 +207,7 @@ class SpeedrunHarnessTests(unittest.TestCase):
         self.assertTrue(json.loads(out)['run_ended'])
         self.assertEqual(self.sr('next')[1], 'DONE')
         said = self.run_dir / 'said.txt'
-        said.write_text('Kit: Roll Perception for it.\n', encoding='utf-8')
+        said.write_text('Narrator: Dust settles.\nKit: What now?\n', encoding='utf-8')
         self.assertEqual(self.sr('record', '--spoken-file', said)[0], 2)  # the run is over
         code, out = self.sr('continue')
         self.assertEqual(json.loads(out)['open_step'], 1)
@@ -212,8 +219,7 @@ class SpeedrunHarnessTests(unittest.TestCase):
                 break
             lines.append(line)
             self.assertEqual(self.sr('record', '--spoken-file', said)[0], 0)
-        self.assertEqual(lines, ['14', 'I search the rubble in the south corner.', '15',
-                                 'I go to the oak door and pull it open.'])
+        self.assertEqual(lines, ['I search the rubble in the south corner.', 'I go to the oak door and pull it open.'])
         self.sr('report')
         report = json.loads((self.run_dir / 'report.json').read_text(encoding='utf-8'))
         self.assertTrue(report['ending_reached'])
@@ -222,6 +228,33 @@ class SpeedrunHarnessTests(unittest.TestCase):
         self.assertEqual(report['failures_by_kind'], {'hang': 1})
         self.assertEqual(report['verdict'], 'ENDING REACHED with 1 failure(s)')
         self.assertEqual(report['key_ending']['area'], 'cellar')
+
+    def test_roll_calls_get_scripted_roll_answers(self):
+        self.init('nudged')  # seeded d20 plus the sheet's bonus
+        self.assertEqual(self.sr('next')[1], 'I look closely at the tapestry.')
+        said = self.run_dir / 'said.txt'
+        said.write_text('Narrator: The cloth stirs.\nKit: Roll Perception for it.\n', encoding='utf-8')
+        out = json.loads(self.sr('record', '--spoken-file', said)[1])
+        self.assertEqual(out['roll_called'], 'perception')
+        first = self.sr('next')[1]
+        state = speedrun.load(self.run_dir)
+        roll = state['open']['roll']
+        self.assertEqual((roll['skill'], roll['bonus']), ('perception', 4))  # tests/fixtures/characters/nik.json
+        self.assertEqual(int(first), roll['d20'] + 4)
+        self.assertTrue(1 <= roll['d20'] <= 20)
+        self.assertEqual(roll['d20'], speedrun.roll_answer({'seed': 1, 'rolls_made': 0, 'sheet': None},
+                                                           {'skill': None})['d20'])  # the same seed, the same die
+        for _ in range(speedrun.MAX_ROLLS_PER_STEP):  # Kit keeps asking: at most three answers per step
+            self.sr('record', '--spoken-file', said)
+            line = self.sr('next')[1]
+        self.assertEqual(line, 'I search the rubble in the south corner.')
+        self.assertEqual(speedrun.roll_call('Kit: Give me a Dexterity saving throw.'),
+                         {'skill': 'dexterity', 'save': True, 'line': 'Kit: Give me a Dexterity saving throw.'})
+        self.assertIsNone(speedrun.roll_call('Narrator: Thunder rolls; a roll of drums answers.'))
+        self.assertEqual(speedrun.roll_call('Kit: Roll it.')['skill'], None)
+        self.assertIsNone(speedrun.roll_call('Kit: You roll Perception: 18.'))  # a result read back
+        self.assertEqual(speedrun._modifier(SHEET, {'skill': 'dexterity', 'save': True}), 2)
+        self.assertEqual(speedrun._modifier(SHEET, {'skill': 'sleight of hand'}), 7)
 
     def test_slow_setup_silent_turn_and_out_of_order_calls(self):
         self.init('nudged')
@@ -258,9 +291,9 @@ class SpeedrunHarnessTests(unittest.TestCase):
             'spoken': 'Kit: Roll Perception, DC 15. Then check turn_id.', 'turn_id': 't1',
             'timing': {'room_manifest': {'dm_only': 'secret'}}}) + '\n', encoding='utf-8')
         self.assertEqual(self.sr('record', '--spoken-file', mixed, '--note', 'by hand')[0], 0)
-        self.assertEqual(self.sr('next')[1], '14')
+        self.assertEqual(self.sr('next', '--no-roll')[1], 'I search the rubble in the south corner.')
         said = self.run_dir / 'said.txt'
-        said.write_text('Kit: Fourteen. Nothing you can be sure of.', encoding='utf-8')
+        said.write_text('Kit: Nothing you can be sure of.', encoding='utf-8')
         self.sr('record', '--spoken-file', said)
         state = speedrun.load(self.run_dir)
         self.assertEqual(state['records'][0]['spoken'], 'Kit: Roll Perception, DC 15. Then check turn_id.')
@@ -277,18 +310,21 @@ class SpeedrunHarnessTests(unittest.TestCase):
         self.assertEqual(report['failures_by_kind'], {'leak': 1})
         self.assertIn('*Host note:* by hand', (self.run_dir / 'report.md').read_text(encoding='utf-8'))
 
-    def test_key_reader_is_tolerant_of_extra_fields_and_string_steps(self):
+    def test_key_reader_reads_both_key_styles_and_ignores_extra_fields(self):
         key, steps = speedrun.read_key(KEY)
-        self.assertEqual(len(steps), 5)
-        self.assertEqual(steps[3], {'say': '15'})
-        self.assertEqual(steps[2]['beat'], 'search')
-        self.assertTrue(steps[4]['ending'])
+        self.assertEqual(len(steps), 3)
+        self.assertEqual(steps[1]['say'], 'I search the rubble in the south corner.')  # from intent
+        self.assertEqual(steps[1]['expect'], 'The rubble gives up what it hides, or Kit calls a check.')
+        self.assertEqual(steps[2], {'say': 'I go to the oak door and pull it open.', 'expect': None})
         self.assertIn('extra_top_level_field', key)
         bad = self.run_dir.parent / 'bad.json'
         for body in ({'ending': 'x'}, {'speedrun_path': []}, {'speedrun_path': [{'expect': 'no line'}]}):
             bad.write_text(json.dumps(body), encoding='utf-8')
             with self.assertRaises(speedrun.HarnessError):
                 speedrun.read_key(bad)
+        marked = self.run_dir.parent / 'marked.json'
+        marked.write_text(json.dumps({'speedrun_path': ['a', {'say': 'b', 'ending': True}, 'c']}), encoding='utf-8')
+        self.assertTrue(speedrun.read_key(marked)[1][1]['ending'])
 
     def test_harness_parses_as_python_3_8(self):
         path = ROOT / 'tools' / 'speedrun.py'

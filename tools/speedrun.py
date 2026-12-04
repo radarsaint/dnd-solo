@@ -16,12 +16,17 @@ lines, times each turn, and keeps the failure log. Caps: setup (init until the f
 each turn (``next`` until ``record``) 90 s. A cap breach, a turn the player saw nothing for, and every
 nudge are failures. In strict mode the first nudge ends the run.
 
+When Kit's recorded line calls for a roll, the next ``next`` is the scripted player's roll total
+(seeded d20 plus the sheet's bonus) instead of the next key line.
+
 The key (from the book factory) needs only ``speedrun_path: [{"say": str, "expect": ...}]`` and
-``ending``; any other field is kept and ignored. Stdlib only, Python 3.8+.
+``ending`` (``intent``/``expected_dm`` are read too); any other field is kept and ignored. Stdlib only,
+Python 3.8+.
 """
 import argparse
 import json
 import os
+import random
 import re
 import shlex
 import shutil
@@ -37,6 +42,16 @@ SETUP_CAP_S = 180.0
 TURN_CAP_S = 90.0
 NUDGE_KINDS = ('missing_link', 'unclear_rule', 'hang', 'wrong_ruling', 'leak', 'other')
 MODES = ('strict', 'nudged')
+SAY_KEYS = ('say', 'intent', 'player', 'line', 'text')
+EXPECT_KEYS = ('expected_dm', 'expected')
+MAX_ROLLS_PER_STEP = 3  # roll answers the scripted player gives inside one key step
+SKILLS = ('acrobatics', 'animal handling', 'arcana', 'athletics', 'deception', 'history', 'insight',
+          'intimidation', 'investigation', 'medicine', 'nature', 'perception', 'performance', 'persuasion',
+          'religion', 'sleight of hand', 'stealth', 'survival')
+ABILITIES = {'strength': 'str', 'dexterity': 'dex', 'constitution': 'con', 'intelligence': 'int',
+             'wisdom': 'wis', 'charisma': 'cha'}
+ROLL_WORD = re.compile(r'\b(?:roll|check|save|saving throw)\b', re.I)
+ROLL_SUBJECT = re.compile(r'\b(%s|%s|initiative)\b' % ('|'.join(SKILLS), '|'.join(ABILITIES)), re.I)
 KEEP_OUTPUT = 4000  # characters of an attached raw output kept in the failure log
 # What the player must never see, checked on every recorded line: rules numbers, host tool talk.
 LEAKS = [re.compile(p, re.I) for p in (r'\bDC\s*(?:is|of|was|=|:)?\s*\d+', r'\bAC\s*(?:is|of|=|:)?\s*\d+',
@@ -56,7 +71,8 @@ class HarnessError(Exception):
 # ---- the key -----------------------------------------------------------------------------
 
 def read_key(path):
-    """The speedrun key: a list of steps, each {"say", "expect", ...}. Extra fields are kept."""
+    """The speedrun key: a list of steps, each {"say", "expect", ...}. Extra fields are kept. The book
+    factory's names are read too: "intent" for say, "expected_dm" for expect."""
     try:
         key = json.loads(Path(path).read_text(encoding='utf-8'))
     except (OSError, ValueError) as exc:
@@ -72,11 +88,13 @@ def read_key(path):
             item = {'say': item}
         if not isinstance(item, dict):
             raise HarnessError('speedrun_path step %d is not an object' % n)
-        say = next((item[k] for k in ('say', 'player', 'line', 'text') if isinstance(item.get(k), str)), None)
+        say = next((item[k] for k in SAY_KEYS if isinstance(item.get(k), str)), None)
         if not say or not say.strip():
             raise HarnessError('speedrun_path step %d has no "say" line' % n)
         step = dict(item)
         step['say'] = say.strip()
+        if 'expect' not in step:
+            step['expect'] = next((item[k] for k in EXPECT_KEYS if k in item), None)
         steps.append(step)
     return key, steps
 
@@ -183,6 +201,7 @@ def cmd_init(args):
         'path': steps, 'cursor': 0, 'open': None, 'records': [], 'failures': [],
         'setup': {'kit_seconds': None, 'closed_at': None, 'seconds': None, 'over_cap': False, 'spoken': []},
         'ended': False, 'end_reason': None, 'strict_stop': None, 'ending_reached': False,
+        'rolls': args.rolls, 'seed': args.seed, 'rolls_made': 0, 'pending_roll': None,
     }
     cmds = commands(state)
     kit_q = 'cd %s && python3 -m runtime.kit_agent' % _q(REPO)
@@ -205,7 +224,12 @@ def cmd_init(args):
                             run / 'setup' / 'skim_request.json', run / 'skim.json', kit_q, _q(db),
                             _q(run / 'skim.json')))
         todo.append('Start with the character: %s start --db %s --sheet %s' % (kit_q, _q(db), sheet_arg))
-        todo.append('Record each line the player saw during setup (optional): ' + cmds['record'])
+        (run / 'yes.txt').write_text('Yes.\n', encoding='utf-8')
+        todo.append('When Kit says to say Yes, the player says it: %s prepare --one-pass --db %s --action-file %s '
+                    '> %s 2>&1 (still setup), then record that file.' % (
+                        kit_q, _q(db), _q(run / 'yes.txt'), _q(run / 'c.json')))
+        todo.append('Record each line the player saw during setup (landing line, ready line, opening): '
+                    + cmds['record'])
         todo.append('Then the first player line: ' + cmds['next'])
         summary = {'table_line': result.get('table_line'), 'cached': result.get('cached'),
                    'skim_status': result.get('skim_status'), 'index_complete': result.get('index_complete'),
@@ -252,6 +276,59 @@ def _close_setup(state):
               reason='setup took %.0f s (cap %.0f s)' % (setup['seconds'], state['caps']['setup_s']))
 
 
+def roll_call(spoken):
+    """The roll Kit asked the player for in a recorded line, or None. Only Kit's own lines count
+    ("Kit: Roll Perception for it."); a sentence with a number is a result, not a call.
+    Returns {"skill": name or None, "save": bool, "line": ...}."""
+    for line in reversed((spoken or '').splitlines()):
+        if not line.startswith('Kit:'):
+            continue
+        for sentence in re.split(r'(?<=[.!?])\s+', line[4:]):
+            if re.search(r'\d|\byou (?:roll|rolled|got)\b', sentence, re.I):
+                continue  # a result being read back ("You roll Perception: 18."), not a call
+            if ROLL_WORD.search(sentence):
+                found = ROLL_SUBJECT.search(sentence)
+                return {'skill': found.group(1).lower() if found else None,
+                        'save': bool(re.search(r'\bsav(?:e|ing throw)\b', sentence, re.I)), 'line': line}
+    return None
+
+
+def _modifier(sheet, call):
+    """The PC's bonus for a called roll, from a character_sheet_v1 file (0 when unknown)."""
+    try:
+        data = json.loads(Path(sheet).read_text(encoding='utf-8')) if sheet else {}
+    except (OSError, ValueError):
+        data = {}
+    skill = (call or {}).get('skill')
+    if not skill or not isinstance(data, dict):
+        return 0
+    if skill == 'initiative':
+        value = data.get('initiative')
+    elif skill in ABILITIES:
+        abbr = ABILITIES[skill]
+        value = (data.get('saving_throws') or {}).get(abbr) if call.get('save') else None
+        if value is None:
+            score = (data.get('abilities') or {}).get(abbr)
+            value = (score - 10) // 2 if isinstance(score, int) else 0
+    else:
+        value = (data.get('skills') or {}).get(skill.replace(' ', '_'))
+    return value if isinstance(value, int) else 0
+
+
+def roll_answer(state, call):
+    """The scripted player's answer to a roll: a total (d20 + the sheet's bonus) by the run's policy."""
+    policy = state.get('rolls', 'seeded')
+    count = state.get('rolls_made', 0)
+    bonus = _modifier(state.get('sheet'), call)
+    if policy == 'seeded':
+        d20 = random.Random('%s:%d' % (state.get('seed', 1), count)).randint(1, 20)
+    elif policy == 'high':
+        d20 = 15
+    else:
+        return {'skill': (call or {}).get('skill'), 'd20': None, 'bonus': None, 'total': int(policy)}
+    return {'skill': (call or {}).get('skill'), 'd20': d20, 'bonus': bonus, 'total': d20 + bonus}
+
+
 def cmd_next(args):
     state = load(args.run_dir)
     run = Path(state['run_dir'])
@@ -267,6 +344,26 @@ def cmd_next(args):
             step['index'] + 1, now() - step['issued_at']), file=sys.stderr)
         return 0
     _close_setup(state)
+    call = state.get('pending_roll')
+    if args.roll:
+        call = {'skill': None if args.roll == 'd20' else args.roll.lower(), 'save': False, 'line': 'forced'}
+    if call and not args.no_roll and state['records']:
+        last = state['records'][-1]
+        rolls_here = sum(1 for r in state['records'] if r['step'] == last['step'] and r.get('roll'))
+        if args.roll or rolls_here < MAX_ROLLS_PER_STEP:
+            rolled = roll_answer(state, call)
+            state['rolls_made'] = state.get('rolls_made', 0) + 1
+            state['pending_roll'] = None
+            say = str(rolled['total'])
+            (run / 'a.txt').write_text(say + '\n', encoding='utf-8')
+            state['open'] = {'index': last['step'] - 1, 'say': say, 'roll': rolled, 'issued_at': now(),
+                             'clock_from': now(), 'nudges': []}
+            save(state)
+            print(say)
+            print('roll answer (%s): d20 %s + %s. Prepare it as the player\'s next message, then record.' % (
+                rolled['skill'] or 'plain', rolled['d20'], rolled['bonus']), file=sys.stderr)
+            return 0
+    state['pending_roll'] = None
     if state['cursor'] >= len(state['path']):
         state['ended'] = True
         state['end_reason'] = 'path complete'
@@ -352,7 +449,8 @@ def cmd_record(args):
     elapsed = round(at - step['issued_at'], 1)
     cap_elapsed = round(at - step.get('clock_from', step['issued_at']), 1)
     key_step = state['path'][index]
-    record = {'step': index + 1, 'say': step['say'], 'expect': key_step.get('expect'),
+    rolled = step.get('roll')
+    record = {'step': index + 1, 'say': step['say'], 'expect': None if rolled else key_step.get('expect'),
               'spoken': got['spoken'], 'turn_id': args.turn_id or got.get('turn_id'),
               'issued_at': step['issued_at'], 'recorded_at': at, 'elapsed_s': elapsed,
               'cap_elapsed_s': cap_elapsed, 'over_cap': cap_elapsed > state['caps']['turn_s'],
@@ -364,6 +462,10 @@ def cmd_record(args):
         record['kit_message'] = got['kit_message']
     if args.note:
         record['note'] = args.note
+    if rolled:
+        record['roll'] = rolled
+    elif key_step.get('check') is not None:
+        record['check'] = key_step['check']
     if record['over_cap']:
         _fail(state, 'cap', phase='turn', step=index + 1, player_line=step['say'], elapsed_s=cap_elapsed,
               reason='turn took %.0f s (cap %.0f s)' % (cap_elapsed, state['caps']['turn_s']))
@@ -377,11 +479,13 @@ def cmd_record(args):
               reason='the player saw ' + ', '.join('"%s"' % hit for hit in shown))
     state['records'].append(record)
     state['open'] = None
-    if key_step.get('ending') is True or index == len(state['path']) - 1:
+    if not rolled and (key_step.get('ending') is True or index == len(state['path']) - 1):
         state['ending_reached'] = True
+    state['pending_roll'] = roll_call(record['spoken'])  # Kit's words decide; prepare's stage names results too
     save(state)
-    print(json.dumps({'recorded': index + 1, 'of': len(state['path']), 'elapsed_s': elapsed,
-                      'over_cap': record['over_cap'], 'silent': not record['spoken'],
+    print(json.dumps({'recorded': index + 1, 'of': len(state['path']), 'roll_answer': bool(rolled),
+                      'elapsed_s': elapsed, 'over_cap': record['over_cap'], 'silent': not record['spoken'],
+                      'roll_called': (state['pending_roll'] or {}).get('skill') or bool(state['pending_roll']),
                       'next': commands(state)['next']}))
     return 0
 
@@ -456,6 +560,7 @@ def cmd_continue(args):
 
 def summarize(state):
     records = state['records']
+    key_records = [r for r in records if not r.get('roll')]
     nudges = [f for f in state['failures'] if f.get('type') == 'nudge']
     by_kind = {}
     for failure in state['failures']:
@@ -485,11 +590,12 @@ def summarize(state):
     elif state['ended'] and state['strict_stop']:
         verdict = 'STOPPED (strict) at step %d of %d' % (state['strict_stop']['step'], total)
     else:
-        verdict = 'NOT FINISHED: %d of %d steps recorded' % (len(records), total)
+        verdict = 'NOT FINISHED: %d of %d steps recorded' % (len(key_records), total)
     return {
         'verdict': verdict, 'run_dir': state['run_dir'], 'source': state['source'], 'mode': state['mode'],
         'sheet': state['sheet'], 'key': state['key']['path'], 'key_ending': state['key'].get('ending'),
-        'steps_total': total, 'steps_reached': len(records), 'ending_reached': ending,
+        'steps_total': total, 'steps_reached': len(key_records), 'roll_answers': len(records) - len(key_records),
+        'ending_reached': ending, 'rolls': state.get('rolls'), 'seed': state.get('seed'),
         'ended': state['ended'], 'end_reason': state['end_reason'], 'strict_stop': state['strict_stop'],
         'setup': {'seconds': state['setup'].get('seconds'), 'over_cap': state['setup'].get('over_cap'),
                   'kit_seconds': state['setup'].get('kit_seconds'), 'kit_exit': state['setup'].get('kit_rc'),
@@ -572,7 +678,12 @@ def render_md(summary):
             flags.append('engine line')
         if r.get('rejections'):
             flags.append('%s rejection(s)' % r['rejections'])
-        out.append('### %d. Player: "%s"  (%s s%s)' % (r['step'], r['say'], r['elapsed_s'],
+        label = '%d' % r['step']
+        if r.get('roll'):
+            how = ('fixed' if r['roll'].get('d20') is None else
+                   'd20 %s + %s' % (r['roll']['d20'], r['roll'].get('bonus')))
+            label += ' (roll %s: %s)' % (r['roll'].get('skill') or 'plain', how)
+        out.append('### %s. Player: "%s"  (%s s%s)' % (label, r['say'], r['elapsed_s'],
                                                        '; ' + ', '.join(flags) if flags else ''))
         out += ['', _quote_block(r['spoken'] or '(nothing shown)'), '']
         for nid in r.get('nudges') or ():
@@ -580,6 +691,8 @@ def render_md(summary):
                 out += ['*Nudge %d (%s): %s*' % (nid, nudges[nid]['kind'], nudges[nid]['reason']), '']
         if r.get('note'):
             out += ['*Host note:* %s' % r['note'], '']
+        if r.get('check') is not None:
+            out += ['*Key check:* %s' % _text(r['check']), '']
         if r.get('expect') is not None:
             out += ['*Key expects:* %s' % _text(r['expect']), '']
     return '\n'.join(out).rstrip() + '\n'
@@ -617,7 +730,15 @@ def parser():
     init.add_argument('--cache', help='book prep cache to reuse (default: a fresh one in the run dir, a cold setup)')
     init.add_argument('--setup-cap', type=float, default=SETUP_CAP_S, help='setup cap in seconds (default 180)')
     init.add_argument('--turn-cap', type=float, default=TURN_CAP_S, help='per-turn cap in seconds (default 90)')
-    sub.add_parser('next', parents=[common], help='print the next player line (and write a.txt), or DONE')
+    init.add_argument('--rolls', default='seeded', type=_roll_policy,
+                      help='how the scripted player answers a roll Kit calls: seeded (d20 from --seed plus the '
+                           "sheet's bonus, default), high (15 plus the bonus), or a fixed total such as 12")
+    init.add_argument('--seed', type=int, default=1, help='seed for seeded rolls (default 1)')
+    nxt = sub.add_parser('next', parents=[common], help='print the next player line (and write a.txt), or DONE. '
+                                                        'After Kit calls a roll, the line is the roll total.')
+    nxt.add_argument('--roll', metavar='SKILL', help='answer a roll Kit called that was not detected (skill name, '
+                                                     'or d20 for a plain roll)')
+    nxt.add_argument('--no-roll', action='store_true', help='Kit did not really call a roll: give the next key line')
     record = sub.add_parser('record', parents=[common], help='record what the player saw for the open step')
     record.add_argument('--spoken-file', required=True,
                         help='text the player saw, or the JSON prepare/complete printed (its spoken is used); - = stdin')
@@ -631,6 +752,12 @@ def parser():
     sub.add_parser('continue', parents=[common], help='after a strict-mode nudge: go on in nudged mode')
     sub.add_parser('report', parents=[common], help='write report.md and report.json in the run dir')
     return ap
+
+
+def _roll_policy(value):
+    if value in ('seeded', 'high') or value.lstrip('-').isdigit():
+        return value
+    raise argparse.ArgumentTypeError('use seeded, high or a number')
 
 
 HANDLERS = {'init': cmd_init, 'next': cmd_next, 'record': cmd_record, 'nudge': cmd_nudge,
