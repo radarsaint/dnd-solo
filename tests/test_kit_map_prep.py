@@ -219,6 +219,11 @@ class Submit(Base):
         compiled = kit_adventure.choose_start(self.db, '1')
         room = json.loads(Path(compiled['room']).read_text(encoding='utf-8'))
         self.assertTrue(room['exits']['way_book_3']['secret'])
+        # the engine's loader has the Map: the start room is projected, the NPC wants something
+        engine = kit_adventure.folder_for(self.db) / 'module_map.json'
+        self.assertTrue(engine.is_file(), result.get('engine_map'))
+        self.assertEqual(room.get('_module_map', {}).get('location'), 'book-1')
+        self.assertIn('pay two copper', room['actors']['mira_sallow']['motive'])
 
     def test_a_later_batch_may_extend_an_entry_and_pending_refs_resolve(self):
         self.assertEqual(kit_map_prep.submit(self.db, 'open', OPEN_FRAGMENT)['stage'], 'map_accepted')
