@@ -2265,8 +2265,48 @@ def choose_start(db, token=None):
         raise
 
 
+def _choose_map_start(db, want):
+    """A book with a Module Map starts at a Map place, named by its Map id, its index pick or
+    key, or its name. Anything else (front matter, a cover-art or contents link, a rules
+    heading) gets the Map's start as the picker."""
+    from . import kit_module_map
+    from .kit_skim import map_place, refused_start
+    index, _text = _load(db)
+    doc = kit_module_map.load_for(db, index.get('sha256')) or {}
+    key = map_place(db, want)
+    if not key:
+        folded = want.casefold()
+        for item in index.get('starts') or []:
+            if folded in (str(item.get('pick') or '').casefold(), str(item.get('id') or '').casefold()):
+                key = item.get('id')
+                break
+    if key not in (doc.get('locations') or {}):
+        return refused_start(db)
+    return _compile_start(db, index, key)
+
+
+def _compile_start(db, index, key):
+    starts = index.get('starts') or []
+    compiled = compile_location(db, key, neighbours=False)
+    try:
+        room = json.loads(Path(compiled['room']).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        room = {}
+    from .kit_skim import opening_screen, refused_start
+    if opening_screen(db, room, honor_burst=False):
+        return refused_start(db)
+    compiled['pick'] = next((item.get('pick') for item in starts if item.get('id') == key), None)
+    compiled['line'] = next((item.get('line') for item in starts if item.get('id') == key), None)
+    compiled['starts'] = starts
+    return compiled
+
+
 def _choose_start(db, token=None):
     want = (token or '').strip()
+    if want:
+        from .kit_skim import map_start
+        if map_start(db):
+            return _choose_map_start(db, want)
     if want:
         from .kit_skim import open_title, refused_start, _read, _procedural_title
         if _procedural_title(want):
@@ -2315,18 +2355,7 @@ def _choose_start(db, token=None):
         key = found['id']
     if not key:
         raise IngestError(['this book has no start'])
-    compiled = compile_location(db, key, neighbours=False)
-    try:
-        room = json.loads(Path(compiled['room']).read_text(encoding='utf-8'))
-    except (OSError, ValueError):
-        room = {}
-    from .kit_skim import opening_screen, refused_start
-    if opening_screen(db, room, honor_burst=False):
-        return refused_start(db)
-    compiled['pick'] = next((item.get('pick') for item in starts if item.get('id') == key), None)
-    compiled['line'] = next((item.get('line') for item in starts if item.get('id') == key), None)
-    compiled['starts'] = starts
-    return compiled
+    return _compile_start(db, index, key)
 
 
 def resolved_arrival(link,source):

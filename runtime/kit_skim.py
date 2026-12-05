@@ -2488,6 +2488,11 @@ def _boxed_player(db, source):
         raw = text[int(body[0]):int(body[1])]
     except Exception:
         return None
+    return boxed_lines(raw)
+
+
+def boxed_lines(raw):
+    """The safe boxed ("> ") player lines in a span of book text."""
     lines = []
     for line in raw.split('\n'):
         stripped = line.strip()
@@ -2499,12 +2504,30 @@ def _boxed_player(db, source):
     return lines
 
 
+def host_opens(db, source):
+    """True for a Module Map place whose section has no boxed read-aloud (a web export, or a
+    book that never boxes its fiction). The Map is the authority that this is a real place, so
+    it is a start; its opening is the host's to narrate from the place's DM description and the
+    Map (what the PC perceives, who is here and what they want). Python never speaks that DM
+    prose raw. A Map place with boxed read-aloud keeps the book's own words as its opening."""
+    mm = (source or {}).get('_module_map')
+    if not isinstance(mm, dict):
+        return False
+    if awaits_yes(db, (source or {}).get('id')):
+        return False  # a validated skim of this room speaks its own read-aloud
+    if 'read_aloud' in mm:  # stamped when the Map was projected onto the room
+        return not mm['read_aloud']
+    boxed = _boxed_player(db, source)
+    return boxed is not None and not boxed  # unreadable span: keep the book's own opening path
+
+
 def opening_screen(db, source, *, honor_burst=True):
     """A reason the opening must not be spoken, or None when player fiction is there.
 
     A validated burst may be spoken only in the room that contains it. Another scene
     whose text is DM prep, a secret, or unmarked prose is not an opening. Loading a
-    character does not make it one.
+    character does not make it one. A Module Map place with no read-aloud is a start
+    (host_opens): its opening is narrated by the host, never the DM prose itself.
     """
     visible = []
     for fact in ((source or {}).get('facts') or {}).values():
@@ -2516,6 +2539,8 @@ def opening_screen(db, source, *, honor_burst=True):
         return 'burst'
     blob = ' '.join(safe or visible)
     if burst and blob and (_contiguous(burst, blob) or _contiguous(blob, burst)):
+        return None
+    if host_opens(db, source):
         return None
     boxed = _boxed_player(db, source)
     if boxed is not None and not boxed:
@@ -2851,12 +2876,79 @@ def screen_failed(db):
     return bool(_read(db).get('screen_failed'))
 
 
+def map_start(db):
+    """{'pick', 'title', 'page'} for the attached Module Map's start place, or None.
+
+    A book with a Map opens where the Map says play begins. Its picker offers that place,
+    never front matter, a cover-art or contents link, or a rules heading."""
+    try:
+        from . import kit_module_map
+        from .kit_adventure import _load
+        index, _text = _load(db)
+        doc = kit_module_map.load_for(db, index.get('sha256'))
+    except Exception:
+        return None
+    if not isinstance(doc, dict):
+        return None
+    start = (doc.get('book') or {}).get('start')
+    loc = (doc.get('locations') or {}).get(start)
+    if not isinstance(loc, dict) or start not in (index.get('locations') or {}):
+        return None
+    name = normalize(((loc.get('name') or {}).get('text')) or start)
+    name = re.sub(r'^[A-Z]?\d{1,3}[a-z]?\s*[.:]\s+', '', name) or name
+    return {'pick': start, 'title': name, 'page': (index['locations'][start] or {}).get('page')}
+
+
+def map_place(db, token):
+    """The Map location id a start token names (its id, its index key, or its name), or None."""
+    want = normalize(token or '').casefold()
+    if not want:
+        return None
+    try:
+        from . import kit_module_map
+        from .kit_adventure import _load, _slug
+        index, _text = _load(db)
+        doc = kit_module_map.load_for(db, index.get('sha256'))
+    except Exception:
+        return None
+    if not isinstance(doc, dict):
+        return None
+    places = index.get('locations') or {}
+    for lid, loc in (doc.get('locations') or {}).items():
+        if lid not in places:
+            continue
+        name = normalize(((loc.get('name') or {}).get('text')) or '').casefold()
+        bare = re.sub(r'^[a-z]?\d{1,3}[a-z]?\s*[.:]\s+', '', name)
+        if want in (lid.casefold(), name, bare) or lid == _slug(want) or (bare and want == 'the ' + bare) \
+                or (bare.startswith('the ') and want == bare[4:]):
+            return lid
+    return None
+
+
+def _map_picker(db, start):
+    """The picker of a book with a Map: its start place. No skim state is written."""
+    line = "That isn't where this book starts. We start at %s." % start['title']
+    return {
+        'stage': 'pick_start', 'committed': False, 'opened_room': None,
+        'character_loaded': False, 'sheet': _read(db).get('sheet'), 'sheet_kept': bool(_read(db).get('sheet')),
+        'places': [{'pick': start['pick'], 'line': start['title'], 'page': start.get('page')}],
+        'start_picker': {'table_line': line, 'places': [dict(start)]},
+        'table_line': line, 'spoken': None,
+        'next_command': 'python3 -m runtime.kit_agent start --db %s --start %s --sheet <sheet.json>'
+                        % (db, start['pick']),
+    }
+
+
 def refused_start(db):
     """The sheet can stay noted. The opening is not committed, and the picker stays.
 
     A safe burst that was already accepted is left alone. Naming a DM title does not
-    erase it and does not speak that title.
+    erase it and does not speak that title. A book with a Module Map offers the Map's
+    start place instead (map_start).
     """
+    start = map_start(db)
+    if start:
+        return _map_picker(db, start)
     data = _read(db)
     alts = [item for item in (data.get('alt_starts') or [])
             if (item.get('quote') and not _unsafe(item.get('quote') or ''))

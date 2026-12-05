@@ -8860,6 +8860,20 @@ def start_session(db, sheet_path=None, runtime=None, room=None, area=None, manif
                     'which returns spoken. Show spoken. Do not draft it. '
                     'Go on, after that, releases the next chunk of the same span.')
                 opened['player_hears'] = []
+            elif kit_skim.host_opens(db, source):
+                # A Module Map place with no boxed read-aloud: the book gives no words to read
+                # out, so Kit narrates the opening (Box 5) from the place's DM description and
+                # the Map. Python never speaks that DM prose itself.
+                opened.update(committed=False, opening_by='host', turn_id=turn, player_hears=[])
+                opened['next_step'] = (
+                    'The book has no read-aloud here, so you narrate the opening. Write it from '
+                    'prepared.input.private: dm_context.player_perceivable (the place and what the '
+                    'character perceives), story_brief and agenda_here (who is here and what they want). '
+                    'Say only what the character can see, hear or smell on arrival; no DC, no secret, no '
+                    'book cross-reference. Write {"decision", "performance", "manifest"} to o.json and run '
+                    f'python3 -m runtime.kit_agent complete --db {db} --turn-id {turn} --input-file o.json. '
+                    'Show the player only spoken. Later turns: prepare the player\'s words, then complete '
+                    'unless prepare already returned spoken.')
             else:
                 done = bridge._commit_pending_opening(turn, '[scene entry]')
                 opened.update(spoken=done.get('spoken'), committed=True, turn_id=turn,
