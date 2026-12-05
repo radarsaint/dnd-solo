@@ -6847,7 +6847,12 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
         advise(kit_reveal.check_spoken, body.get('progressive_reveal'), speech['segments'], source, plan,
                action=body.get('action') or '')
     advise(check_no_internal_labels, spoken)
-    advise(check_not_only_roll, spoken)
+    try:
+        check_not_only_roll(spoken)
+    except InvalidChange as exc:
+        # A bare roll echo is never the whole reply: the engine hands the floor back itself.
+        notes.append(str(exc))
+        spoken = f'{spoken}\nKit: What do you do?'
     if body.get('story_due') and not ask:
         # An undelivered primary hook is overdue: its NPC raises it now (runtime/kit_brief.py).
         advise(kit_brief.check_raised, body['story_due'], source, {'area': body['story_area']}, spoken)

@@ -70,29 +70,33 @@ class Reveal(unittest.TestCase):
         reveal = packet['input']['private']['reveal']
         self.assertEqual(reveal['obvious'], [carcass()['facts']['carcass']['text']])
         self.assertEqual(reveal['hold'], ['pillars'], 'held by id: its text is withheld from Kit (#101 review)')
-        self.assertTrue(any('obvious layer' in line for line in packet['first_try']))
+        from runtime import kit_decision
+        self.assertIn('reveal.obvious', kit_decision.HOST_INSTRUCTIONS)  # said once, in the session
 
-    @rejections_raise  # validator probe (tests/kit_policy.py)
+    def test_an_entry_with_no_handoff_commits_with_a_note(self):
+        # W1 audit: this pacing rule was filed as secrecy and cost the turn at once. Now advice.
+        room, bridge, packet = self.opening()
+        result = self.enter(room, bridge, packet, [{'speaker': 'Narrator', 'text': CARCASS_LOOK},
+                                                   {'speaker': 'Narrator', 'text': CARCASS_MORE}])
+        self.assertFalse(result.get('engine_line'))
+        self.assertIn('handing the floor back', ' '.join(result.get('notes') or []))
+
     def test_the_entry_ends_with_kit_handing_the_floor_back(self):
         room, bridge, packet = self.opening()
-        with self.assertRaisesRegex(InvalidChange, 'handing the floor back'):
-            self.enter(room, bridge, packet, [{'speaker': 'Narrator', 'text': CARCASS_LOOK},
-                                              {'speaker': 'Narrator', 'text': CARCASS_MORE}])
         result = self.enter(room, bridge, packet, [{'speaker': 'Narrator', 'text': CARCASS_LOOK},
                                                    {'speaker': 'Narrator', 'text': CARCASS_MORE},
                                                    kit_line(KIT_HANDOFF)])
         self.assertTrue(result['spoken'].endswith('Kit: So. What draws you in first?'))
 
-    @rejections_raise  # validator probe (tests/kit_policy.py)
-    def test_pouring_out_the_held_layer_is_refused(self):
+    def test_pouring_out_the_held_layer_gets_a_note(self):
         source = carcass()
         source['facts']['urns'] = {'area': 'hall', 'visible': True,
                                    'text': 'Cracked funeral urns lean against the far wall, spilling ash.'}
         room, bridge, packet = self.opening(source)
-        with self.assertRaisesRegex(InvalidChange, 'held layer'):
-            self.enter(room, bridge, packet, [{'speaker': 'Narrator', 'text': CARCASS_LOOK + ' ' + POURED +
-                                               ' Cracked funeral urns lean on the wall, spilling ash.'},
-                                              kit_line(KIT_HANDOFF)])
+        result = self.enter(room, bridge, packet, [{'speaker': 'Narrator', 'text': CARCASS_LOOK + ' ' + POURED +
+                                                    ' Cracked funeral urns lean on the wall, spilling ash.'},
+                                                   kit_line(KIT_HANDOFF)])
+        self.assertIn('held layer', ' '.join(result.get('notes') or []))
 
     def test_the_layers_come_from_room_data(self):
         source = carcass()

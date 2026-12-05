@@ -107,11 +107,11 @@ def derive_move(plan, kind, ooc):
 def derive_scope(plan, kind, ooc, held=False):
     if held:
         return 'feature'
-    if plan.get('ask_player') or plan.get('risk_confirm'):
-        return 'call'
+    if plan.get('ask_player') or plan.get('risk_confirm') or plan.get('roll_call'):
+        return 'call'  # a check called on room entry is the stall: the description waits for the roll
     if kind == 'opening':
         return 'feature'
-    if plan.get('roll_call') or ooc:
+    if ooc:
         return 'call'
     if plan.get('focus_actor') not in (None, 'none', 'other'):
         return 'exchange'
