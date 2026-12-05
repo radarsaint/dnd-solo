@@ -2410,7 +2410,7 @@ def readiness(db, mounted_id=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='kit_agent adventure', description=__doc__.split('\n\n')[0])
     parser.add_argument('action', choices=['import', 'compile', 'status', 'ingest', 'label', 'skim', 'index',
-                                           'prepare'])
+                                           'prepare', 'map-plan', 'map-submit', 'map-status'])
     parser.add_argument('--cache', help='prepare: the per-book preparation cache (default ~/.cache/kit-prep)')
     parser.add_argument('--file', help='label: the host reply JSON (section, opening, labels)')
     parser.add_argument('path', nargs='?', help='ingest: the adventure PDF (or pass --pdf)')
@@ -2426,7 +2426,14 @@ def main(argv=None):
     parser.add_argument('--draft-file', help='compile: a host-model draft {"room", "provenance"} to validate')
     parser.add_argument('--pretty', action='store_true',
                         help='indent the JSON (same as kit_agent --pretty; a no-op for the ingest itself)')
+    parser.add_argument('--batch', help='map-plan/map-submit: a batch id from map-plan (e.g. open, b001)')
+    parser.add_argument('--input-file', dest='input_file', help='map-submit: the host\'s Map fragment JSON')
+    parser.add_argument('--rebuild', action='store_true', help='map-plan: cut the book into batches again')
     args = parser.parse_args(argv)
+    if args.action in ('map-plan', 'map-submit', 'map-status'):
+        # Module Map prep (runtime/kit_map_prep.py): batches the host reads, fragments Python checks.
+        from . import kit_map_prep
+        return kit_map_prep.cli(args.action, args)
     try:
         if args.action == 'import':
             text = Path(args.text_file).read_text(encoding='utf-8') if args.text_file else None
