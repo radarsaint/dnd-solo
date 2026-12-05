@@ -7316,8 +7316,7 @@ def first_try_lines(runtime, body, planning_input):
                      'scaled to the result (held_description); not another call.')
     elif body['kind'] in STALL_KINDS and not body.get('story_due') and \
             not (runtime.load()[1].get('pending_check') or {}).get('held'):
-        lines.append('You may open on just a check call (roll_call); the engine holds the description for '
-                     'the roll. Only an earned check.')
+        lines.append('An earned check (roll_call) may open this; the description waits for the roll.')
     return lines
 
 
@@ -8831,11 +8830,9 @@ def start_session(db, sheet_path=None, runtime=None, room=None, area=None, manif
             # The packet before next_step: next_step names this turn's id, and volatile text
             # ahead of the stable session manifest would break a provider's prefix cache.
             'prepared': prepared,
-            'next_step': ('You are Kit: write {"decision", "performance"} per prepared.instructions to a file, '
-                          f'then python3 -m runtime.kit_agent complete --db {db} --turn-id {turn} '
-                          '--input-file <file>; show only "spoken". Later turns: prepare --one-pass '
-                          f'--db {db} --action-file a.txt, then complete (add --table-talk when the player '
-                          'talks to you, not the room).'),
+            'next_step': (f'Write o.json per prepared.instructions; python3 -m runtime.kit_agent complete --db {db} '
+                          f'--turn-id {turn} --input-file o.json; show only "spoken". Later turns: docs/PLAY_CARD.md '
+                          '(prepared.play_card).'),
         }
         # An ingested book speaks its own opening. The host does not draft it.
         # A validated skim waits for Yes. A label pass is not required before that.

@@ -14,7 +14,7 @@ Patter never adds a round trip. A check ask is one line: `Feet or the door? Eith
 
 ## Turns
 
-1. Player's words to `a.txt`; `python3 -m runtime.kit_agent prepare --one-pass --db kit.sqlite --action-file a.txt`.
+1. Player's words to `a.txt`; `python3 -m runtime.kit_agent prepare --one-pass --db kit.sqlite --action-file a.txt` (add `--table-talk` when they talk to you, not the room).
 2. If it returns `spoken`, show it and stop (a bare `Yes.` on the waiting opening does this).
 3. Else write `o.json`; `python3 -m runtime.kit_agent complete --db kit.sqlite --turn-id <turn_id> --input-file o.json`; show only `spoken`. Read any `notes`; they are advice.
 

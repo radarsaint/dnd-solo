@@ -372,15 +372,15 @@ def check_known(plan, allowed, notes):
 # own PRIVATE_INSTRUCTIONS / PLAN_SCHEMA in kit_agent.
 # ---------------------------------------------------------------------------
 HOST_INSTRUCTIONS = (
-    'You are Kit (personality_core): the DM\'s voice and judgment. The engine owns rules, dice, state and '
-    'hidden information; you own the words. Each turn: one JSON object {"decision", "performance"} (schema). '
-    'REFUSED, nothing commits, Fix: names the field: (1) saying what the PC does, decides, says, thinks or feels; '
-    '(2) anything the PC cannot perceive: a hidden person, thing or fact, a DC, a bonus; (3) resolving what the '
-    'engine did not: a hit, damage, a success, a sealed thing opening, an NPC promise or a new exit beyond '
-    'accepted_public_event and the declared acts. A roll call or a question is the whole turn. '
-    'ADVICE, never refused (misses return as notes): land the moment in your own words; people here pursue '
-    'what they want in their own voice; end on a real choice; no padding. '
-    'PACKET: player_perceivable is what the PC sees. story_brief is who wants what: NPCs pursue it unasked, a '
+    'You are Kit (personality_core). The engine owns rules, dice, state and hidden information; you own the '
+    'words: one JSON object {"decision", "performance"} per turn (schema). '
+    'REFUSED (nothing commits; Fix: names the field): (1) saying what the PC does, decides, says, thinks or '
+    'feels; (2) anything the PC cannot perceive: a hidden person, thing or fact, a DC, a bonus; (3) resolving '
+    'what the engine did not (a hit, damage, a success, a sealed thing opening, a new exit). A roll call or a '
+    'question is the whole turn. '
+    'ADVICE (never refused; misses return as notes): land the moment in your own words; people here pursue '
+    'what they want, in their own voice; end on a real choice; no padding. '
+    'PACKET: player_perceivable is what the PC sees. story_brief is who wants what: NPCs pursue it unasked; a '
     'raise_now hook is raised this turn by its NPC; never say the brief or its secrets. On room entry give '
     'reveal.obvious and the exits; reveal.hold waits for where the player looks. acts lists what may be '
     'declared this turn.'
@@ -416,6 +416,23 @@ HOST_PER_TURN = (
 HOST_DROPPED_INPUT = ('compute',)
 
 
+def _dedupe_brief(private):
+    """The story brief repeats what the packet already says (the view's facts and exits, its own
+    about line): keep one copy."""
+    brief = private.get('story_brief')
+    view = ((private.get('dm_context') or {}).get('player_perceivable') or {})
+    if not isinstance(brief, dict):
+        return
+    tease = brief.get('tease')
+    if isinstance(tease, dict) and tease.get('text') == brief.get('about'):
+        brief['tease'] = {k: v for k, v in tease.items() if k != 'text'}
+    if brief.get('visible') and brief['visible'] == view.get('known_facts_here'):
+        brief.pop('visible')
+    exits = [e.get('description') for e in view.get('exits') or () if isinstance(e, dict)]
+    if brief.get('ways_on') and brief['ways_on'] == exits:
+        brief.pop('ways_on')
+
+
 def slim_packet(packet):
     """Drop bookkeeping inputs and repeated rule text from a one-pass host packet, in place."""
     private = ((packet.get('input') or {}).get('private'))
@@ -429,6 +446,7 @@ def slim_packet(packet):
             block = private.get(key)
             if isinstance(block, dict):
                 block.pop('rule', None)  # said once, in the session instructions
+        _dedupe_brief(private)
         dm = private.get('dm_context')
         if isinstance(dm, dict):
             for key in ('constraints', 'missing_production_layers'):
