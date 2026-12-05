@@ -4486,6 +4486,10 @@ def check_plan(plan, episodes, public_event, action_kind=None, candidates=None, 
                                             oracle=oracle),
             notes, default=kit_detail.NO_DETAIL)
     if plan.get('pc_oddity'):
+        oddity = plan['pc_oddity']
+        if isinstance(oddity, dict) and isinstance(oddity.get('reaction'), str) and \
+                kit_decision.is_default_focus(brief.get('npc_notice')):
+            brief['npc_notice'] = ('gear: ' + oddity['reaction'].strip())[:kit_decision.BRIEF_MAX_CHARS]  # its carrier
         kit_decision.keep_or_drop(plan, 'pc_oddity',
                                   lambda: kit_agenda.check_pc_oddity(plan['pc_oddity'], plan, state or {}), notes)
     with part('decision.ask_player'):
