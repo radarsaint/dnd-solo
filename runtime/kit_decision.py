@@ -344,6 +344,24 @@ def default_agenda(packet, focus_actor):
             'hold': {'reason': 'quiet', 'agent': 'none', 'why': 'Nobody here pushes their aim this turn.'}}
 
 
+def default_acts(plan, offers):
+    """An offered ``handles`` left out means his hands went on nothing listed (TURN_CONTRACT 5.1:
+    each offered act defaults to none, with no reason enum to fill). downed and a required
+    combat_acts stay the host's call: they are real choices the engine cannot make."""
+    if not isinstance(plan, dict) or not (offers or {}).get('handles') or plan.get('ask_player'):
+        return
+    handles = plan.get('handles')
+    hint = (offers['handles'] or {}).get('hint') if isinstance(offers['handles'], dict) else None
+    if handles is None and isinstance(hint, dict) and hint.get('target') and hint.get('act'):
+        # The engine's read of the player's words ("I pry the claw") is the default declaration.
+        plan['handles'] = {'target': hint['target'], 'act': hint['act']}
+    elif handles is None:
+        plan['handles'] = {'target': 'none', 'act': 'none', 'reason': 'not_the_feature'}
+    elif isinstance(handles, dict) and str(handles.get('target', 'none')).casefold() == 'none' and \
+            str(handles.get('act', 'none')).casefold() == 'none' and handles.get('reason') in (None, '', 'none'):
+        plan['handles'] = {'target': 'none', 'act': 'none', 'reason': 'not_the_feature'}
+
+
 def is_default_focus(text):
     return not isinstance(text, str) or text.strip().casefold() in ('', 'none')
 

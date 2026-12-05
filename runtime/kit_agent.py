@@ -4325,9 +4325,8 @@ class DecisionProblems:
         elif 'Fix:' not in text:
             # Name the decision field that failed (W1 baseline: "keep the decision" when it was wrong).
             fields = [field for field in self.fields if field] or ['decision']
-            text = _full_stop(text) + (' Fix: change ' + ' and '.join(fields) + ' as the reason says, or leave '
-                                       + ('it' if len(fields) == 1 else 'them') + ' out; keep the performance; '
-                                       'complete this same turn_id once.')
+            text = _full_stop(text) + (' Fix: change ' + ' and '.join(fields) + ' as the reason says; keep the '
+                                       'performance; complete this same turn_id once.')
         raised = InvalidChange(text)
         raised.decision_fields = list(self.fields)
         if self.fixes:
@@ -5409,6 +5408,7 @@ def check_decision(runtime, plan, memory, body, performance=None):
                            kit_guards.leak_sets(source), kit_guards.leak_phrases(source))
     with part('decision.roll_call'):
         check_short_beat(plan, body, runtime.load()[1])
+    kit_decision.default_acts(plan, body.get('acts'))
     with part():
         kit_acts.check(plan, body)  # a declared act names only what this turn offered
     with part('decision.player_move'):
@@ -9522,8 +9522,8 @@ def _main():
                                      **({'indent': 2} if args.pretty else {'separators': (',', ':')})))
                         return 0
                 message = str(exc).rstrip()
-                if 'Fix:' not in message:
-                    message = message + ' ' + rejection_fix_line(exc)
+                if 'Fix:' not in message and not isinstance(exc, (HostSequenceError, StaleTurn)):
+                    message = message + ' ' + rejection_fix_line(exc)  # a sequence error has its next_step
                 rejected = {'stage': 'rejected', 'message': message, 'committed': False}
                 if isinstance(exc, HostSequenceError):
                     rejected['next_step'] = exc.next_step

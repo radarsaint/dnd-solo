@@ -83,7 +83,7 @@ class EveryProblemAtOnce(OpeningFriction):
         self.assertIn('2 problems', message)
         self.assertIn('brass spyglass is not held', message)
         self.assertIn('pc_state held lists', message)
-        self.assertIn('Fix: change decision.pc_state and decision.roll_call', message)
+        self.assertIn('Fix: change decision.pc_state and decision.roll_call as the reason says', message)
         self.assertNotIn('kit_focus', message)  # bookkeeping is never part of a rejection
 
     def test_a_multi_error_decision_is_fixed_in_one_correction(self):
