@@ -2551,6 +2551,11 @@ def _stamp_beat(room_path, beat):
     here = room.get('starting_area') or 'here'
     if noun and noun != 'room' and isinstance(areas.get(here), dict):
         areas[here]['called'] = 'the ' + noun
+    if room.get('_module_map'):
+        # I2: the book's Module Map already says who is here and what sets them off. The skim
+        # names the place; it neither prunes the Map's people nor defers its triggers.
+        path.write_text(json.dumps(room, ensure_ascii=False), encoding='utf-8')
+        return
     from .kit_scene_contract import bind_people
     verified = bool(beat.get('source_verified'))
     actors, ids, bound_actor_ids = bind_people(
@@ -2659,6 +2664,8 @@ def _cast_people(room_path, text):
         room = json.loads(path.read_text(encoding='utf-8'))
     except (OSError, ValueError):
         return
+    if room.get('_module_map'):
+        return  # I2: the Module Map is the authority on who is here
     actors = room.setdefault('actors', {})
     here = room.get('starting_area') or 'here'
     changed = False

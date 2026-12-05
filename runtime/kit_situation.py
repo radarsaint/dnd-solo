@@ -260,6 +260,9 @@ def prepare(runtime,action,turn_id,one_pass=True,entry=False):
     source=raw_source(runtime)
     if not source or source.get('_opening_verified') or not str(source.get('id','')).startswith('adv-'):
         return None
+    if source.get('_module_map'):
+        # I2: the book's Module Map is the checked-once reading of this place (kit_module_map).
+        return None
     _rev,state=runtime.load()
     if state.get('source_situation'):
         # Never quietly reuse interpretation after a source revision changed.
