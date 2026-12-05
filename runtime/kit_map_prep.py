@@ -2198,6 +2198,7 @@ def submit(db, bid, fragment):
     _write(paths['map'], candidate)
     synced = sync_index(db, plan, index, text, candidate)
     index = _read(paths['folder'] / 'index.json') or index
+    attached = attach(db, candidate)
     done = _done(db, plan)
     upcoming = next_batch(plan, index, candidate, done)
     ready, why, _missing = play_ready(candidate, index)
@@ -2211,7 +2212,8 @@ def submit(db, bid, fragment):
             'next_batch': upcoming, 'batches_done': len(done), 'batches_total': len(plan['batches']),
             'next_command': ('python3 -m runtime.kit_agent adventure map-plan --db %s --batch %s' % (q, upcoming))
             if upcoming else 'python3 -m runtime.kit_agent adventure map-status --db %s' % q,
-            'index_updated': synced, 'map': str(paths['map']), 'ms': ms}
+            'index_updated': synced, 'engine_map': attached, 'map': str(paths['map']),
+            'ms': round((time.perf_counter() - clock) * 1000, 1)}
 
 
 def _pending_summary(pending, plan, index):
@@ -2302,6 +2304,159 @@ def sync_index(db, plan, index, text, mp):
     if changed['places_added'] or changed['exits_from_map'] or changed['start']:
         _write(path, current)
     return {k: v for k, v in changed.items() if v}
+
+
+def attachable(mp, drop=()):
+    """The Map with every reference to something no batch has mapped yet left out (and the
+    places in ``drop``), so the engine's loader (kit_module_map.install, which checks a whole Map)
+    can take a partly mapped book. Pruned to a fixed point; map.json keeps everything."""
+    doc = copy.deepcopy(mp)
+    for lid in drop:
+        doc['locations'].pop(lid, None)
+    for _ in range(6):
+        locs, people, clues, clocks, factions = (doc['locations'], doc['people'], doc['clues'], doc['clocks'],
+                                                 doc['factions'])
+        before = json.dumps(doc, sort_keys=True)
+
+        def cond_ok(cond):
+            return all(key in doc[pool] for pool, key in _cond_refs(cond))
+        for pid in [p for p, v in people.items() if v['location'] not in locs]:
+            people.pop(pid)
+        for eid, enc in list(doc['encounters'].items()):
+            enc['people'] = [w for w in enc['people'] if w in people and people[w]['location'] == enc['location']]
+            if enc['location'] not in locs or not enc['people']:
+                doc['encounters'].pop(eid)
+                continue
+            if enc.get('leader') and enc['leader'] not in enc['people']:
+                enc.pop('leader')
+            procs = [x for x in enc.get('on_combat_start') or () if x['to'] in locs and x['person'] in enc['people']]
+            if procs:
+                enc['on_combat_start'] = procs
+            else:
+                enc.pop('on_combat_start', None)
+        woken = {w for e in doc['encounters'].values() if e['trigger']['on'] != 'none' for w in e['people']}
+        for pid in [p for p, v in people.items() if v['hidden'] and p not in woken]:
+            people.pop(pid)
+        for pid, person in people.items():
+            if person.get('faction') and person['faction'] not in factions:
+                person.pop('faction')
+            if person.get('knows'):
+                person['knows'] = {c: b for c, b in person['knows'].items() if c in clues}
+                if not person['knows']:
+                    person.pop('knows')
+            if person.get('moves'):
+                for mid, move in list(person['moves'].items()):
+                    if any(c not in (person.get('knows') or {}) for c in move.get('needs') or ()):
+                        person['moves'].pop(mid)
+                    elif move.get('ticks') and move['ticks'] not in clocks:
+                        move.pop('ticks')
+                if not person['moves']:
+                    person.pop('moves')
+            morale = person.get('morale') or {}
+            if morale.get('toward') and morale['toward'] not in locs:
+                morale.pop('toward')
+        for fid, fac in factions.items():
+            fac['members'] = [m for m in fac['members'] if m in people]
+            if isinstance(fac.get('acts_in'), list):
+                fac['acts_in'] = [x for x in fac['acts_in'] if x in locs]
+            for move in (fac.get('moves') or {}).values():
+                if move.get('ticks') and move['ticks'] not in clocks:
+                    move.pop('ticks')
+        for cid, clue in clues.items():
+            if clue.get('found_at'):
+                clue['found_at'] = [f for f in clue['found_at'] if f['location'] in locs]
+                if not clue['found_at']:
+                    clue.pop('found_at')
+            if clue.get('known_by'):
+                clue['known_by'] = {w: b for w, b in clue['known_by'].items() if w in people}
+                if not clue['known_by']:
+                    clue.pop('known_by')
+            if clue.get('concealed_by') and clue['concealed_by']['person'] not in people:
+                clue.pop('concealed_by')
+            rc = clue.get('reveals_connection')
+            if rc and not any(c['to'] == rc['to'] for c in (locs.get(rc['from']) or {}).get('connections') or ()):
+                clue.pop('reveals_connection')
+            if clue.get('leads_to'):
+                clue['leads_to'] = [x for x in clue['leads_to'] if x in locs]
+        for kid, clock in clocks.items():
+            if isinstance(clock['scope'], list):
+                clock['scope'] = [x for x in clock['scope'] if x in locs] or 'book'
+            if clock.get('owner') and clock['owner'] not in people and clock['owner'] not in factions:
+                clock.pop('owner')
+        for lid, loc in locs.items():
+            conns = []
+            for conn in loc.get('connections') or ():
+                if conn['to'] not in locs:
+                    continue
+                if conn.get('found_by') and (conn['found_by'] not in clues or
+                                             clues[conn['found_by']].get('reveals_connection') != {'from': lid, 'to': conn['to']}):
+                    conn.pop('found_by')
+                if conn.get('guarded_by'):
+                    conn['guarded_by'] = [w for w in conn['guarded_by'] if w in people]
+                    if not conn['guarded_by']:
+                        conn.pop('guarded_by')
+                conns.append(conn)
+            loc['connections'] = conns
+            scene = loc.get('scene') or {}
+            if scene.get('hooks'):
+                scene['hooks'] = [h for h in scene['hooks'] if (people.get(h['by']) or {}).get('location') == lid and
+                                  cond_ok(h['delivered_when'])]
+                if not scene['hooks']:
+                    scene.pop('hooks')
+            for th in scene.get('thresholds') or ():
+                if th.get('trigger') and not cond_ok(th['trigger']):
+                    th.pop('trigger')
+                if th.get('shift'):
+                    th['shift']['people'] = [w for w in th['shift']['people'] if w in people]
+                    if not th['shift']['people'] or not th.get('trigger'):
+                        th.pop('shift')
+        doc['endings'] = [e for e in doc['endings'] if cond_ok(e['when'])]
+        for ending in doc['endings']:
+            if ending.get('where'):
+                ending['where'] = [x for x in ending['where'] if x in locs]
+        if json.dumps(doc, sort_keys=True) == before:
+            break
+    return doc
+
+
+def attach(db, mp):
+    """Hand the Map to the engine's loader (kit_module_map.install -> <db>.adventure/module_map.json),
+    so prepared rooms carry it with no host step. A place that does not project or mount is left
+    out and named; the rest attaches."""
+    try:
+        from . import kit_module_map
+    except ImportError:
+        return {'attached': False, 'why': 'this runtime has no Module Map loader (kit_module_map)'}
+    if not mp['book'].get('start') or mp['book']['start'] not in mp['locations']:
+        return {'attached': False, 'why': 'not until the start location is mapped'}
+    dropped, problems = [], []
+    for _ in range(4):
+        doc = attachable(mp, dropped)
+        if doc['book']['start'] not in doc['locations']:
+            return {'attached': False, 'why': 'the start location does not project', 'problems': problems[:12]}
+        try:
+            import warnings
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore')  # compiler RoomWarnings are not the map host's to fix
+                kit_module_map.install(db, doc)
+            out = {'attached': True, 'module_map': str(kit_module_map.map_path(db)),
+                   'locations': len(doc['locations'])}
+            if dropped:
+                out['left_out'] = dropped
+                out['problems'] = problems[:12]
+            return out
+        except kit_module_map.MapError as exc:
+            problems = list(exc.problems)
+            bad = set()
+            for problem in problems:
+                match = re.match(r'(?:schema: )?locations?[ .]([^:. ]+)', problem)
+                if match and match.group(1) in doc['locations']:
+                    bad.add(match.group(1))
+            bad.discard(doc['book']['start'])
+            if not bad:
+                return {'attached': False, 'why': 'the loader refused the Map', 'problems': problems[:12]}
+            dropped += sorted(bad)
+    return {'attached': False, 'why': 'the loader refused the Map', 'problems': problems[:12]}
 
 
 def status(db):
