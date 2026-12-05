@@ -254,9 +254,11 @@ def build_plan(index, text):
     places = _places(index)
     rooms = [p for p in places if p[2].get('type') == 'room']
     chapters = sorted(c['offset'] for c in index.get('chapters') or () if isinstance(c.get('offset'), int))
+    headings = _heading_offsets(text)
+    # "Level 2: ...", "Part 3. ...", "Chapter 1: ..." open a new batch the way an indexed chapter does
+    chapters = sorted(set(chapters) | {h for h in headings if _PART_RE.match(_heading_label(text, h))})
     pages = index.get('pages') or []
     page_starts = sorted(p['start'] for p in pages if isinstance(p.get('start'), int) and p['start'] > 0)
-    headings = _heading_offsets(text)
     strong = sorted(set([0] + chapters + [p[0] for p in places] + headings + [total]))
     strong = [c for c in strong if 0 <= c <= total]
     units = [(a, b) for a, b in zip(strong, strong[1:]) if b > a]
@@ -275,14 +277,19 @@ def build_plan(index, text):
         if front_end <= FRONT_MAX:
             opening.append((0, front_end))
         else:
-            front_units = [(a, b) for a, b in units if b <= front_end]
-            wanted = re.compile(r'background|overview|introduc|synopsis|summary|hook|running|story so far|'
-                                r'begin|start|how to use|adventure', re.I)
+            front_units = [(a, b) for a, b in units if b <= front_end and not _list_like(text[a:b])]
+            start_text = text[start_range[0]:start_range[1]].casefold() if start_range else ''
             picked, used = [], 0
-            for a, b in sorted(front_units, key=lambda u: (not wanted.search(_heading_label(text, u[0])), u[0])):
-                if used + (b - a) <= FRONT_MAX:
-                    picked.append((a, b))
-                    used += b - a
+            for a, b in sorted(front_units, key=lambda u: (_front_rank(text, u, start_text), u[0])):
+                if _front_rank(text, (a, b), start_text) > 2:
+                    break
+                if used + (b - a) > FRONT_MAX:
+                    if _front_rank(text, (a, b), start_text) == 0 and used < FRONT_MAX // 2:
+                        b = a + FRONT_MAX // 2
+                    else:
+                        continue
+                picked.append((a, b))
+                used += b - a
             if not picked:
                 picked = [(0, min(front_end, FRONT_MAX))]
             opening.extend(sorted(picked))
@@ -347,6 +354,34 @@ def _place_id(label):
     return re.sub(r'^(?:the|a|an)_', '', _slug(label))[:40] or 'place'
 
 
+_PART_RE = re.compile(r'^(?:chapter|part|level|book|act|appendix)\s+[\w-]{1,4}\s*[:.\-]', re.I)
+_FRONT_WANTED = re.compile(r'background|overview|synopsis|summary|hook|story so far|begin|start|premise', re.I)
+_FRONT_OK = re.compile(r'running|how to use|introduc|adventure', re.I)
+
+
+def _list_like(piece):
+    """A contents page or a table: mostly short lines that are not sentences."""
+    lines = [ln.strip() for ln in piece.split('\n') if ln.strip()]
+    if len(lines) < 8:
+        return False
+    short = sum(1 for ln in lines if len(ln) < 45 and ln[-1:] not in '.!?')
+    return short > 0.7 * len(lines)
+
+
+def _front_rank(text, unit, start_text):
+    """0: the section the start's own text names (how you get there); 1: background or hook;
+    2: running the adventure; 3: anything else."""
+    label = _heading_label(text, unit[0])
+    bare = re.sub(r'^(?:the|a|an)\s+', '', label, flags=re.I).strip().casefold()
+    if start_text and len(bare) >= 6 and bare in start_text:
+        return 0
+    if _FRONT_WANTED.search(label):
+        return 1
+    if _FRONT_OK.search(label):
+        return 2
+    return 3
+
+
 def _merge_ranges(ranges):
     out = []
     for a, b in sorted((int(a), int(b)) for a, b in ranges if b > a):
@@ -380,8 +415,13 @@ def load_plan(db, rebuild=False):
     index, text = _book(db)
     paths = _paths(db)
     plan = _read(paths['plan'])
-    if rebuild or not isinstance(plan, dict) or plan.get('version') != PLAN_VERSION or \
-            plan.get('source_sha256') != index['sha256']:
+    started = paths['frags'].is_dir() and any(paths['frags'].glob('*.json'))
+    stale = not isinstance(plan, dict) or plan.get('source_sha256') != index['sha256'] or \
+        (plan.get('version') != PLAN_VERSION and not started)
+    if rebuild and started and isinstance(plan, dict) and plan.get('source_sha256') == index['sha256']:
+        raise MapError('this book already has mapped batches; cutting it again would misalign them. '
+                       'Start a fresh save to re-plan.')
+    if rebuild or stale:
         plan = build_plan(index, text)
         _write(paths['plan'], plan)
     return plan, index, text
