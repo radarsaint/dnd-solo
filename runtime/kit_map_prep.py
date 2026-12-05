@@ -2060,6 +2060,15 @@ def next_batch(plan, index, mp, done):
                         seen.add(conn['to'])
                         nxt.append(conn['to'])
             frontier = nxt
+        # exits the text does not number: read on from the start, keyed areas first
+        at = None
+        loc = (index.get('locations') or {}).get(start) or {}
+        if isinstance(loc.get('offset'), int):
+            at = loc['offset']
+        if at is not None:
+            later = [b for b in plan['batches'] if b['id'] in todo and b['kind'] == 'areas' and b['ranges'][0][0] >= at]
+            if later:
+                return min(later, key=lambda b: b['ranges'][0][0])['id']
     return todo[0]
 
 
