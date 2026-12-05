@@ -3671,7 +3671,7 @@ VALIDATOR_KINDS = {
     'check_padding': 'style', 'check_npc_voices': 'style', 'check_npc_repetition': 'style',
     'check_kit_tics': 'style', 'check_callback_used': 'style', 'check_voice_style': 'style',
     'check_detail_answer': 'style', 'check_carriers_spoken': 'style', 'check_held_delivered': 'style',
-    'check_raised': 'style', 'check_ask_spoken': 'style', 'check_about_brendon': 'style',
+    'check_raised': 'style', 'check_ask_spoken': 'style', 'check_about_brendon': 'mechanics',
     'check_no_internal_labels': 'mechanics', 'check_not_only_roll': 'style',
     # the turn spine's speaking contract (runtime/kit_moves.py)
     'kit_moves.check_turn_shape': 'style', 'kit_moves.check_stance': 'agency',
@@ -5040,7 +5040,8 @@ def check_speech(speech, plan, public_view, player_action, action_kind=None, gua
     advise(check_invented_lead, segments, guards.get('fact_text') or '')
     hard(kit_guards.check_player_identity, segments, (public_view or {}).get('your_character'))
     advise(kit_voice.check_kit_asides, segments, player_action, public_event, action_kind)
-    advise(kit_voice.check_about_brendon, segments)  # never makes Brendon the punchline
+    # HARD (Brendon's rule): never make Brendon the punchline. Respect, not style: one retry.
+    hard(kit_voice.check_about_brendon, segments)
     hard(kit_detail.check_detail_performance, segments, running, game_terms)
     declared_stance = ((plan.get('player_move') or {}).get('stance') if isinstance(plan, dict) else None)
     hard(kit_moves.check_stance, segments, player_action or '',
