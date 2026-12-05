@@ -141,6 +141,11 @@ class MapOpening(unittest.TestCase):
         by_name = kit_adventure.choose_start(self.db, 'The Ferry Landing')
         self.assertTrue(by_name.get('room'), 'a Map place can be named by its name')
 
+    def test_a_cached_prepare_with_a_ready_map_points_at_its_start(self):
+        from runtime import kit_prep
+        ready = kit_prep._map_ready(self.db)
+        self.assertIn('--start ferry_landing', ready['start_command'])
+
     def test_cli_start_command_from_the_map_opens(self):
         command = kit_map_prep.status(self.db)['start_command'].replace('<sheet.json>', str(SHEET)).split()
         proc = subprocess.run([sys.executable] + command[1:], cwd=str(ROOT), capture_output=True, text=True)

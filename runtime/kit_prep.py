@@ -155,6 +155,22 @@ def prepare(db, pdf, reader='auto', root=None):
         readiness = kit_adventure.readiness(db)
         skim = kit_skim._read(db)
         accepted = skim.get('status') == 'accepted'
+        mapped = _map_ready(db)
+        if mapped:
+            # The book's Module Map came back with the cache and play can start: it opens at the
+            # Map's start (no skim, and never a front-matter or contents-link start).
+            return {
+                'stage': 'adventure_prepared', 'cached': True, 'source_pdf_sha256': sha,
+                'skim_status': skim.get('status') or 'not_started',
+                'index_complete': readiness.get('index_complete'),
+                'table_line': kit_skim.LANDING,
+                'module_map': {'start': mapped['start'], 'mapped': mapped['mapped']},
+                'next': ('The Module Map is play-ready; no skim. When the player hands over the sheet, run '
+                         'start_command with it. It opens at the Map start (%s).' % mapped['start']),
+                'start_command': mapped['start_command'],
+                'status_command': 'python3 -m runtime.kit_agent adventure map-status --db %s' % db,
+                'steps_ms': steps, 'total_ms': round((time.perf_counter() - clock) * 1000, 1),
+            }
         return {
             'stage': 'adventure_prepared', 'cached': True, 'source_pdf_sha256': sha,
             'skim_status': skim.get('status') or 'not_started',
@@ -192,6 +208,18 @@ def prepare(db, pdf, reader='auto', root=None):
         'cache_saved': bool(saved),
         'steps_ms': steps, 'total_ms': round((time.perf_counter() - clock) * 1000, 1),
     }
+
+
+def _map_ready(db):
+    """map-status for a prepared book whose Module Map is play-ready, else None."""
+    from . import kit_map_prep
+    if not (kit_adventure.folder_for(db) / kit_map_prep.PLAN_FILE).is_file():
+        return None
+    try:
+        status = kit_map_prep.status(db)
+    except Exception:
+        return None
+    return status if status.get('can_play') and status.get('start_command') else None
 
 
 def after_skim(db, result):
