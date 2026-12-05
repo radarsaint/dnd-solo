@@ -291,7 +291,7 @@ class Unnumbered(Base):
         self.assertTrue({'old_mill', 'river_ford', 'village_green'} <= set(index['locations']))
         green = index['locations']['village_green']
         self.assertTrue(UNNUMBERED[green['body'][0]:green['body'][1]].startswith('A wide green'))
-        # (an opening with no boxed read-aloud is refused by the opening screen; compile it directly)
+        # (compiled directly to check the neighbours; test_kit_map_opening starts such a place)
         compiled = kit_adventure.compile_location(self.db, 'village_green', neighbours=True)
         room = json.loads(Path(compiled['room']).read_text(encoding='utf-8'))
         self.assertEqual(sorted(room['exits']), ['way_old_mill', 'way_river_ford'])
