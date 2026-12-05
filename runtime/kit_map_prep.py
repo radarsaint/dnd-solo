@@ -468,9 +468,13 @@ class _Ctx(object):
         return self._book
 
 
-def _pick(hits, hint=None, prefer=None):
+def _pick(hits, hint=None, prefer=None, text=None):
     if not hits:
         return None
+    if prefer == 'line':
+        # a heading: the hit that starts a line
+        lines = [h for h in hits if text is not None and (h[0] == 0 or text[h[0] - 1] in '\n\f')]
+        return lines[0] if lines else hits[0]
     if prefer:
         inside = [h for h in hits if prefer[0] <= h[0] < prefer[1]]
         if inside:
@@ -507,7 +511,7 @@ def _span(ctx, value, path, prefer=None):
         ctx.err(path, 'quote not found in the book: %r.%s Copy the words exactly from text (or write your '
                       'own reading as {"text": ...} where the field allows it)' % (quote[:80], near))
         return None
-    s, e = _pick(hits, hint, prefer)
+    s, e = _pick(hits, hint, prefer, ctx.text)
     exact = ctx.text[s:e]
     if len(exact) > QUOTE_MAX:
         ctx.err(path, 'quote is %d characters; quote one or two sentences (at most %d)' % (len(exact), QUOTE_MAX))
@@ -628,7 +632,7 @@ def _text(ctx, value, path, anchor=None, prefer=None):
     if len(_fold(value)) >= 12:
         hits = ctx.in_batch.find(value)
         if hits:
-            s, e = _pick(hits, None, prefer)
+            s, e = _pick(hits, None, prefer if prefer != 'line' else None, ctx.text)
             exact = ctx.text[s:e]
             if QUOTE_MIN <= len(exact) <= QUOTE_MAX:
                 plain = ' '.join(exact.replace('\n> ', ' ').split())
@@ -867,6 +871,8 @@ def _norm_location(ctx, lid, raw, path):
     if extra:
         ctx.err(path, 'unexpected %s (allowed: %s)' % (', '.join(sorted(extra)), ', '.join(sorted(allowed))))
     prefer = _body_range(ctx, lid)
+    if prefer is None and lid in ctx.headings:
+        prefer = (ctx.headings[lid]['offset'], ctx.headings[lid]['offset'] + 1)
     out = {}
     name = raw.get('name')
     if name is None and lid in (ctx.index.get('locations') or {}):
@@ -876,7 +882,7 @@ def _norm_location(ctx, lid, raw, path):
     if name is None:
         ctx.err(path + '.name', 'needs the heading quoted from text')
         return None
-    out['name'] = _sourced(ctx, name, path + '.name', prefer)
+    out['name'] = _sourced(ctx, name, path + '.name', prefer or 'line')
     anchor = out['name']['src'] if out['name'] else None
     conns = raw.get('connections') or []
     if not isinstance(conns, list):
@@ -2104,7 +2110,8 @@ def submit(db, bid, fragment):
     paths = _paths(db)
     _write(paths['frags'] / ('%s.json' % bid), frag)
     _write(paths['map'], candidate)
-    _apply_start(db, index, candidate)
+    synced = sync_index(db, plan, index, text, candidate)
+    index = _read(paths['folder'] / 'index.json') or index
     done = _done(db, plan)
     upcoming = next_batch(plan, index, candidate, done)
     ready, why, _missing = play_ready(candidate, index)
@@ -2118,7 +2125,7 @@ def submit(db, bid, fragment):
             'next_batch': upcoming, 'batches_done': len(done), 'batches_total': len(plan['batches']),
             'next_command': ('python3 -m runtime.kit_agent adventure map-plan --db %s --batch %s' % (q, upcoming))
             if upcoming else 'python3 -m runtime.kit_agent adventure map-status --db %s' % q,
-            'map': str(paths['map']), 'ms': ms}
+            'index_updated': synced, 'map': str(paths['map']), 'ms': ms}
 
 
 def _pending_summary(pending, plan, index):
@@ -2145,19 +2152,64 @@ def _start_command(db, index, mp):
     return 'python3 -m runtime.kit_agent start --db %s --start %s --sheet <sheet.json>' % (db, pick)
 
 
-def _apply_start(db, index, mp):
-    """The Map's start becomes the book's start, so start opens where the book begins."""
-    start = mp['book'].get('start')
-    if not start or start not in (index.get('locations') or {}) or index.get('start') == start:
-        return
+def sync_index(db, plan, index, text, mp):
+    """The Map feeds the compiler. A place the index missed (an unnumbered heading) becomes an
+    index place, its text running from its heading to the next heading, so it compiles into a
+    room like any keyed area. A mapped place's exits become the Map's checked connections
+    (secret flags included) instead of the indexer's guesses. The Map's start becomes the
+    book's start, so ``start --start <pick>`` opens where the book begins. Returns what changed."""
     path = kit_adventure.folder_for(db) / 'index.json'
     current = _read(path)
     if not isinstance(current, dict) or current.get('sha256') != index['sha256']:
-        return
-    current['start'] = start
-    for item in current.get('starts') or ():
-        item['default'] = item.get('id') == start
-    _write(path, current)
+        return {}
+    places = current.setdefault('locations', {})
+    starts = current.setdefault('starts', [])
+    changed = {'places_added': [], 'exits_from_map': [], 'start': None}
+    bounds = sorted(set([h['offset'] for h in plan.get('headings') or ()] +
+                        [v['offset'] for v in places.values() if isinstance(v, dict) and isinstance(v.get('offset'), int)] +
+                        [c['offset'] for c in current.get('chapters') or () if isinstance(c.get('offset'), int)] +
+                        [loc['name']['src']['offset'] for loc in mp['locations'].values()] + [len(text)]))
+    for lid, loc in mp['locations'].items():
+        if lid in places:
+            continue
+        at = loc['name']['src']['offset']
+        line_end = text.find('\n', at)
+        line_end = len(text) if line_end < 0 else line_end
+        end = min([b for b in bounds if b > at] or [len(text)])
+        if end <= line_end + 1:
+            continue
+        heading = text[at:line_end].strip().lstrip('> ').strip()
+        name = re.sub(r'^[A-Z]?\d{1,3}[a-z]?\s*[.:]\s+', '', heading) or loc['name']['text']
+        body = [line_end + 1, end]
+        piece = text[body[0]:body[1]]
+        places[lid] = {'bare': lid, 'name': name, 'heading': heading, 'offset': at, 'body': body,
+                       'page': _page_of(current.get('pages') or [], at), 'chapter': None, 'site': 'map',
+                       'type': 'room', 'key': lid, 'connections': [],
+                       'creatures': kit_adventure._creatures(piece, body[0], current.get('stat_blocks') or {}),
+                       'npcs': [], 'read_aloud': '\n> ' in '\n' + piece, 'from_map': True}
+        starts.append({'pick': lid, 'line': 'Place %s (p. %d)' % (name, places[lid]['page']), 'id': lid,
+                       'type': 'room', 'default': False})
+        changed['places_added'].append(lid)
+    for lid, loc in mp['locations'].items():
+        if lid not in places or not loc.get('connections'):
+            continue
+        conns = [{'to': c['to'], 'offset': c['src']['offset'], 'quote': c['src']['quote'], 'secret': bool(c['secret']),
+                  'explicit': True} for c in loc['connections'] if c['to'] in places and c['to'] != lid]
+        if not conns:
+            continue
+        if places[lid].get('connections') != conns:
+            places[lid].setdefault('index_connections', places[lid].get('connections') or [])
+            places[lid]['connections'] = conns
+            changed['exits_from_map'].append(lid)
+    start = mp['book'].get('start')
+    if start in places and current.get('start') != start:
+        current['start'] = start
+        for item in starts:
+            item['default'] = item.get('id') == start
+        changed['start'] = start
+    if changed['places_added'] or changed['exits_from_map'] or changed['start']:
+        _write(path, current)
+    return {k: v for k, v in changed.items() if v}
 
 
 def status(db):
