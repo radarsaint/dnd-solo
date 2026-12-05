@@ -36,7 +36,7 @@ from . import kit_adventure
 PLAN_FILE = 'map_plan.json'
 MAP_FILE = 'map.json'
 FRAGMENTS = 'map_batches'
-PLAN_VERSION = 1
+PLAN_VERSION = 2
 SCHEMA_FILE = Path(__file__).resolve().parent / 'data' / 'module_map.schema.json'
 
 OPENING_MIN = 4500      # an opening shorter than this takes the next place too
@@ -329,8 +329,22 @@ def build_plan(index, text):
         if batch['kind'] is None:
             batch['kind'] = 'areas' if any((index['locations'][k] or {}).get('type') == 'room' for k in here) \
                 else 'pages'
+    indexed = {p[0] for p in places}
+    named = []
+    for off in headings:
+        if off in indexed or off in chapters:
+            continue
+        label = _heading_label(text, off)
+        if label and _place_id(label) not in ('x', 'place') and \
+                not re.match(r'^(?:day|chapter|part|appendix)\b', label, re.I):
+            named.append({'id': _place_id(label), 'heading': label, 'offset': off, 'page': _page_of(pages, off)})
     return {'version': PLAN_VERSION, 'source_sha256': index['sha256'], 'chars': total, 'start_guess': start,
-            'batches': batches, 'made_at': time.strftime('%Y-%m-%dT%H:%M:%S')}
+            'batches': batches, 'headings': named, 'made_at': time.strftime('%Y-%m-%dT%H:%M:%S')}
+
+
+def _place_id(label):
+    """The id a place the index missed gets from its heading: 'The Ox and Lantern' -> ox_and_lantern."""
+    return re.sub(r'^(?:the|a|an)_', '', _slug(label))[:40] or 'place'
 
 
 def _merge_ranges(ranges):
@@ -432,7 +446,8 @@ class Finder(object):
 # ---------------------------------------------------------------- normalizing a fragment
 
 class _Ctx(object):
-    def __init__(self, text, batch, index, base):
+    def __init__(self, text, batch, index, base, headings=()):
+        self.headings = {h['id']: h for h in headings or ()}
         self.text = text
         self.batch = batch
         self.index = index
@@ -693,7 +708,10 @@ def _loc(ctx, value, path):
         return ctx.frag_locations[folded]
     if folded in ctx.base.get('locations', {}):
         return folded
-    return folded
+    place = _place_id(raw)
+    if place in ctx.headings or place in ctx.base.get('locations', {}):
+        return place
+    return place
 
 
 def _skill(ctx, value, path):
@@ -1937,6 +1955,9 @@ def _batch_of_location(plan, index, lid):
     loc = (index.get('locations') or {}).get(lid)
     if isinstance(loc, dict) and isinstance(loc.get('offset'), int):
         return _batch_of_offset(plan, loc['offset'])
+    for heading in plan.get('headings') or ():
+        if heading['id'] == lid:
+            return _batch_of_offset(plan, heading['offset'])
     return None
 
 
@@ -2006,8 +2027,17 @@ def _batch_view(plan, index, text, batch, mp, db):
     view = {'id': batch['id'], 'kind': batch['kind'], 'pages': batch['pages'], 'ranges': batch['ranges'],
             'chars': batch['chars'], 'locations': listed,
             'text': '\n[...]\n'.join(parts)}
+    heads = [h for h in plan.get('headings') or () if any(a <= h['offset'] < b for a, b in batch['ranges'])]
+    if heads:
+        view['headings'] = [{'id': h['id'], 'heading': h['heading'], 'page': h['page']} for h in heads[:60]]
+    rooms = [k for k, v in places.items() if (v or {}).get('type') == 'room']
     if batch['id'] == 'open':
         view['start_guess'] = plan.get('start_guess')
+        if len(rooms) < 3:
+            view['book_headings'] = [{'id': h['id'], 'heading': h['heading'], 'page': h['page']}
+                                     for h in (plan.get('headings') or ())[:80]]
+            view['note'] = ('The index found few numbered places: a place gets the id of its heading '
+                            '(book_headings), so later batches can name it before it is mapped.')
     if mp['locations'] or mp['people']:
         view['already_mapped'] = _known(mp)
     q = str(db)
@@ -2042,7 +2072,7 @@ def submit(db, bid, fragment):
     plan, index, text = load_plan(db)
     batch = _batch(plan, bid)
     base, _notes = build_map(db, plan, index, overrides={bid: {}})
-    ctx = _Ctx(text, batch, index, base)
+    ctx = _Ctx(text, batch, index, base, plan.get('headings'))
     frag = normalize(ctx, fragment)
     problems = list(ctx.errors)
     if bid == 'open' and not (frag.get('book') or {}).get('start') and not base['book'].get('start') and not problems:
