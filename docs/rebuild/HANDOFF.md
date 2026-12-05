@@ -1,0 +1,109 @@
+# Kit Rebuild — Handoff (for Codex and any reviewing agent)
+
+Owner: Brendon. Written by Claude (PM of the rebuild). Living document: update the "Status" and "Open tasks"
+sections whenever work lands. Plain-English work log with every decision and result: Google Doc
+"Kit Rebuild — Work Log" in Drive › Dm kit › Kit Rebuild — Claude.
+
+## 1. What this is and where the code lives
+
+- Base: radarsaint/dnd-solo `main` at `ef88afd` (v0.17.0 + a gardener commit; same code as Drive ZIP
+  dnd-solo-main-0a00f41a.zip).
+- All rebuild work is on branch `rebuild/integration` in Claude's workspace. GitHub was NOT pushed (Brendon moved
+  work off GitHub for now). To review or continue it, take one of these from the Drive folder "Kit Rebuild — Claude":
+  - `kit-rebuild-<sha>.zip` — the full source tree at `rebuild/integration`.
+  - `kit-rebuild-<sha>.patches.mbox` — every rebuild commit as patches; `git checkout -b rebuild ef88afd && git am
+    kit-rebuild-<sha>.patches.mbox` reproduces the branch on a GitHub clone with full history and authorship.
+  - `CHANGES-<sha>.txt` — commit list and diffstat.
+- Merges into `rebuild/integration` are done only by the PM after the full suite passes. Nothing is merged to GitHub
+  `main` without Brendon's explicit approval.
+
+## 2. Why a rebuild (diagnosis, verified in code)
+
+1. **The world was inert on real books.** The engines that make a world alive (agendas/NPC goals, claims/who
+   knows what, story brief/hooks, open threads, triggers, attitudes, world response) existed and worked on
+   hand-built rooms, but book ingest filled none of them, and world response was off by default. Every playtest
+   stalled at the first encounter (old break-ledger R1).
+2. **The host's per-turn job was enormous**: 80 KB opening packet, a 29-section / 161-field decision, ~750
+   rejection points (only ~31 of the ~400 per-turn ones protected secrets or player agency). Each past failure
+   had been "fixed" with another rule.
+3. **Testing only covered the opening scene.**
+
+## 3. Target architecture — the five boxes (every change says which box it serves)
+
+1. **Prep (once per book):** the host reads the book and Python checks/merges a whole-book **Module Map**
+   (places, exits, who is where, stats, awareness, wants/knows, triggers, clues/secrets, clocks, ending).
+2. **World state:** one state; the save file is this state.
+3. **Turn loop with the world in it:** read move → resolve rules → world moves every turn → player-view filter →
+   narrate.
+4. **One knowledge filter** between DM truth and player view.
+5. **Small narration job** for the host.
+
+Kept as-is (proven): SQLite event ledger/commit, hidden-info projection, player-owned dice (`kit_rolls`), combat
+engine, move reader, PDF reader, personality core.
+
+## 4. What landed (merge commits on `rebuild/integration`)
+
+| Commit | Box | What | Key files | Report |
+|---|---|---|---|---|
+| 30524e2 | test | Speedrun harness: scripted player + stopwatch, caps (setup 180 s, turn 90 s), nudge log, transcript, report | `tools/speedrun.py`, `docs/SPEEDRUN.md`, `tests/test_speedrun_harness.py` | W1-HARNESS |
+| 87fe130 | test | Three ORIGINAL synthetic adventures (single-column; two-column + front matter; town + travel) with answer keys and speedrun paths | `tests/fixtures/books/` (+ `src/` generator) | W1-BOOKS |
+| 3c882b3 | 1,3 | Module Map overlay: projects a Map onto compiled rooms; world response ON for Map rooms; agendas/attitudes/learned claims/threads carry across rooms (knower-scoped); learning a claim reveals secret exits; being told a truth counts as learning; book-level ending detection (`status` → module complete) | `runtime/kit_module_map.py`, `docs/rebuild/MODULE_MAP.md` | W2-WORLD |
+| e148408 | 1 | Book prep: host turns a PDF into a Map batch by batch (`adventure map-plan`, `map-submit`, `map-status`); start place comes from the Map; an NPC can speak her own want/hook | `runtime/kit_map_prep.py` (docstring = workflow) | W2-PREP |
+| a68b921 | 5 | Slim turn contract: decision has 8 optional keys (engine fills the rest); only secrecy/agency/mechanics reject; style misses return as `notes`; `Fix:` names the failing field; play card is play-only and its examples are tested; landing text moved to `docs/LANDING_CARD.md`; opening packet ~30 KB | `runtime/kit_agent.py`, `docs/PLAY_CARD.md`, `docs/LANDING_CARD.md`, `docs/TURN_CONTRACT.md`, `tests/test_slim_contract.py` | W2-SLIM |
+| 09515a7 | 5 | Brendon's "never make Brendon the punchline" rule restored to a HARD rejection (respect, not style; one retry) | `runtime/kit_agent.py`, `tests/test_kit_about_brendon.py` | — |
+
+In progress on its own branch (not merged yet): `rebuild/open` — a Map start place with no boxed read-aloud opens
+(host narrates from the place + Map); front matter is never offered as a start (W3-OPEN).
+
+## 5. Decisions (Brendon / PM)
+
+- 1.0 = the three synthetic books + the first floor of the private Mad Mage book, each played start to finish with
+  zero nudges, and a mountable ZIP. "Done is good"; improvements come after 1.0.
+- World response ON by default for Map rooms. Style rules are advice (notes); secrecy, player agency and
+  mechanics truth stay hard; the Brendon-punchline rule stays hard. Full personality core stays in the session.
+  The paid-API two-pass path is frozen (Python never calls a model).
+- Speedrun gate uses favorable rolls (`--rolls high`) so runs follow the key's path; random rolls later.
+- Private books (Mad Mage, Pinebrook) are never committed; their Maps/keys live outside the repo. Synthetic books
+  are allowed in the repo.
+- No budgeting that lowers quality (all agents on the strongest model); pausing for usage limits is acceptable.
+
+## 6. How to run
+
+- Full suite (Python 3.8-compatible code; verified here on 3.13 only): `python3 -m unittest discover -s tests -q`.
+  Known: 11 failures in `test_project_context_status` come from a shallow clone's missing history (bookkeeping,
+  not gameplay); on a full clone they may pass.
+- Book prep (host workflow): see the module docstring of `runtime/kit_map_prep.py` and `docs/LANDING_CARD.md`.
+- Speedrun: `docs/SPEEDRUN.md` (`python3 tools/speedrun.py init|next|record|nudge|report ...`).
+- Module Map contract: `docs/rebuild/MODULE_MAP.md`, schema `docs/rebuild/module_map.schema.json`, checker
+  `docs/rebuild/module_map_check.py`, worked example (original) `docs/rebuild/module_map.example.json`.
+
+## 7. Status and known issues (update as runs land)
+
+- Example book (The Millrace Toll, 4 places): played to its ending through the CLI (W2-WORLD).
+- Synthetic Book B speedrun (W3-RUN-B): NOT finished. Map built and accepted in 148 s, but one Map room (the only
+  way out of the start) failed to build while prep still reported "playable" → PC stuck. 55% first-try acceptance
+  on that run.
+- Harness bug: marks the ending reached when all scripted steps are recorded; it must require Kit's
+  `module: complete`.
+- Engine gaps still open: NPCs can't move between rooms (E4); saves don't keep book-wide Map state; endings that
+  are Kit's judgment are not auto-detected; the move reader misreads some phrasings; some normal-turn packets are
+  2.6–4.3 KB (target ≤3 KB).
+- Books A and C speedruns and the Mad Mage opening fix are running; Mad Mage floor-one answer key is being built
+  (private) and will be independently reviewed before use.
+
+## 8. Open tasks Codex can take (bounded; one PR-sized change each; stop before merge)
+
+1. **Review** each merge in §4 against its report: correctness, Python 3.8 compatibility (run the suite under a
+   real 3.8 if available — not done yet), secrecy/agency regressions. Report findings; don't refactor.
+2. **Harness ending check:** `speedrun report` must count the ending only when Kit's status says the module is
+   complete. Add a test.
+3. **Prep must prove playability:** `map-status` says "playable" only if every Map place reachable from the start
+   compiles into a room; otherwise name the failing place and why. Add a synthetic test that reproduces Book B's
+   failure.
+4. **Saves keep book-wide Map state** (agendas, attitudes, learned claims, threads, clocks) through
+   `kit_save`/`kit_resume`.
+5. **Cross-room NPC movement (E4)** per `docs/rebuild/MODULE_MAP.md` §B.5.
+
+Rules for any agent: read `/docs/rebuild/HANDOFF.md` (this file) first; no published book text, names or page refs
+in code/tests/logs/repo; fix missing data or missing engine steps, never by adding validators or play-card rules;
+Python 3.8 compatible; plain-English reports; stop before merging.
