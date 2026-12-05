@@ -86,8 +86,9 @@ class BrendonsLinesAreTableTalk(TableTalkCase):
         line = BRENDON_LINES[4]
         prepared = self.bridge.prepare(line, 'annoyed', table_talk=True)
         plan = self.meta_plan(prepared['input'])
-        with self.assertRaisesRegex(InvalidChange, 'turn_mode must be meta'):
-            self.bridge.decide('annoyed', {**plan, 'turn_mode': 'banter'})
+        from kit_policy import assert_advised, decision_notes
+        assert_advised(self, 'turn_mode must be meta',
+                       decision_notes(self.runtime, 'annoyed', json.loads(json.dumps({**plan, 'turn_mode': 'banter'}))))
         self.bridge.decide('annoyed', plan)
         with self.assertRaisesRegex(InvalidChange, 'no NPC hears or answers'):
             self.bridge.finish('annoyed', {'segments': KIT_ANSWER['segments'] + [

@@ -67,13 +67,10 @@ SCHEMAS = {'handles': HANDLES_SCHEMA, 'downed': DOWNED_SCHEMA, 'combat_acts': _c
 # Offered fields Kit may leave out: the engine's own read stands (combat_acts, #122).
 OPTIONAL_FIELDS = ('combat_acts',)
 
-HANDLES_RULE = ('Answer handles every turn it is offered. {target, act} only when the PC physically '
-                'manipulates a listed thing this turn (pries, lifts, pushes, takes, climbs, opens, stabs it; '
-                '"it" or another word for it counts). Looking, examining, a step toward it, cover behind it '
-                'or a question is not handling: {"target": "none", "act": "none", "reason": ...}. A none always '
-                'carries a reason: blocked, too_heavy, not_the_feature (his hands go on something else), '
-                'stopped_short (he does not go through with it) or ooc. With none, never narrate a listed '
-                'thing moving or opening, and never narrate a hidden creature unless your handles sets it off.')
+HANDLES_RULE = ('{target, act} only when the PC physically works a listed thing this turn (pries, lifts, '
+                'pushes, takes, climbs, opens, stabs it; "it" counts). Looking, examining, a step toward it or a '
+                'question is not handling: leave handles out (it is none). With none, never narrate a listed '
+                'thing moving or opening, or a hidden creature.')
 DOWNED_RULE = ('The PC is down at 0 hit points and acts.downed.foes act before his next turn. Your call, by '
                'what they want: {"act": "attack"} (a hit on him is a critical hit: two failed death saves) or '
                '{"act": "turn_away"} (they leave him be).')

@@ -53,9 +53,8 @@ class KitAsideTests(unittest.TestCase):
         with self.assertRaisesRegex(InvalidChange, 'greeting'):
             self.check(segments)
 
-    def test_reacts_to_is_required_and_must_be_verbatim(self):
-        with self.assertRaisesRegex(InvalidChange, 'reacts_to'):
-            self.check([seg('Dealer', OPENING_DEALER), seg('Kit', 'Extravagantly lucky. Sure.')])
+    def test_reacts_to_is_optional_and_when_sent_must_be_verbatim(self):
+        self.check([seg('Dealer', OPENING_DEALER), seg('Kit', 'Extravagantly lucky. Sure.')])
         with self.assertRaisesRegex(InvalidChange, 'reacts_to'):
             self.check([seg('Dealer', OPENING_DEALER),
                         seg('Kit', 'Lucky, he says.', reacts_to='the luckiest guest alive')])

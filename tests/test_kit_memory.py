@@ -15,6 +15,7 @@ from runtime.kit_agent import (KitAgent, KitChatBridge, MEMORY_LIMIT, RoomAdjudi
 from runtime.state_context import InvalidChange, Runtime, STATE_SCHEMA_VERSION, encode
 from test_kit_agent import FIXTURE, KIT_CHOICE, QUIET_EXCHANGE_SPEECH, RecordingModel, exchange_speech, with_raised_hooks
 from kit_policy import rejections_raise
+from kit_policy import assert_advised, decision_notes
 
 NO_NOTE = {'note': 'none', 'evidence_turns': [], 'replaces': 'none'}
 COIN = 'I say, flipping my lucky silver coin onto the table: this coin never loses.'
@@ -129,14 +130,20 @@ class EpisodeMemoryTests(MemoryTestCase):
                     if item['turn_id'] == 'coin')
         self.assertIn(COIN_LINE, coin['spoken'])  # the public words, for a callback
         plan = self.model.plan(prepared['input'])
-        plan['memory_refs'] = ['filler-0']  # an episode Kit was not shown
-        with self.assertRaisesRegex(InvalidChange, 'Unknown or invalid memory reference'):
-            self.bridge.decide('stake', plan)
+        plan['memory_refs'] = ['filler-0']  # an episode Kit was not shown: dropped with a note
+        assert_advised(self, 'memory_refs may cite only', decision_notes(self.runtime, 'stake', plan))
+        self.assertEqual(plan['memory_refs'], [])
         plan['memory_refs'] = ['coin']
         self.bridge.decide('stake', plan)
 
 
 class CallbackTests(MemoryTestCase):
+    def _notes_for(self, plan):
+        self.bridge.prepare('Deal me in.', 'deal')
+        notes = decision_notes(self.runtime, 'deal', plan)
+        self.runtime.discard_pending_kit_turn('deal')
+        return notes
+
     def _callback_turn(self, callback, refs=('coin',)):
         prepared = self.bridge.prepare('Deal me in.', 'deal')
         plan = self.model.plan(prepared['input'])
@@ -154,9 +161,12 @@ class CallbackTests(MemoryTestCase):
             ('coin', ('coin',), 'at least two words'),
             ('x ' * 90, ('coin',), 'exceeds 160'),
         ]:
-            with self.subTest(callback=callback[:20], refs=refs), \
-                    self.assertRaisesRegex(InvalidChange, reason):
-                self.bridge.decide('deal', self._callback_turn(callback, refs))
+            with self.subTest(callback=callback[:20], refs=refs):
+                plan = self._callback_turn(callback, refs)
+                self.runtime.discard_pending_kit_turn('deal')
+                assert_advised(self, 'public_brief.callback was not used: .*' + reason,
+                               self._notes_for(plan))
+                self.assertEqual(plan['public_brief']['callback'], 'none')
         # The player's own earlier words, or the dealer's, quoted loosely for case and quotes.
         self.bridge.decide('deal', self._callback_turn('my LUCKY silver coin'))
 
@@ -186,13 +196,18 @@ class CallbackTests(MemoryTestCase):
         plan = self._callback_turn(COIN_LINE)
         plan.update(move='npc_reply', table_presence='quiet')
         self.bridge.decide('deal', plan)
-        with self.assertRaisesRegex(InvalidChange, 'ignored the callback'):
-            self.bridge.finish('deal', FORGETFUL_SPEECH)
-        self.assertEqual(self.runtime.load()[0], 1)
-        result = self.bridge.finish('deal', CALLBACK_SPEECH)
-        self.assertIn('lucky coin', result['spoken'])
+        assert_advised(self, 'ignored the callback', self.bridge.finish('deal', FORGETFUL_SPEECH))
         # The callback is remembered with the new episode.
         self.assertEqual(self.runtime.load()[1]['kit']['episodes'][-1]['brief']['callback'], COIN_LINE)
+
+    def test_a_performance_that_uses_the_callback_commits_without_a_note(self):
+        self.play(COIN, 'coin', COIN_SPEECH)
+        plan = self._callback_turn(COIN_LINE)
+        plan.update(move='npc_reply', table_presence='quiet')
+        self.bridge.decide('deal', plan)
+        result = self.bridge.finish('deal', CALLBACK_SPEECH)
+        self.assertIn('lucky coin', result['spoken'])
+        self.assertNotIn('ignored the callback', ' '.join(result.get('notes') or []))
 
     def test_callback_quoting_a_players_secret_word_passes_the_brief_leak_check(self):
         self.play('I accuse that player of being a doppelganger.', 'accuse')
@@ -206,19 +221,14 @@ class CallbackTests(MemoryTestCase):
     def test_one_pass_host_is_told_how_to_fill_and_use_callback(self):
         self.play(COIN, 'coin', COIN_SPEECH)
         prepared = self.bridge.prepare('Deal me in.', 'fast', one_pass=True)
-        brief_schema = prepared['schema']['properties']['decision']['properties']['public_brief']
-        self.assertIn('callback', brief_schema['required'])
-        self.assertIn('player_note', prepared['schema']['properties']['decision']['required'])
-        for phrase in ('callback', 'memory_refs', 'player_notes', 'evidence_turns', 'never a score',
-                       'Do not copy improv_read, appraisal, player_mood, table_read, episode, or'):
-            self.assertIn(phrase, prepared['instructions'])
+        # The host contract no longer asks for callbacks or notes; a callback sent is still used.
+        self.assertNotIn('callback', prepared['schema'])
         plan = self.model.plan(prepared['input']['private'])
         plan.update(memory_refs=['coin'], move='npc_reply', table_presence='quiet')
         plan['public_brief']['callback'] = COIN_LINE
-        with self.assertRaisesRegex(InvalidChange, 'ignored the callback'):
-            self.bridge.complete('fast', {'decision': plan, 'performance': FORGETFUL_SPEECH})
-        self.assertEqual(self.bridge.complete('fast', {'decision': plan,
-                                                       'performance': CALLBACK_SPEECH})['revision'], 2)
+        result = self.bridge.complete('fast', {'decision': plan, 'performance': FORGETFUL_SPEECH})
+        assert_advised(self, 'ignored the callback', result)
+        self.assertEqual(result['revision'], 2)
 
 
 class PlayerNoteTests(MemoryTestCase):
@@ -238,9 +248,6 @@ class PlayerNoteTests(MemoryTestCase):
         prepared = self.bridge.prepare('What are the stakes?', 'stakes')
         self.assertEqual(prepared['input']['kit_state']['player_notes'][0]['note'], self.FEEDBACK)
         plan = self.model.plan(prepared['input'])
-        copied = {**plan, 'public_brief': {**plan['public_brief'], 'tactic': self.FEEDBACK}}
-        with self.assertRaisesRegex(InvalidChange, 'copies a private player note'):
-            self.bridge.decide('stakes', copied)
         plan['public_brief']['kit_focus'] = 'Let the dealer press the visitor toward one hard choice.'
         payload = self.bridge.decide('stakes', plan)['input']
         self.assertNotIn(self.FEEDBACK, json.dumps(payload, ensure_ascii=False))
@@ -275,8 +282,11 @@ class PlayerNoteTests(MemoryTestCase):
             ({'note': note, 'evidence_turns': ['seat'], 'replaces': 'n99'}, 'unknown note'),
             ({'note': note}, 'Invalid player_note'),
         ]:
-            with self.subTest(bad=bad), self.assertRaisesRegex(InvalidChange, reason):
-                self.bridge.decide('deal', {**plan, 'player_note': bad})
+            with self.subTest(bad=bad):
+                sent = json.loads(json.dumps({**plan, 'player_note': bad}))
+                assert_advised(self, reason if reason != 'Invalid player_note' else 'player_note',
+                               decision_notes(self.runtime, 'deal', sent))
+                self.assertEqual(sent['player_note'], {'note': 'none', 'evidence_turns': [], 'replaces': 'none'})
         plan['player_note'] = {'note': note, 'evidence_turns': ['seat', 'this_turn'], 'replaces': 'none'}
         payload = self.bridge.decide('deal', plan)['input']
         self.assertNotIn(note, json.dumps(payload, ensure_ascii=False))
@@ -292,9 +302,8 @@ class PlayerNoteTests(MemoryTestCase):
         self.assertEqual([n['id'] for n in self.runtime.player_notes()], ['n1', 'n2'])
         prepared = self.bridge.prepare('I tell him no: I refuse your game.', 'refuse')
         plan = self.model.plan(prepared['input'])
-        with self.assertRaisesRegex(InvalidChange, 'Only new feedback'):
-            self.bridge.decide('refuse', {**plan, 'player_note': {
-                'note': 'Wants more options after all.', 'evidence_turns': ['this_turn'], 'replaces': 'n2'}})
+        assert_advised(self, 'Only new feedback', decision_notes(self.runtime, 'refuse', {**plan, 'player_note': {
+            'note': 'Wants more options after all.', 'evidence_turns': ['this_turn'], 'replaces': 'n2'}}))
         plan['player_note'] = {'note': 'Refused the dealer’s game outright.',
                                'evidence_turns': ['this_turn'], 'replaces': 'n1'}
         self.bridge.finish('refuse', self.model.perform(self.bridge.decide('refuse', plan)['input']))
