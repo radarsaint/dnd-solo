@@ -829,8 +829,19 @@ class Projector:
         if m['locations'][loc].get('situation'):
             room['level_context'] = {'active_here': True, 'pressure_here': m['locations'][loc]['situation']['text']}
         room['_module_map'] = {'version': m['module_map_version'], 'location': loc, 'source_sha256': self.sha,
-                               'added_facts': extra, 'dropped_actors': dropped, 'book': self.book_block(loc)}
+                               'added_facts': extra, 'dropped_actors': dropped, 'book': self.book_block(loc),
+                               'read_aloud': self.read_aloud(loc)}
         return room
+
+    def read_aloud(self, loc):
+        """Whether the book boxes player read-aloud for this place. With none (a web export, a
+        book that never boxes its fiction) the opening is the host's to narrate (kit_skim.host_opens)."""
+        from .kit_skim import boxed_lines
+        body = ((self.index.get('locations') or {}).get(loc) or {}).get('body') or [0, 0]
+        try:
+            return bool(boxed_lines(self.text[int(body[0]):int(body[1])]))
+        except (TypeError, ValueError):
+            return True  # unreadable: keep the book's own opening path
 
 
 # ---------------------------------------------------------------------------
