@@ -410,7 +410,7 @@ HOST_PER_TURN = (
 )
 
 # Per-turn input keys that only fed the older bookkeeping: not sent to the host.
-HOST_DROPPED_INPUT = ('discernment_candidates', 'table_read', 'compute')
+HOST_DROPPED_INPUT = ('compute',)
 
 
 def slim_packet(packet):
@@ -435,9 +435,6 @@ def slim_packet(packet):
                     dm.pop(key, None)
     public = ((packet.get('input') or {}).get('public'))
     if isinstance(public, dict) and isinstance(private, dict):
-        for key in ('player_action', 'accepted_public_event', 'action_kind'):
-            if key in private and public.get(key) == private.get(key):
-                public.pop(key)
         public.pop('shared_with_private', None)
         if public.get('performance_reference') in ({}, None):
             public.pop('performance_reference', None)
