@@ -1,0 +1,363 @@
+"""The host's decision contract (docs/TURN_CONTRACT.md 5.1). Box 5: a small narration job.
+
+Every decision key is optional; ``{}`` is a valid decision. The keys that matter are the ones the
+engine acts on (HOST_KEYS, plus the acts a packet offers). Everything else is the older private
+bookkeeping (goal, appraisal, mood, mirror, tone, improv_read tags, ...): the engine fills it from
+what it already knows, and a value the host sends malformed is replaced by its default with a
+note. Bookkeeping never rejects a turn. Rejections stay for secrecy, the player's agency and
+mechanics truth, and they name the decision field that failed.
+
+``fill`` runs first on every host path (kit_agent.check_plan) and mutates the decision in place,
+so everything downstream reads a complete decision exactly as before.
+"""
+import copy
+import re
+
+from .state_context import InvalidChange
+
+# What a host writes when it has a reason to (the packet's ``schema``). All optional.
+HOST_KEYS = ('note', 'focus_actor', 'roll_call', 'ask_player', 'risk_confirm', 'player_move', 'pc_state',
+             'reveal_entry')
+# Offered per turn only (the packet's ``acts`` / ``loaded`` say when): acts, world, agenda, claims.
+OFFERED_KEYS = ('handles', 'downed', 'combat_acts', 'world_response', 'agenda', 'claims', 'detail')
+# The engine fills these; a host may still send them (older hosts and the frozen API path).
+BOOKKEEPING_KEYS = ('goal', 'appraisal', 'memory_refs', 'improv_read', 'move', 'public_brief', 'table_presence',
+                    'tone', 'player_note', 'player_mood', 'turn_mode', 'salience', 'pc_oddity', 'plan',
+                    'open_threads', 'observed_event')
+
+NOTE_MAX_CHARS = 200
+DEFAULT_CHOICE = 'Play what the player just did, from what is here.'
+DEFAULT_TACTIC = 'Play what the player just did, from what is here.'
+DEFAULT_MIRROR = 'steady energy, standard, dry humor: meet the pace and let the answer land.'
+DEFAULT_APPRAISAL = {'label': 'none', 'intensity': 0, 'cause': 'Nothing in this turn needs a read.',
+                     'goal_effect': 'neutral', 'target': 'scene'}
+DEFAULT_NOTE = {'note': 'none', 'evidence_turns': [], 'replaces': 'none'}
+DEFAULT_MOOD = {'read': 'neutral', 'cue': 'none'}
+GOALS = ('story_enjoyment', 'roleplay', 'npc_embodiment', 'competent_opposition', 'fair_challenge',
+         'reward_creativity', 'campaign_through_line', 'satisfying_rewards', 'shared_humor', 'player_surprise',
+         'momentum', 'craft_pride')
+MOVES = ('npc_reply', 'kit_comment_then_npc', 'world_description', 'ruling', 'ask_clarification')
+TONES = ('wry', 'warm', 'threatening', 'curious', 'plain', 'quiet')
+SCOPES = ('call', 'exchange', 'feature')
+BRIEF_FIELDS = ('tactic', 'reply_to', 'scope', 'kit_focus', 'callback', 'mirror', 'npc_notice')
+LEGACY_BRIEF_FIELDS = ('objective', 'visible_cue', 'player_opening')
+BRIEF_MAX_CHARS = 240
+ASK_ABOUT_DEFAULT = 'what the player means to do'
+PC_STATE_WHY = "The player's words this turn set it."
+
+
+class Notes(list):
+    """Advice for the host: returned with the accepted turn, never a rejection."""
+
+    def add(self, text):
+        text = str(text).strip()
+        if text and text not in self:
+            self.append(text)
+
+
+def _present(candidates):
+    return [key for key in ((candidates or {}).get('actor_bases') or {}) if key != 'none']
+
+
+def _speaker_ids(source):
+    out = {}
+    for key, actor in ((source or {}).get('actors') or {}).items():
+        if isinstance(actor, dict):
+            out[str(actor.get('speaker') or actor.get('name') or key).casefold()] = key
+        out[str(key).casefold()] = key
+    return out
+
+
+def _segments(performance):
+    if not isinstance(performance, dict) or not isinstance(performance.get('segments'), list):
+        return []
+    return [s for s in performance['segments'] if isinstance(s, dict) and isinstance(s.get('speaker'), str)]
+
+
+def focus_from_performance(performance, source, candidates):
+    """The first present NPC who speaks in the performance, or none."""
+    present = set(_present(candidates))
+    ids = _speaker_ids(source)
+    for segment in _segments(performance):
+        key = ids.get(segment['speaker'].strip().casefold())
+        if key in present:
+            return key
+    return 'none'
+
+
+def kit_segments(performance):
+    return sum(1 for s in _segments(performance) if s['speaker'].strip().casefold() == 'kit')
+
+
+def derive_move(plan, kind, ooc):
+    if plan.get('ask_player') or plan.get('risk_confirm'):
+        return 'ask_clarification'
+    if kind == 'opening':
+        return 'ruling' if plan.get('roll_call') and (plan.get('public_brief') or {}).get('scope') == 'call' \
+            else 'world_description'
+    if ooc:
+        return 'ruling'
+    if plan.get('focus_actor') not in (None, 'none', 'other'):
+        return 'npc_reply'
+    if plan.get('roll_call'):
+        return 'ruling'
+    return 'world_description'
+
+
+def derive_scope(plan, kind, ooc, held=False):
+    if held:
+        return 'feature'
+    if plan.get('ask_player') or plan.get('risk_confirm'):
+        return 'call'
+    if kind == 'opening':
+        return 'feature'
+    if plan.get('roll_call') or ooc:
+        return 'call'
+    if plan.get('focus_actor') not in (None, 'none', 'other'):
+        return 'exchange'
+    return 'exchange'
+
+
+def derive_turn_mode(kind, ooc, fight, hint):
+    if hint:
+        return hint
+    if fight:
+        return 'combat'
+    if kind in ('social', 'social_check'):
+        return 'banter'
+    return 'description'
+
+
+def derive_goal(plan):
+    if plan.get('move') in ('npc_reply', 'kit_comment_then_npc'):
+        return 'npc_embodiment'
+    if plan.get('roll_call'):
+        return 'fair_challenge'
+    return 'story_enjoyment'
+
+
+def derive_presence(performance):
+    if performance is None:
+        return 'brief'
+    count = kit_segments(performance)
+    return 'quiet' if count == 0 else 'brief' if count == 1 else 'present'
+
+
+def _text_ok(value, most):
+    return isinstance(value, str) and 0 < len(value.strip()) <= most
+
+
+def _appraisal_ok(value, labels):
+    return (isinstance(value, dict) and set(value) == set(DEFAULT_APPRAISAL) and value.get('label') in labels and
+            type(value.get('intensity')) is int and 0 <= value['intensity'] <= 3 and
+            _text_ok(value.get('cause'), 500) and value.get('goal_effect') in ('advances', 'threatens', 'neutral')
+            and value.get('target') in ('player', 'npc', 'scene', 'kit') and
+            (value['label'] == 'none') == (value['intensity'] == 0))
+
+
+def fill(plan, kind, action, ooc, candidates, source=None, state=None, performance=None, held=False,
+         fight=False, hint=None, episodes=(), labels=(), label_of=None, notes=None, actor_basis=None):
+    """Complete ``plan`` in place with the engine's defaults; returns the notes for the host.
+
+    ``label_of``: maps an appraisal label synonym onto the canonical label (or None).
+    ``actor_basis``: the established basis for an actor id (the discernment candidates')."""
+    notes = notes if notes is not None else Notes()
+    present = _present(candidates)
+    # Aliases: the one private line.
+    note = plan.get('note')
+    if note is not None:
+        if not _text_ok(note, 320):
+            notes.add(f'decision.note is one private line of at most {NOTE_MAX_CHARS} characters; it was dropped.')
+            plan.pop('note', None)
+            note = None
+        elif len(note.strip()) > NOTE_MAX_CHARS:
+            notes.add(f'decision.note runs over {NOTE_MAX_CHARS} characters; keep it to one line.')
+    # Who carries the turn.
+    focus = plan.get('focus_actor')
+    if focus is None:
+        plan['focus_actor'] = focus_from_performance(performance, source, candidates)
+    elif not isinstance(focus, str) or not focus.strip():
+        notes.add('decision.focus_actor is an actor id here or "none"; it was read as none.')
+        plan['focus_actor'] = 'none'
+    elif focus not in ('none', 'other') and present is not None and focus not in present:
+        notes.add(f'decision.focus_actor {focus!r} is not someone here (here: {", ".join(present) or "nobody"}); '
+                  'it was read as none.')
+        plan['focus_actor'] = 'none'
+    # Requests that set the shape of the turn.
+    ask = plan.get('ask_player')
+    if isinstance(ask, dict) and 'about' not in ask and isinstance(ask.get('question'), str):
+        ask['about'] = ASK_ABOUT_DEFAULT
+    call = plan.get('roll_call')
+    if isinstance(call, dict):
+        if isinstance(call.get('skill'), str) and 'mode' not in call:
+            call['mode'] = 'normal'
+        if isinstance(call.get('cause'), str):
+            # One string is enough: the reason it is normal, or a position.
+            call.pop('cause') if call.get('mode', 'normal') == 'normal' else None
+        target = call.get('target')
+        if target not in (None, 'none') and source is not None and state is not None:
+            from . import kit_agenda
+            if target not in kit_agenda.roll_targets(source, state):
+                notes.add(f'roll_call.target {target!r} is not someone or something here; the roll stands '
+                          'with no target.')
+                call['target'] = 'none'
+    pc_state = plan.get('pc_state')
+    if isinstance(pc_state, dict):
+        from . import pc_sheet
+        sheet = (state or {}).get('player_sheet') or {}
+        for key in pc_sheet.CONDITIONS:
+            pc_state.setdefault(key, list(sheet.get(key) or []))
+        if not (isinstance(pc_state.get('why'), str) and len(pc_state['why'].split()) >= 4):
+            pc_state['why'] = PC_STATE_WHY
+    # The private bookkeeping, filled or repaired.
+    if plan.get('move') not in MOVES:
+        if 'move' in plan:
+            notes.add(f'decision.move {plan["move"]!r} is not a move; the engine chose one.')
+        plan['move'] = derive_move(plan, kind, ooc)
+    if plan.get('ask_player'):
+        plan['move'] = 'ask_clarification'
+    brief = plan.get('public_brief')
+    if brief is not None and not isinstance(brief, dict):
+        notes.add('decision.public_brief is no longer needed; it was ignored.')
+        brief = None
+    brief = plan['public_brief'] = dict(brief or {})
+    for key in list(brief):
+        if key not in BRIEF_FIELDS and key not in LEGACY_BRIEF_FIELDS:
+            brief.pop(key)
+    defaults = {'tactic': DEFAULT_TACTIC, 'reply_to': 'none', 'kit_focus': 'none', 'callback': 'none',
+                'mirror': DEFAULT_MIRROR, 'npc_notice': 'none'}
+    for key, value in defaults.items():
+        if key in brief and not _text_ok(brief[key], BRIEF_MAX_CHARS):
+            notes.add(f'public_brief.{key} must be 1-{BRIEF_MAX_CHARS} characters; it was reset.')
+            brief[key] = value
+        brief.setdefault(key, value)
+    for key in LEGACY_BRIEF_FIELDS:
+        if key in brief and not _text_ok(brief[key], BRIEF_MAX_CHARS):
+            brief.pop(key)
+    if kind == 'opening':
+        brief['reply_to'] = 'none'
+    if brief.get('scope') not in SCOPES:
+        if 'scope' in brief:
+            notes.add(f'public_brief.scope {brief["scope"]!r} is call, exchange or feature; the engine chose one.')
+        brief['scope'] = derive_scope(plan, kind, ooc, held)
+    if held:
+        brief['scope'] = 'feature'  # the held description is due: the engine sets the shape
+    elif plan.get('ask_player') or plan.get('risk_confirm'):
+        brief['scope'] = 'call'      # a question to the player is a short beat
+    if plan.get('turn_mode') not in ('meta', 'banter', 'description', 'combat'):
+        if 'turn_mode' in plan:
+            notes.add(f'decision.turn_mode {plan["turn_mode"]!r} is not a mode; the engine chose one.')
+        plan['turn_mode'] = derive_turn_mode(kind, ooc, fight, hint)
+    if plan.get('table_presence') not in ('quiet', 'brief', 'present', 'showtime'):
+        plan['table_presence'] = derive_presence(performance)
+    if plan.get('ask_player') and plan['table_presence'] == 'quiet':
+        plan['table_presence'] = 'brief'  # Kit asks it herself
+    if plan.get('tone') not in TONES:
+        plan['tone'] = 'plain'
+    if plan.get('goal') not in GOALS:
+        plan['goal'] = derive_goal(plan)
+    appraisal = plan.get('appraisal')
+    if isinstance(appraisal, dict) and label_of is not None and label_of(appraisal.get('label')):
+        appraisal['label'] = label_of(appraisal['label'])
+    if not _appraisal_ok(appraisal, labels or ()):
+        if appraisal is not None:
+            notes.add('decision.appraisal is optional and was malformed; it was reset.')
+        plan['appraisal'] = copy.deepcopy(DEFAULT_APPRAISAL)
+    ids = {e.get('turn_id') for e in episodes or ()}
+    refs = plan.get('memory_refs')
+    if not isinstance(refs, list):
+        refs = []
+    kept = [ref for ref in refs if isinstance(ref, str) and ref in ids][:8]
+    if len(kept) != len(refs):
+        notes.add('decision.memory_refs may cite only the episode ids in kit_state.episodes; the others were dropped.')
+    plan['memory_refs'] = kept
+    read = plan.get('improv_read')
+    read = plan['improv_read'] = dict(read) if isinstance(read, dict) else {}
+    actor = plan['focus_actor'] if plan['focus_actor'] in present else 'none'
+    bases = (actor_basis or {}).get(actor) or ['none']
+    if not _text_ok(read.get('kit_choice'), 320):
+        read['kit_choice'] = note.strip()[:320] if isinstance(note, str) and note.strip() else DEFAULT_CHOICE
+    read.setdefault('story_anchor', 'none')
+    read.setdefault('story_basis', 'none')
+    if read.get('actor_ref') != actor:
+        read['actor_ref'] = actor
+        read['actor_basis'] = bases[0]
+    read.setdefault('actor_basis', bases[0])
+    if read.get('actor_basis') not in bases:
+        read['actor_basis'] = bases[0]
+    for key in list(read):
+        if key not in ('story_anchor', 'story_basis', 'actor_ref', 'actor_basis', 'kit_choice'):
+            read.pop(key)  # older shapes (player_bid, connection) carry nothing the engine reads
+    note_block = plan.get('player_note')
+    if not (isinstance(note_block, dict) and set(note_block) == set(DEFAULT_NOTE) and
+            isinstance(note_block.get('note'), str) and isinstance(note_block.get('replaces'), str) and
+            isinstance(note_block.get('evidence_turns'), list)):
+        if note_block is not None:
+            notes.add('decision.player_note is optional and was malformed; it was dropped.')
+        plan['player_note'] = copy.deepcopy(DEFAULT_NOTE)
+    mood = plan.get('player_mood')
+    if not (isinstance(mood, dict) and set(mood) == set(DEFAULT_MOOD) and
+            mood.get('read') in ('neutral', 'playful', 'curious', 'tense', 'frustrated', 'bored', 'cautious',
+                                 'gleeful') and _text_ok(mood.get('cue'), 200)):
+        if mood is not None:
+            notes.add('decision.player_mood is optional and was malformed; it was reset to neutral.')
+        plan['player_mood'] = copy.deepcopy(DEFAULT_MOOD)
+    if kind == 'opening':
+        plan['player_mood'] = copy.deepcopy(DEFAULT_MOOD)
+    return notes
+
+
+def keep_or_drop(plan, key, check, notes, default=None, what=None):
+    """Run ``check``; when it fails, the key is replaced by ``default`` (or dropped) with a note.
+    For optional bookkeeping the engine stores but nothing the player sees depends on."""
+    try:
+        check()
+    except InvalidChange as exc:
+        notes.add(f'{what or "decision." + key} was not used: {exc}')
+        if default is None:
+            plan.pop(key, None)
+        else:
+            plan[key] = copy.deepcopy(default)
+        return False
+    except (KeyError, TypeError, AttributeError, IndexError, ValueError):
+        notes.add(f'{what or "decision." + key} was malformed and not used.')
+        if default is None:
+            plan.pop(key, None)
+        else:
+            plan[key] = copy.deepcopy(default)
+        return False
+    return True
+
+
+def default_agenda(packet, focus_actor):
+    """No agenda from the host: the focus agent, when onstage, is the one being dealt with;
+    otherwise a quiet hold. kit_agenda.check_agenda still judges it (pacing)."""
+    agents = (packet or {}).get('agents') or {}
+    if focus_actor in agents and agents[focus_actor].get('presence') == 'onstage':
+        return {'advances': [], 'ticks': [],
+                'hold': {'reason': 'engaged', 'agent': focus_actor,
+                         'why': 'The player is dealing with them right now.'}}
+    return {'advances': [], 'ticks': [],
+            'hold': {'reason': 'quiet', 'agent': 'none', 'why': 'Nobody here pushes their aim this turn.'}}
+
+
+def is_default_focus(text):
+    return not isinstance(text, str) or text.strip().casefold() in ('', 'none')
+
+
+def field_of(message):
+    """The decision field a decision problem names, for the host's Fix line."""
+    found = re.search(r'\b(?:decision\.)?(roll_call|ask_player|risk_confirm|player_move|pc_state|reveal_entry|'
+                      r'handles|downed|combat_acts|world_response|agenda|claims|detail|focus_actor|pc_oddity|'
+                      r'salience)\b', str(message))
+    return 'decision.' + found.group(1) if found else 'decision'
+
+
+def check_known(plan, allowed, notes):
+    """An unknown key is ignored with a note, never a rejection."""
+    unknown = sorted(key for key in plan if key not in allowed)
+    for key in unknown:
+        plan.pop(key)
+    if unknown:
+        notes.add('Ignored decision keys the engine does not read: ' + ', '.join(unknown) + '.')
+    return unknown
