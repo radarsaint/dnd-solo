@@ -157,7 +157,7 @@ def _slug(text):
 
 _HEADING_SKIP = re.compile(
     r'^(?:armor class|hit points|speed|str|dex|con|int|wis|cha|skills|senses|languages|challenge|damage|'
-    r'condition|saving throws|actions|reactions|legendary|proficiency|[\d(+\-–— /]+$)', re.I)
+    r'condition|saving throws|actions|reactions|legendary|proficiency)\b|^[\d(+\-–— /]+$', re.I)
 
 
 def _heading_offsets(text):
@@ -870,12 +870,14 @@ def _norm_location(ctx, lid, raw, path):
     extra = set(raw) - allowed
     if extra:
         ctx.err(path, 'unexpected %s (allowed: %s)' % (', '.join(sorted(extra)), ', '.join(sorted(allowed))))
-    prefer = _body_range(ctx, lid)
+    made = ((ctx.index.get('locations') or {}).get(lid) or {}).get('from_map')
+    prefer = None if made else _body_range(ctx, lid)
     if prefer is None and lid in ctx.headings:
         prefer = (ctx.headings[lid]['offset'], ctx.headings[lid]['offset'] + 1)
     out = {}
     name = raw.get('name')
-    if name is None and lid in (ctx.index.get('locations') or {}):
+    if name is None and lid in (ctx.index.get('locations') or {}) and \
+            not (ctx.index['locations'][lid] or {}).get('from_map'):
         loc = ctx.index['locations'][lid]
         heading = ctx.text[loc['offset']:loc['offset'] + 120].split('\n', 1)[0].strip()
         name = heading if len(heading) >= QUOTE_MIN else None
@@ -1491,6 +1493,15 @@ def _with_base(ctx, frag):
                 raw = dict(copy.deepcopy(old), **raw)
             merged[raw_id] = raw
         out[section] = merged
+    if isinstance(frag.get('locations'), dict):
+        merged = {}
+        for raw_id, raw in frag['locations'].items():
+            lid = ctx.frag_locations.get(str(raw_id))
+            old = (ctx.base.get('locations') or {}).get(lid) if lid else None
+            if isinstance(old, dict) and isinstance(raw, dict) and raw.get('name') is None:
+                raw = dict(raw, name=copy.deepcopy(old['name']))
+            merged[raw_id] = raw
+        out['locations'] = merged
     return out
 
 
@@ -2170,7 +2181,7 @@ def sync_index(db, plan, index, text, mp):
                         [c['offset'] for c in current.get('chapters') or () if isinstance(c.get('offset'), int)] +
                         [loc['name']['src']['offset'] for loc in mp['locations'].values()] + [len(text)]))
     for lid, loc in mp['locations'].items():
-        if lid in places:
+        if lid in places and not places[lid].get('from_map'):
             continue
         at = loc['name']['src']['offset']
         line_end = text.find('\n', at)
@@ -2182,13 +2193,19 @@ def sync_index(db, plan, index, text, mp):
         name = re.sub(r'^[A-Z]?\d{1,3}[a-z]?\s*[.:]\s+', '', heading) or loc['name']['text']
         body = [line_end + 1, end]
         piece = text[body[0]:body[1]]
+        old = places.get(lid) or {}
+        if old.get('offset') == at and old.get('body') == body:
+            continue
         places[lid] = {'bare': lid, 'name': name, 'heading': heading, 'offset': at, 'body': body,
                        'page': _page_of(current.get('pages') or [], at), 'chapter': None, 'site': 'map',
                        'type': 'room', 'key': lid, 'connections': [],
                        'creatures': kit_adventure._creatures(piece, body[0], current.get('stat_blocks') or {}),
                        'npcs': [], 'read_aloud': '\n> ' in '\n' + piece, 'from_map': True}
-        starts.append({'pick': lid, 'line': 'Place %s (p. %d)' % (name, places[lid]['page']), 'id': lid,
-                       'type': 'room', 'default': False})
+        if old.get('connections'):
+            places[lid]['connections'] = old['connections']
+        if not any(item.get('id') == lid for item in starts):
+            starts.append({'pick': lid, 'line': 'Place %s (p. %d)' % (name, places[lid]['page']), 'id': lid,
+                           'type': 'room', 'default': False})
         changed['places_added'].append(lid)
     for lid, loc in mp['locations'].items():
         if lid not in places or not loc.get('connections'):
