@@ -4163,7 +4163,7 @@ def packet_schema():
     return schema
 
 
-def schema_addons(planning_input):
+def schema_addons(planning_input, host=False):
     planning = planning_input or {}
     scene = ((planning.get('dm_context') or {}).get('scene') or {})
     keys = []
@@ -4174,21 +4174,25 @@ def schema_addons(planning_input):
     if planning.get('agenda_here'):
         keys.append('agenda')
     combat = (scene.get('combat') or {}).get('status')
-    if planning.get('available_reactions') or planning.get('flourish') or combat:
+    # The host packet loads combat_acts only in a fight (or a flourish), not for every PC with a reaction.
+    if (planning.get('available_reactions') and not host) or planning.get('flourish') or combat:
         keys.append('combat_acts')
     props = PLAN_SCHEMA['properties']
     return {key: copy.deepcopy(props[key]) for key in keys}
 
 
-def packet_loaded(planning_input):
-    """Just-in-time procedure text and schema keys. Empty when this turn needs none of them."""
+def packet_loaded(planning_input, host=False):
+    """Just-in-time procedure text and schema keys. Empty when this turn needs none of them.
+    ``host``: the one-pass host packet, where the detail procedure is optional and not sent."""
     loaded = {}
+    if host and (planning_input or {}).get('detail_oracle'):
+        planning_input = {key: value for key, value in planning_input.items() if key != 'detail_oracle'}
     text = jit_private(planning_input)
     if text:
         loaded['instructions'] = text
         loaded['note'] = ('Procedure text for this turn only. Read it with the session instructions. '
                           'A later turn sends a section again only when that procedure is in play.')
-    addons = schema_addons(planning_input)
+    addons = schema_addons(planning_input, host=host)
     if addons:
         loaded['schema'] = addons
     return loaded
@@ -4258,6 +4262,10 @@ class OpenAIResponsesModel:
         return speech
 
 
+class StopAdvice(Exception):
+    """Leave an advice block early: the host did not send the field it judges."""
+
+
 class DecisionProblems:
     """Collects every problem in one decision so the host fixes them in one correction (a fresh
     host's opening took seven attempts when each rejection named one). Each ``part`` is one
@@ -4301,7 +4309,7 @@ class DecisionProblems:
             raise
         except InvalidChange as exc:
             self.notes.add(exc)
-        except (KeyError, TypeError, AttributeError, IndexError, ValueError):
+        except (StopAdvice, KeyError, TypeError, AttributeError, IndexError, ValueError):
             pass
 
     def raise_any(self):
@@ -4383,6 +4391,9 @@ def check_plan(plan, episodes, public_event, action_kind=None, candidates=None, 
     if candidates is None and own:
         problems.raise_any()
     require(candidates is not None, 'Scene discernment candidates required')
+    # Advice on bookkeeping runs only on what the host chose to send; engine defaults are not judged.
+    sent = set(plan)
+    sent_brief = set(plan['public_brief']) if isinstance(plan.get('public_brief'), dict) else set()
     kit_decision.fill(plan, action_kind, player_action, ooc, candidates, source=source, state=state,
                       performance=performance, held=held, fight=fight,
                       hint=kit_voice.mode_hint(action_kind, ooc), episodes=episodes, labels=APPRAISAL_LABELS,
@@ -4410,30 +4421,38 @@ def check_plan(plan, episodes, public_event, action_kind=None, candidates=None, 
     with advise():
         bound = CARD_EVENT_MAX_CHARS if str(action_kind or '').startswith(LONG_EVENT_KINDS) else EVENT_MAX_CHARS
         require(len(plan['observed_event']) <= bound, 'Decision exceeds event bound')
+    settle_story_read(plan['improv_read'], candidates)
     with advise():
-        settle_story_read(plan['improv_read'], candidates)
-        check_improv_read(plan['improv_read'], candidates)
+        if 'improv_read' in sent:
+            check_improv_read(plan['improv_read'], candidates)
     with advise():
-        require(plan['move'] != 'kit_comment_then_npc' or plan['table_presence'] != 'quiet',
+        require('move' not in sent or plan['move'] != 'kit_comment_then_npc' or plan['table_presence'] != 'quiet',
                 'Chosen move conflicts with quiet table presence')
     with advise():
         stall = stall_check(plan, action_kind)
+        if 'move' not in sent:
+            stall = True
         require(action_kind != 'opening' or plan['move'] == 'world_description' or
                 (stall and plan['move'] == 'ruling'),
                 'Room entry needs a world description (or, as a stall, a ruling that only calls a check)')
     with advise():
-        if plan['move'] in ('npc_reply', 'kit_comment_then_npc'):
+        if 'move' in sent and plan['move'] in ('npc_reply', 'kit_comment_then_npc'):
             require(focus_actor_id(plan) is not None, 'NPC move needs a selected actor')
     brief = plan['public_brief']
     with advise():
-        check_reply_to(brief['reply_to'], player_action, action_kind)
+        if 'reply_to' in sent_brief:
+            check_reply_to(brief['reply_to'], player_action, action_kind)
     with advise():
+        if 'scope' not in sent_brief:
+            raise StopAdvice()
         scope = brief['scope']
         require(action_kind != 'opening' or scope == 'feature' or stall_check(plan, action_kind),
                 'Room entry needs feature scope (or call scope with roll_call: a stall check)')
         require(scope != 'call' or plan['move'] in CALL_MOVES or plan['focus_actor'] == 'none',
                 'Call scope is only for a ruling, a clarification, or a turn with no focus actor')
     with advise():
+        if 'kit_focus' not in sent_brief:
+            raise StopAdvice()
         focus = brief['kit_focus'].strip()
         require(len(focus) <= KIT_FOCUS_MAX_CHARS,
                 f'kit_focus exceeds {KIT_FOCUS_MAX_CHARS} characters')
@@ -4442,9 +4461,11 @@ def check_plan(plan, episodes, public_event, action_kind=None, candidates=None, 
         if not kit_decision.is_default_focus(brief['kit_focus']):
             kit_guards.check_focus_specific(brief['kit_focus'].strip())
     with advise():
-        kit_guards.check_direction_not_diction(brief)
+        if sent_brief:
+            kit_guards.check_direction_not_diction(brief)
     with advise():
-        kit_guards.check_ruling_dodge(plan, action_kind, player_action, table_talk)
+        if 'move' in sent or 'scope' in sent_brief:
+            kit_guards.check_ruling_dodge(plan, action_kind, player_action, table_talk)
     if brief['callback'].strip().casefold() != 'none':
         kit_decision.keep_or_drop(brief, 'callback', lambda: check_callback(brief['callback'], plan['memory_refs'],
                                                                             episodes),
@@ -4453,9 +4474,10 @@ def check_plan(plan, episodes, public_event, action_kind=None, candidates=None, 
                               lambda: check_player_note(plan['player_note'], player_notes, committed_turn_ids),
                               notes, default=kit_decision.DEFAULT_NOTE)
     with advise():
-        kit_voice.check_voice_plan(plan, action_kind, player_action, ooc, player_notes,
-                                   has_history=bool(committed_turn_ids))
-    if not table_talk:
+        if sent & {'player_mood', 'turn_mode', 'table_presence'} or sent_brief & {'mirror', 'npc_notice'}:
+            kit_voice.check_voice_plan(plan, action_kind, player_action, ooc, player_notes,
+                                       has_history=bool(committed_turn_ids))
+    if not table_talk and 'detail' in sent:
         kit_decision.keep_or_drop(
             plan, 'detail',
             lambda: kit_detail.check_detail(plan['detail'], player_action, action_kind, source, state,
@@ -7258,33 +7280,13 @@ def compute_tier(runtime, body, planning_input):
 
 
 def first_try_lines(runtime, body, planning_input):
-    """A few lines at the top of every packet stating what the engine already knows it will
-    check this turn, so the first decision commits (watchroom T0 and T8: the opening's reply_to
-    and story basis, an emotion label, a terse guard). Nothing here relaxes a check."""
-    source = runtime.source()
-    candidates = planning_input.get('discernment_candidates') or {}
-    opening = body['kind'] == 'opening'
-    cards = (source.get('public_performance') or {}).get('actor_cards') or {}
+    """A few lines at the top of every packet: what is true about this turn that the host needs
+    first (who may speak, what is due, what the player asked for). Only turn facts; the rules are
+    said once in the session instructions (docs/TURN_CONTRACT.md 5.4)."""
     speakers = turn_speakers(runtime, body)
-    actors = [s for s in speakers['speakers'] if s not in NON_NPC_SPEAKERS]
-    terse = [name for name in actors if (cards.get(name) or {}).get('speech_floor') is not True]
-    lines = [
-        ('Room entry: reply_to is none (set for you); move world_description; scope feature, at least '
-         f'{FEATURE_MIN_WORDS} words in {FEATURE_MIN_SEGMENTS}+ segments.') if opening else
-        "reply_to: a short verbatim quote of the player's words.",
-        'improv_read story_anchor -> story_basis: ' + '; '.join(
-            f'{anchor}: {", ".join(bases)}' for anchor, bases in (candidates.get('story_bases') or {}).items())
-        + ' (anything else falls back to scene_state).',
-        'actor_ref and focus_actor: ' + ', '.join(candidates.get('actor_bases') or ['none']) + '.',
-        'appraisal.label: ' + ', '.join(APPRAISAL_LABELS) + ' (none needs intensity 0).',
-        'Speakers this turn: ' + ', '.join(speakers['speakers'])
-        + (f"; heard only, not here: {', '.join(h['speaker'] for h in speakers['heard'])}" if speakers.get('heard') else '')
-        + '. reacts_to is Kit-only (quote the player on npc_reply); other speakers use none.',
-    ]
-    if terse:
-        lines.append(f'Terse is fine for {", ".join(terse)}: one short line meets the actor side; do not pad. '
-                     f'An exchange still needs {EXCHANGE_MIN_WORDS} words across non-Kit segments in '
-                     f'{EXCHANGE_MIN_SEGMENTS}+ segments; a call at most {CALL_MAX_WORDS} words.')
+    lines = ['Speakers this turn: ' + ', '.join(speakers['speakers'])
+             + (f"; heard only, not here: {', '.join(h['speaker'] for h in speakers['heard'])}"
+                if speakers.get('heard') else '') + '.']
     if body.get('story_due'):
         lines.append('Due now: ' + ', '.join(f"{item.get('id')} (raised by {item.get('by')})"
                                              for item in body['story_due']) + ', in character, this turn.')
@@ -7292,15 +7294,13 @@ def first_try_lines(runtime, body, planning_input):
         lines.append('The engine called the PC\'s roll for this act: say the call in one short line; no outcome yet.')
     if planning_input.get('standing_check'):
         held = planning_input['standing_check']
-        lines.append(f"A standing {held['skill']} {held['total']} holds while the PC keeps at it (let it ride): "
-                     'never call or roll it again unless circumstances change; the engine decides that.')
+        lines.append(f"A standing {held['skill']} {held['total']} holds while the PC keeps at it: never call it "
+                     'again unless circumstances change.')
     if planning_input.get('check_request'):
-        lines.append('The player asked for a check: one line asks what they are focusing on AND calls the '
-                     'skill in roll_call ("Feet or the door? Either way, roll me Perception."). '
-                     'You pick the skill. Do not ask which skill. Do not say a DC. '
-                     'Or decline. A question without roll_call is another round trip.')
+        lines.append('The player asked for a check: one line asks what they focus on and calls the skill in '
+                     'roll_call ("Feet or the door? Either way, roll me Perception."), or decline.')
     if planning_input.get('threshold_view'):
-        lines.append('A look or listen through a threshold: describe only threshold_view (tease-only); the PC has not moved.')
+        lines.append('A look or listen through a threshold: describe only threshold_view; the PC has not moved.')
     if planning_input.get('open_threads'):
         lines.append('Open threads are listed in open_threads: pay off or drop them before the scene ends.')
     for field in planning_input.get('acts') or {}:
@@ -7311,17 +7311,8 @@ def first_try_lines(runtime, body, planning_input):
                      'scaled to the result (held_description); not another call.')
     elif body['kind'] in STALL_KINDS and not body.get('story_due') and \
             not (runtime.load()[1].get('pending_check') or {}).get('held'):
-        lines.append(STALL_LINE)
-    if planning_input.get('reveal'):
-        lines.append('Room entry: give the obvious layer (reveal.obvious, reveal.exits) and hold the rest '
-                     '(reveal.hold); hand the floor back with a question in your own words, unless the player '
-                     'already directed an action (then reveal_entry directed: honor it).')
-    if not opening and not held:
-        lines.append(SHORT_BEAT_LINE)
-    compute = planning_input.get('compute') or {}
-    if compute.get('tier') == 'routine':
-        lines.append('Routine turn (engine): you may leave out ' + ', '.join(compute['may_omit'])
-                     + '; the engine fills neutral values. Write move, kit_choice, the brief and the speech.')
+        lines.append('You may open on just a check call (roll_call); the engine holds the description for '
+                     'the roll. Only an earned check.')
     return lines
 
 
@@ -8039,14 +8030,15 @@ class KitChatBridge:
             notice['knowledge'] = KNOWLEDGE_NOTE
         first_try = first_try_lines(self.runtime, body, planning_input)
         if one_pass:
+            # The host contract (docs/TURN_CONTRACT.md 5): short instructions and schema, once per session.
             packet = {'first_try': first_try, 'turn_id': turn_id, 'stage': 'one_pass', **notice,
                       'performance_variant': performance_variant,
-                      'instructions': one_pass_instructions(performance_variant, stable=True),
-                      'schema': PACKET_SCHEMA,
-                      'performance_limits': performance_limits(), 'host_retry': HOST_RETRY_NOTE,
+                      'instructions': kit_decision.HOST_INSTRUCTIONS,
+                      'schema': kit_decision.HOST_SCHEMA,
+                      'host_retry': kit_decision.HOST_RETRY,
                       'input': {'private': planning_input,
                                 'public': public_performance_base(self.runtime, body, one_pass=True)}}
-            loaded = packet_loaded(planning_input)
+            loaded = packet_loaded(planning_input, host=True)
             if loaded:
                 packet['loaded'] = loaded
         else:
@@ -8064,10 +8056,9 @@ class KitChatBridge:
         if withheld:
             packet['input'] = kit_reveal.withhold(packet['input'], withheld)
         if one_pass:
-            packet['per_turn'] = PER_TURN
             if body.get('kind') == 'opening':
-                packet['shapes'] = FIELD_SHAPES
-                packet['play_card'] = play_card_text()
+                packet['play_card'] = play_card_text()  # its Turns section is the per-turn loop
+            kit_decision.slim_packet(packet)
             from . import kit_scenes
             back = kit_scenes.revisit_view(self.runtime.load()[1], self.runtime.source().get('id'))
             if back:
@@ -8834,16 +8825,11 @@ def start_session(db, sheet_path=None, runtime=None, room=None, area=None, manif
             # The packet before next_step: next_step names this turn's id, and volatile text
             # ahead of the stable session manifest would break a provider's prefix cache.
             'prepared': prepared,
-            'next_step': ('You are Kit. Write one JSON object {"decision", "performance"} that follows '
-                          'prepared.instructions and prepared.schema, save it to a file, then run: '
-                          f'python3 -m runtime.kit_agent complete --db {db} --turn-id {turn} '
-                          '--input-file <file>. Show the player only the "spoken" field. Every later '
-                          f'turn: python3 -m runtime.kit_agent prepare --one-pass --db {db} '
-                          '--action "<the player\'s words>", then complete again. When the player talks to you, '
-                          'not the room, mid-scene, add --table-talk to prepare.'
-                          + (' Add "manifest": {"session": <session_manifest.hash>, "room": <room_manifest.hash>} '
-                             'to every output; a "cached" manifest is the copy you were sent earlier '
-                             '(rehydrate --turn-id T if you lost it).' if manifests else '')),
+            'next_step': ('You are Kit: write {"decision", "performance"} per prepared.instructions to a file, '
+                          f'then python3 -m runtime.kit_agent complete --db {db} --turn-id {turn} '
+                          '--input-file <file>; show only "spoken". Later turns: prepare --one-pass '
+                          f'--db {db} --action-file a.txt, then complete (add --table-talk when the player '
+                          'talks to you, not the room).'),
         }
         # An ingested book speaks its own opening. The host does not draft it.
         # A validated skim waits for Yes. A label pass is not required before that.

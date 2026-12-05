@@ -33,11 +33,8 @@ ROOM_DM_KEYS = ('source_id', 'source_ref', 'map_ref', 'fixture_only', 'level_con
 FULL_EVERY = 8               # re-send both bodies at least every 8 committed turns
 REJECT_STREAK = 2            # after this many rejections the next packet gets rejection_notice
 MANIFEST_ECHO = '{"session": "<session_manifest.hash>", "room": "<room_manifest.hash>"}'
-MANIFEST_RULE = ('session_manifest and room_manifest are copies you keep. "cached": true means use the '
-                 'copy you were sent. Your output\'s "manifest" is ONLY the two hashes, exactly '
-                 + MANIFEST_ECHO + '. Never put session_manifest, room_manifest, "body", or "cached" in '
-                 'that field. If you no longer have a body, do not guess and do not reread docs: run '
-                 'rehydrate for this turn_id (CLI: rehydrate --turn-id T) and you get both in full.')
+MANIFEST_RULE = ('session_manifest and room_manifest are copies you keep; "cached": true means use the copy you '
+                 'were sent (rehydrate --turn-id T if lost). Echoing "manifest" in your output is optional.')
 
 
 class ManifestMismatch(InvalidChange):

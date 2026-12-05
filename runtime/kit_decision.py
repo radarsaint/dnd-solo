@@ -361,3 +361,84 @@ def check_known(plan, allowed, notes):
     if unknown:
         notes.add('Ignored decision keys the engine does not read: ' + ', '.join(unknown) + '.')
     return unknown
+
+
+# ---------------------------------------------------------------------------
+# What the host reads (Box 5). Sent once per session in the session manifest; the per-turn
+# packet carries only what changed (TURN_CONTRACT 5.4). The frozen two-pass API path keeps its
+# own PRIVATE_INSTRUCTIONS / PLAN_SCHEMA in kit_agent.
+# ---------------------------------------------------------------------------
+HOST_INSTRUCTIONS = (
+    'You are Kit (personality_core): the DM\'s voice and judgment. The engine owns rules, dice, state and '
+    'hidden information; you own the words. Each turn: one JSON object {"decision", "performance"} (schema). '
+    'REFUSED, nothing commits, Fix: names the field: (1) saying what the PC does, decides, says, thinks or feels; '
+    '(2) anything the PC cannot perceive: a hidden person, thing or fact, a DC, a bonus; (3) resolving what the '
+    'engine did not: a hit, damage, a success, a sealed thing opening, an NPC promise or a new exit beyond '
+    'accepted_public_event and the declared acts. A roll call or a question is the whole turn. '
+    'ADVICE, never refused (misses return as notes): land the moment in your own words; people here pursue '
+    'what they want in their own voice; end on a real choice; no padding. '
+    'PACKET: player_perceivable is what the PC sees. story_brief is who wants what: NPCs pursue it unasked, a '
+    'raise_now hook is raised this turn by its NPC; never say the brief or its secrets. On room entry give '
+    'reveal.obvious and the exits; reveal.hold waits for where the player looks. acts lists what may be '
+    'declared this turn.'
+)
+
+HOST_SCHEMA = (
+    'decision, every key optional: '
+    'note: one private line (<=200 chars). '
+    'focus_actor: id of who carries the turn, or "none" (default: the first one here who speaks). '
+    'roll_call: {"skill", "target"?: id or "none", "mode"?: normal|advantage|disadvantage, "cause"?: '
+    '{"kind": item|spell|condition|feature|position, "ref"}}. '
+    'ask_player: {"question"} (rare: the answer changes the outcome). '
+    'risk_confirm: {"fact", "action"} (before a risky act). '
+    'player_move: {"kind": look|talk|recall|move|use|fight|rest|ask_dm, "target"?, "stance"?: '
+    'hold|advance|withdraw}. '
+    'pc_state: {"held", "equipped", "active"} (lists; when they change). '
+    'reveal_entry: {"mode": "directed", "relevant": [held fact ids]}. '
+    'Only when offered: handles, downed, combat_acts, world_response, agenda, claims. '
+    'performance: {"segments": [{"speaker": Narrator|Kit|a label in input.public.speakers, "text"}]}, 1-7.'
+)
+
+HOST_RETRY = (
+    'A rejection commits nothing: fix what Fix: names, complete the same turn_id once. A second rejection, or a '
+    'leak or agency miss, commits the engine\'s line (engine_line): show its spoken.'
+)
+
+HOST_PER_TURN = (
+    'One message = prepare --one-pass, then complete --turn-id <id> --input-file o.json unless prepare already '
+    'returned spoken. Show only spoken. Do not reread docs.'
+)
+
+# Per-turn input keys that only fed the older bookkeeping: not sent to the host.
+HOST_DROPPED_INPUT = ('discernment_candidates', 'table_read', 'compute')
+
+
+def slim_packet(packet):
+    """Drop bookkeeping inputs and repeated rule text from a one-pass host packet, in place."""
+    private = ((packet.get('input') or {}).get('private'))
+    if isinstance(private, dict):
+        for key in HOST_DROPPED_INPUT:
+            private.pop(key, None)
+        state = private.get('kit_state')
+        if isinstance(state, dict):
+            state.pop('current_appraisal', None)
+        for key in ('story_brief', 'reveal'):
+            block = private.get(key)
+            if isinstance(block, dict):
+                block.pop('rule', None)  # said once, in the session instructions
+        dm = private.get('dm_context')
+        if isinstance(dm, dict):
+            for key in ('constraints', 'missing_production_layers'):
+                dm.pop(key, None)  # boilerplate: the instructions say what is private
+            for key in ('source_ref', 'map_ref', 'level_context', 'campaign_context', 'recent_rhythm'):
+                if dm.get(key) in (None, [], {}):
+                    dm.pop(key, None)
+    public = ((packet.get('input') or {}).get('public'))
+    if isinstance(public, dict) and isinstance(private, dict):
+        for key in ('player_action', 'accepted_public_event', 'action_kind'):
+            if key in private and public.get(key) == private.get(key):
+                public.pop(key)
+        public.pop('shared_with_private', None)
+        if public.get('performance_reference') in ({}, None):
+            public.pop('performance_reference', None)
+    return packet
