@@ -6857,7 +6857,7 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
         public_event = f"{public_event} {declared['public']}".strip()
     record = {'player_input': body['action'], 'public_event': public_event,
               'trace': plan, 'spoken': spoken, 'performance_variant': performance_variant}
-    asides = [{'text': segment['text'], 'reacts_to': segment['reacts_to']}
+    asides = [{'text': segment['text'], 'reacts_to': segment.get('reacts_to') or 'none'}
               for segment in speech['segments'] if segment['speaker'] == 'Kit']
     if asides:
         record['kit_reacts_to'] = asides
