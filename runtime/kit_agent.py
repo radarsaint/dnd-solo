@@ -6677,6 +6677,7 @@ def hidden_fact_words(source, state, body=None):
     shown = [json.dumps((body or {}).get('public_view') or {}), (body or {}).get('action') or '']
     shown += [str(f.get('text') or '') for k, f in facts.items() if isinstance(f, dict) and (f.get('visible') or k in known)]
     seen = ' '.join(' '.join(_word_list(text)) for text in shown)
+    own = ' | '.join(' '.join(_word_list(text)) for text in speakable_texts(source, state))
     runs = set()
     for key, fact in facts.items():
         if not isinstance(fact, dict) or fact.get('visible') or key in known or fact.get('area') != state.get('area'):
@@ -6687,7 +6688,33 @@ def hidden_fact_words(source, state, body=None):
                 run = words[i:i + 3]
                 if all(w not in _HIDDEN_STOP and len(w) > 2 for w in run):
                     runs.add(' '.join(run))
-    return sorted(r for r in runs if r not in seen)
+    return sorted(r for r in runs if r not in seen and r not in own)
+
+
+def speakable_texts(source, state):
+    """What a person standing here in plain view may say out loud: their own want and current
+    goal, what they openly know, and the hook they raise (Module Map wants, goal_now, non-hidden
+    clue truths, hooks). A hidden DM sentence that states the same thing is not a secret from
+    them. Their secrets stay fenced (W1-BASELINE t03/t06: her own quest was refused as hidden)."""
+    if not source:
+        return []
+    live = state.get('actors') or {}
+    here = state.get('area')
+    texts = []
+    present = set()
+    for key, spec in (source.get('actors') or {}).items():
+        actor = dict(spec or {}, **(live.get(key) or {}))
+        if actor.get('location') != here or actor.get('status') in ('dead', 'fled', 'destroyed', 'hidden') or \
+                actor.get('visible') is False:
+            continue
+        present.add(key)
+        texts += [actor.get('motive') or '', actor.get('immediate_goal') or '']
+        texts += [str(item) for item in actor.get('knowledge') or ()]
+    for scene in (source.get('story') or {}).values():
+        for hook in (scene or {}).get('hooks') or () if isinstance(scene, dict) else ():
+            if isinstance(hook, dict) and hook.get('by') in present:
+                texts.append(str(hook.get('text') or ''))
+    return [t for t in texts if t]
 
 
 def check_hidden_facts(spoken, runs):

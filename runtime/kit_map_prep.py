@@ -336,7 +336,7 @@ def build_plan(index, text):
         if batch['kind'] is None:
             batch['kind'] = 'areas' if any((index['locations'][k] or {}).get('type') == 'room' for k in here) \
                 else 'pages'
-    indexed = {p[0] for p in places}
+    indexed = {p[0] for p in rooms}
     named = []
     for off in headings:
         if off in indexed or off in chapters:
@@ -575,8 +575,8 @@ def _near_miss(ctx, quote):
         if ctx.in_batch.find(' '.join(words[:n])):
             best = n
             break
-    if best >= 2:
-        return ' The batch has %r but not what follows.' % ' '.join(words[:best + 1])[:90]
+    if best >= 2 and best < len(words):
+        return ' The batch has %r, but not followed by %r.' % (' '.join(words[:best])[:80], words[best])
     return ''
 
 
@@ -745,6 +745,7 @@ def _loc(ctx, value, path):
         return None
     folded = _slug(raw)
     named = [k for k, loc in locations.items() if isinstance(loc, dict) and
+             (loc.get('type') == 'room' or loc.get('from_map')) and
              folded in (_slug(loc.get('name') or ''), _slug(loc.get('heading') or ''), _slug(k))]
     if len(named) == 1:
         return named[0]
@@ -812,9 +813,33 @@ def _dc(ctx, value, path, candidates):
     for span in pool:
         if span and re.search(r'(?<!\d)%d(?!\d)' % number, span['quote']):
             return {'value': number, 'src': span}
+    if type(value) is int:
+        near = _dc_sentence(ctx, number, [c for c in candidates if c])
+        if near:
+            return {'value': number, 'src': near}
     ctx.err(path, 'DC %d is not stated in the quoted sentence. Give {"value": %d, "src": "<the sentence with '
                   'DC %d>"}, or leave the DC out (the engine default applies)' % (number, number, number))
     return None
+
+
+def _dc_sentence(ctx, number, near):
+    """The batch sentence that states "DC <number>", nearest the entry's own quote."""
+    found = []
+    for lo, hi in ctx.batch['ranges']:
+        for match in re.finditer(r'\bDC\s*%d(?!\d)' % number, ctx.text[lo:hi]):
+            at = lo + match.start()
+            start = max(lo, max(ctx.text.rfind('. ', lo, at), ctx.text.rfind('\n', lo, at)) + 1)
+            ends = [e for e in (ctx.text.find('. ', at, hi), ctx.text.find('\n', at, hi)) if e >= 0]
+            end = min(ends) + 1 if ends else hi
+            quote = ctx.text[start:end].strip()
+            start = ctx.text.find(quote, start)
+            if QUOTE_MIN <= len(quote) <= QUOTE_MAX:
+                found.append({'offset': start, 'quote': quote})
+    if not found:
+        return None
+    if near:
+        return min(found, key=lambda f: min(abs(f['offset'] - n['offset']) for n in near))
+    return found[0] if len(found) == 1 else None
 
 
 def _condition(ctx, value, path, anchor):
@@ -1261,8 +1286,7 @@ def _norm_encounter(ctx, eid, raw, path, people):
     first = people.get(who[0]) or (ctx.base.get('people') or {}).get(who[0]) or {}
     loc = _loc(ctx, raw['location'], path + '.location') if raw.get('location') is not None else first.get('location')
     if not loc:
-        ctx.err(path + '.location', 'where does it happen?')
-        return None
+        ctx.err(path + '.location', 'where does it happen? (a location id, or people already placed)')
     prefer = _body_range(ctx, loc)
     anchor = first.get('presence')
     trig = raw.get('trigger')
@@ -1293,6 +1317,8 @@ def _norm_encounter(ctx, eid, raw, path, people):
                 else trigger['src']
             if trigger['feature'] is None:
                 return None
+    if not loc:
+        return None
     starts = raw.get('starts_combat')
     out = {'location': loc, 'people': who,
            'awareness': _enum(ctx, raw.get('awareness'), path + '.awareness', AWARENESS,
