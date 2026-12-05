@@ -1108,8 +1108,12 @@ def _norm_stats(ctx, value, path, presence, name):
                 folded[:-1] in srd_creatures.CREATURES:
             folded = folded[:-1]
         if folded not in srd_creatures.CREATURES:
-            ctx.err(path + '.srd', '%r is not an SRD 5.1 creature. Use its SRD name, {"book": ...} for the '
-                                   "book's own stat block, or null (and say so in unresolved)" % creature)
+            import difflib
+            close = [k for k in srd_creatures.CREATURES if k.startswith(folded + ',') or k.startswith(folded + ' (')] \
+                or difflib.get_close_matches(folded, list(srd_creatures.CREATURES), 3, 0.75)
+            ctx.err(path + '.srd', '%r is not an SRD 5.1 creature name.%s Use its SRD name, {"book": ...} for the '
+                                   "book's own stat block, or null (and say so in unresolved)"
+                    % (creature, (' SRD has: %s.' % ', '.join(repr(c) for c in close[:4])) if close else ''))
             return None
         creature = folded
     src = _span(ctx, value['src'], path + '.src') if value.get('src') is not None else presence
@@ -1117,7 +1121,7 @@ def _norm_stats(ctx, value, path, presence, name):
         if value.get('src') is None:
             ctx.err(path + '.src', 'quote the sentence that names the %r' % creature)
         return None
-    stem = creature.casefold()
+    stem = creature.casefold()  # the contract checker wants the whole name in the quote
     if stem not in _norm(src['quote']) and stem.rstrip('s') not in _norm(src['quote']):
         ctx.err(path + '.src', 'the quote must name %r (for example the sentence with "(see SRD)" or the stat '
                                'block reference); got %r' % (creature, src['quote'][:80]))
@@ -2313,8 +2317,12 @@ def attachable(mp, drop=()):
     places in ``drop``), so the engine's loader (kit_module_map.install, which checks a whole Map)
     can take a partly mapped book. Pruned to a fixed point; map.json keeps everything."""
     doc = copy.deepcopy(mp)
-    for lid in drop:
-        doc['locations'].pop(lid, None)
+    for item in drop:
+        section, key = item if isinstance(item, tuple) else ('locations', item)
+        if section == 'endings':
+            doc['endings'] = [e for e in doc['endings'] if e['id'] != key]
+        else:
+            (doc.get(section) or {}).pop(key, None)
     for _ in range(6):
         locs, people, clues, clocks, factions = (doc['locations'], doc['people'], doc['clues'], doc['clocks'],
                                                  doc['factions'])
@@ -2444,17 +2452,21 @@ def attach(db, mp):
             out = {'attached': True, 'module_map': str(kit_module_map.map_path(db)),
                    'locations': len(doc['locations'])}
             if dropped:
-                out['left_out'] = dropped
+                out['left_out'] = ['%s.%s' % item if isinstance(item, tuple) else item for item in dropped]
                 out['problems'] = problems[:12]
             return out
         except kit_module_map.MapError as exc:
             problems = list(exc.problems)
             bad = set()
             for problem in problems:
-                match = re.match(r'(?:schema: )?locations?[ .]([^:. ]+)', problem)
-                if match and match.group(1) in doc['locations']:
-                    bad.add(match.group(1))
-            bad.discard(doc['book']['start'])
+                match = re.match(r'(?:schema: )?(?:\$\.)?(locations?|people|encounters|clues|clocks|factions|endings)'
+                                 r'[ .]([^:. \[]+)', problem)
+                if not match:
+                    continue
+                section = 'locations' if match.group(1).startswith('location') else match.group(1)
+                if match.group(2) in (doc.get(section) or {}) or section == 'endings':
+                    bad.add((section, match.group(2)))
+            bad.discard(('locations', doc['book']['start']))
             if not bad:
                 return {'attached': False, 'why': 'the loader refused the Map', 'problems': problems[:12]}
             dropped += sorted(bad)
