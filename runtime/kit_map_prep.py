@@ -2205,6 +2205,7 @@ def submit(db, bid, fragment):
     synced = sync_index(db, plan, index, text, candidate)
     index = _read(paths['folder'] / 'index.json') or index
     attached = attach(db, candidate)
+    cached = _keep_in_prep_cache(db)
     done = _done(db, plan)
     upcoming = next_batch(plan, index, candidate, done)
     ready, why, _missing = play_ready(candidate, index)
@@ -2218,7 +2219,7 @@ def submit(db, bid, fragment):
             'next_batch': upcoming, 'batches_done': len(done), 'batches_total': len(plan['batches']),
             'next_command': ('python3 -m runtime.kit_agent adventure map-plan --db %s --batch %s' % (q, upcoming))
             if upcoming else 'python3 -m runtime.kit_agent adventure map-status --db %s' % q,
-            'index_updated': synced, 'engine_map': attached, 'map': str(paths['map']),
+            'index_updated': synced, 'engine_map': attached, 'prep_cache_updated': cached, 'map': str(paths['map']),
             'ms': round((time.perf_counter() - clock) * 1000, 1)}
 
 
@@ -2471,6 +2472,21 @@ def attach(db, mp):
                 return {'attached': False, 'why': 'the loader refused the Map', 'problems': problems[:12]}
             dropped += sorted(bad)
     return {'attached': False, 'why': 'the loader refused the Map', 'problems': problems[:12]}
+
+
+def _keep_in_prep_cache(db):
+    """A book prepared with ``adventure prepare`` keeps its Map in the per-book preparation cache
+    too, so the next ``adventure prepare`` of the same PDF (a new save) restores the Map, the
+    engine's module_map.json and the Map-fed index with no host step."""
+    from . import kit_prep
+    meta = kit_adventure.folder_for(db) / kit_prep.META
+    if not meta.is_file():
+        return False
+    stage = (_read(meta) or {}).get('stage') or 'indexed'
+    try:
+        return bool(kit_prep.save(db, stage))
+    except (OSError, ValueError):
+        return False
 
 
 def status(db):
