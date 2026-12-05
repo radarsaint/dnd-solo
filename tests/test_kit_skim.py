@@ -569,7 +569,8 @@ class SkimRound6(unittest.TestCase):
         )
         self.assertIsNone(report.get('label_request'))
         self.assertNotIn('label', ' '.join(report['landing']['same_exchange']))
-        card = (ROOT / 'docs' / 'PLAY_CARD.md').read_text(encoding='utf-8').casefold()
+        card = (ROOT / 'docs' / 'LANDING_CARD.md').read_text(encoding='utf-8').casefold()
+        self.assertEqual(report['landing']['card'].casefold(), card)  # sent with the prepare result
         self.assertIn('do not label the book', card)
         self.assertIn('not be triggered by `yes.`, `go on`', card)
         self.assertIn('before accepting the first skim', card)

@@ -119,9 +119,13 @@ class BridgePlanTests(unittest.TestCase):
         decision = RecordingModel().plan(packet['input']['private'])
         decision['plan'] = plan(dict(DEALER, change='keep'))
         self.assertNotIn(DEALER['toward'], encode(kit_agent.performance_input(self.runtime, body, decision)))
-        with self.assertRaisesRegex(InvalidChange, 'already exists'):
-            self.bridge.complete(packet['turn_id'], {'decision': dict(decision, plan=plan(DEALER)),
-                                                     'performance': SPEECH3})
+        # An invalid plan block is set aside with a note; the stored plan carries unchanged.
+        result = self.bridge.complete(packet['turn_id'], {'decision': dict(decision, plan=plan(DEALER)),
+                                                          'performance': SPEECH3})
+        self.assertIn('already exists', ' '.join(result.get('notes') or []))
+        self.assertEqual(self.runtime.load()[1]['kit_plan']['beats'][0]['toward'], DEALER['toward'])
+        packet = self.bridge.prepare('I keep listening to the dealer.', one_pass=True)
+        decision = RecordingModel().plan(packet['input']['private'])
         self.bridge.complete(packet['turn_id'], {'decision': dict(decision, plan=plan(
             dropped=[{'id': 'fleece', 'reason': 'The newcomer will not bet.'}])), 'performance': SPEECH3})
         self.assertEqual(self.runtime.load()[1]['kit_plan'], {'beats': []})

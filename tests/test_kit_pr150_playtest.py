@@ -35,13 +35,16 @@ class RejectionNotice(unittest.TestCase):
 
 class MissingFieldsNamed(unittest.TestCase):
     def test_incomplete_decision_names_the_missing_fields(self):
+        # docs/TURN_CONTRACT.md: every key is optional. Missing and empty keys are filled; an
+        # unknown key is ignored and named in a note, never a rejection.
         plan = {k: None for k in kit_agent.PLAN_SCHEMA['required'] if k not in ('tone', 'player_mood')}
         plan['bogus'] = 1
-        with self.assertRaises(InvalidChange) as caught:
-            kit_agent.check_plan(plan, [], 'x')
-        message = str(caught.exception)
-        self.assertIn('missing: player_mood, tone', message)  # #129 wording
-        self.assertIn('not allowed: bogus', message)
+        candidates = {'story_bases': {'none': ['none']}, 'actor_bases': {'none': ['none']}}
+        notes = kit_agent.check_plan(plan, [], 'x', candidates=candidates)
+        self.assertIn('bogus', ' '.join(notes))
+        self.assertNotIn('bogus', plan)
+        self.assertEqual(plan['player_mood'], {'read': 'neutral', 'cue': 'none'})
+        self.assertEqual(plan['tone'], 'plain')
 
 
 class SearchBeatsSimpleAct(Stalls):
