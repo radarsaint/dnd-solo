@@ -1,0 +1,508 @@
+{
+ "module_map_version": 1,
+ "book": {
+  "title": "The Millrace Toll",
+  "source_sha256": "14f9a2c74f490c90f58dba5fb55a45927b1e25ff10220f074e909a7d3e04eaaa",
+  "start": "1",
+  "situation": {
+   "text": "The miller's sister has sold the abbey's grain and must get it downriver before dawn; a paid toll keeper and two hired hands keep strangers away.",
+   "basis": "interpretation",
+   "from": [
+    {"offset": 1439, "quote": "She sold the abbey grain to a river trader, and she wants strangers gone before the barge leaves at dawn."},
+    {"offset": 472, "quote": "The miller's sister pays Brannoc to turn back anyone who asks about the abbey grain."}
+   ]
+  }
+ },
+ "locations": {
+  "1": {
+   "name": {"text": "Mill Bridge", "src": {"offset": 161, "quote": "1. Mill Bridge"}},
+   "connections": [
+    {"to": "2", "secret": false, "src": {"offset": 628, "quote": "The bridge leads to area 2."}},
+    {"to": "4", "secret": false, "src": {"offset": 656, "quote": "A muddy path along the race runs down to area 4."}}
+   ],
+   "situation": {
+    "text": "A paid gatekeeper turns back anyone who asks about the abbey grain.",
+    "basis": "interpretation",
+    "from": [{"offset": 472, "quote": "The miller's sister pays Brannoc to turn back anyone who asks about the abbey grain."}]
+   },
+   "pace": 2,
+   "scene": {
+    "about": {
+     "text": "A tired man taking tolls for honest crossers and bribes for keeping the curious away.",
+     "basis": "interpretation",
+     "from": [
+      {"offset": 377, "quote": "Brannoc Vey, a tired toll keeper, sits in the booth."},
+      {"offset": 472, "quote": "The miller's sister pays Brannoc to turn back anyone who asks about the abbey grain."}
+     ]
+    },
+    "purposes": [
+     {
+      "what": {"text": "He asks two copper of anyone who crosses.", "src": {"offset": 430, "quote": "He asks two copper of anyone who crosses."}},
+      "for": {
+       "text": "The toll is his cover and his living; the real pay is for turning the curious back.",
+       "basis": "interpretation",
+       "from": [{"offset": 472, "quote": "The miller's sister pays Brannoc to turn back anyone who asks about the abbey grain."}]
+      }
+     }
+    ],
+    "hooks": [
+     {
+      "id": "toll",
+      "by": "brannoc_vey",
+      "primary": true,
+      "within_beats": 1,
+      "text": {"text": "The toll keeper asks the stranger for two copper to cross.", "basis": "interpretation", "from": [{"offset": 430, "quote": "He asks two copper of anyone who crosses."}]},
+      "delivered_when": {"said": {"by": ["brannoc_vey"], "any": ["two copper", "toll"]}}
+     }
+    ],
+    "thresholds": [
+     {
+      "when": {"text": "will admit it to anyone who pays his toll twice", "src": {"offset": 557, "quote": "He hates the work and will admit it to anyone who pays his toll twice."}},
+      "then": {
+       "text": "Brannoc owns up: the miller's sister pays him to turn askers back.",
+       "basis": "interpretation",
+       "from": [
+        {"offset": 557, "quote": "He hates the work and will admit it to anyone who pays his toll twice."},
+        {"offset": 472, "quote": "The miller's sister pays Brannoc to turn back anyone who asks about the abbey grain."}
+       ]
+      }
+     }
+    ],
+    "endings": [
+     {
+      "text": "The stranger pays and crosses to the mill yard.",
+      "basis": "interpretation",
+      "from": [{"offset": 430, "quote": "He asks two copper of anyone who crosses."}, {"offset": 628, "quote": "The bridge leads to area 2."}]
+     },
+     {"text": "The stranger takes the muddy path down toward the cellar.", "basis": "interpretation", "from": [{"offset": 656, "quote": "A muddy path along the race runs down to area 4."}]}
+    ]
+   }
+  },
+  "2": {
+   "name": {"text": "Mill Yard", "src": {"offset": 706, "quote": "2. Mill Yard"}},
+   "connections": [
+    {"to": "3", "secret": false, "src": {"offset": 1177, "quote": "A door leads into the mill at area 3."}},
+    {"to": "1", "secret": false, "src": {"offset": 1215, "quote": "The gate leads back to area 1."}}
+   ],
+   "scene": {
+    "about": {
+     "text": "Hired hands loading stolen grain in a hurry, with a dog to warn them.",
+     "basis": "interpretation",
+     "from": [{"offset": 824, "quote": "Two thugs load sacks onto the cart by lantern light."}, {"offset": 780, "quote": "A mastiff on a long chain watches the gate."}]
+    },
+    "endings": [
+     {"text": "The stranger leaves the cart alone and goes into the mill.", "basis": "interpretation", "from": [{"offset": 1177, "quote": "A door leads into the mill at area 3."}]},
+     {"text": "A fight over the cart.", "basis": "interpretation", "from": [{"offset": 877, "quote": "They attack anyone who opens the cart."}]}
+    ]
+   }
+  },
+  "3": {
+   "name": {"text": "Grinding Floor", "src": {"offset": 1247, "quote": "3. Grinding Floor"}},
+   "connections": [
+    {"to": "4", "secret": true, "src": {"offset": 1610, "quote": "A secret trapdoor under the loose floorboards drops to area 4."}, "found_by": "trapdoor_to_cellar"},
+    {"to": "2", "secret": false, "src": {"offset": 1673, "quote": "The door back to the yard leads to area 2."}}
+   ],
+   "scene": {
+    "about": {
+     "text": "The woman behind the theft, playing an innocent miller's sister until dawn.",
+     "basis": "interpretation",
+     "from": [
+      {"offset": 1377, "quote": "Ilsa Marrow, the miller's sister, keeps watch from the stair."},
+      {"offset": 1439, "quote": "She sold the abbey grain to a river trader, and she wants strangers gone before the barge leaves at dawn."}
+     ]
+    },
+    "hooks": [
+     {
+      "id": "business",
+      "by": "ilsa_marrow",
+      "primary": true,
+      "within_beats": 2,
+      "text": {
+       "text": "The woman on the stair asks what business a stranger has in a mill at this hour.",
+       "basis": "interpretation",
+       "from": [{"offset": 1377, "quote": "Ilsa Marrow, the miller's sister, keeps watch from the stair."}]
+      },
+      "delivered_when": {"said": {"by": ["ilsa_marrow"], "any": ["business", "this hour"], "challenge": true}}
+     }
+    ],
+    "thresholds": [
+     {
+      "when": {"text": "If anyone mentions the abbey, she calls for the thugs in area 2.", "src": {"offset": 1545, "quote": "If anyone mentions the abbey, she calls for the thugs in area 2."}},
+      "then": {
+       "text": "Ilsa stops pretending and shouts for the yard.",
+       "basis": "interpretation",
+       "from": [{"offset": 1545, "quote": "If anyone mentions the abbey, she calls for the thugs in area 2."}]
+      }
+     },
+     {
+      "when": {"text": "Ilsa is hurt.", "basis": "interpretation", "from": [{"offset": 1377, "quote": "Ilsa Marrow, the miller's sister, keeps watch from the stair."}]},
+      "then": {
+       "text": "She drops the act entirely and fights or runs for the trapdoor.",
+       "basis": "interpretation",
+       "from": [{"offset": 1610, "quote": "A secret trapdoor under the loose floorboards drops to area 4."}]
+      },
+      "trigger": {"person_damaged": "ilsa_marrow"},
+      "shift": {"people": ["ilsa_marrow"], "to": "hostile"}
+     }
+    ]
+   }
+  },
+  "4": {
+   "name": {"text": "Sluice Cellar", "src": {"offset": 1717, "quote": "4. Sluice Cellar"}},
+   "connections": [
+    {"to": "3", "secret": false, "src": {"offset": 2161, "quote": "A ladder climbs to area 3."}},
+    {"to": "1", "secret": false, "src": {"offset": 2188, "quote": "The muddy path leads back up to area 1."}}
+   ],
+   "situation": {"text": "The barge slips its rope and leaves on the morning current at dawn.", "src": {"offset": 1978, "quote": "The barge slips its rope and leaves on the morning current at dawn."}},
+   "scene": {
+    "about": {
+     "text": "The stolen grain, one rope away from leaving for good.",
+     "basis": "interpretation",
+     "from": [{"offset": 1811, "quote": "A flat barge loaded with sacks strains at its rope."}, {"offset": 1978, "quote": "The barge slips its rope and leaves on the morning current at dawn."}]
+    },
+    "endings": [
+     {"text": "If it leaves, the abbey grain is lost.", "src": {"offset": 2046, "quote": "If it leaves, the abbey grain is lost."}},
+     {
+      "text": "The stranger cuts the barge loose from the gang, or holds it until dawn passes.",
+      "basis": "interpretation",
+      "from": [{"offset": 1811, "quote": "A flat barge loaded with sacks strains at its rope."}]
+     }
+    ]
+   }
+  }
+ },
+ "factions": {
+  "mill_gang": {
+   "name": "The miller's sister and her hired hands",
+   "wants": {
+    "text": "Get the stolen abbey grain downriver before dawn.",
+    "basis": "interpretation",
+    "from": [
+     {"offset": 1439, "quote": "She sold the abbey grain to a river trader, and she wants strangers gone before the barge leaves at dawn."},
+     {"offset": 1978, "quote": "The barge slips its rope and leaves on the morning current at dawn."}
+    ]
+   },
+   "members": ["ilsa_marrow", "thug"],
+   "follows": true,
+   "acts_in": "*",
+   "moves": {
+    "hurry_loading": {
+     "does": {
+      "text": "The hired hands hurry another load of sacks toward the cellar.",
+      "basis": "interpretation",
+      "from": [{"offset": 824, "quote": "Two thugs load sacks onto the cart by lantern light."}]
+     },
+     "trigger": "stall",
+     "ticks": "barge_departure"
+    }
+   }
+  }
+ },
+ "people": {
+  "brannoc_vey": {
+   "name": "Brannoc Vey",
+   "kind": "npc",
+   "location": "1",
+   "presence": {"offset": 377, "quote": "Brannoc Vey, a tired toll keeper, sits in the booth."},
+   "hidden": false,
+   "stats": null,
+   "disposition": "neutral",
+   "wants": {
+    "text": "To be paid and left alone; he hates the work he is paid for.",
+    "basis": "interpretation",
+    "from": [{"offset": 557, "quote": "He hates the work and will admit it to anyone who pays his toll twice."}]
+   },
+   "goal_now": {"text": "turn back anyone who asks about the abbey grain", "src": {"offset": 472, "quote": "The miller's sister pays Brannoc to turn back anyone who asks about the abbey grain."}},
+   "traits": [{"text": "a tired toll keeper", "src": {"offset": 377, "quote": "Brannoc Vey, a tired toll keeper, sits in the booth."}}],
+   "voice": {"rhythm": "Short, flat sentences; sighs before numbers.", "humor": "Gallows, when he has any."},
+   "attitude": {
+    "start": "indifferent",
+    "why": {"text": "He takes coin from anyone and has no stake in strangers.", "basis": "interpretation", "from": [{"offset": 430, "quote": "He asks two copper of anyone who crosses."}]}
+   },
+   "knows": {"sister_pays_brannoc": "knows"},
+   "moves": {
+    "ask_toll": {"does": {"text": "He asks two copper of anyone who crosses.", "src": {"offset": 430, "quote": "He asks two copper of anyone who crosses."}}, "trigger": "any"},
+    "turn_back": {
+     "does": {
+      "text": "Steps out of the booth and tells anyone asking about the abbey to go home.",
+      "basis": "interpretation",
+      "from": [{"offset": 472, "quote": "The miller's sister pays Brannoc to turn back anyone who asks about the abbey grain."}]
+     },
+     "trigger": "stall"
+    },
+    "admit": {
+     "does": {
+      "text": "Admits who pays him, once the stranger has paid the toll twice.",
+      "basis": "interpretation",
+      "from": [{"offset": 557, "quote": "He hates the work and will admit it to anyone who pays his toll twice."}]
+     },
+     "trigger": "engaged",
+     "needs": ["sister_pays_brannoc"]
+    }
+   }
+  },
+  "thug": {
+   "name": "Thug",
+   "kind": "creature",
+   "location": "2",
+   "count": 2,
+   "presence": {"offset": 824, "quote": "Two thugs load sacks onto the cart by lantern light."},
+   "hidden": false,
+   "faction": "mill_gang",
+   "stats": {"srd": "Thug", "src": {"offset": 824, "quote": "Two thugs load sacks onto the cart by lantern light."}},
+   "disposition": "hostile",
+   "wants": {
+    "text": "Finish loading and get paid before dawn.",
+    "basis": "interpretation",
+    "from": [{"offset": 824, "quote": "Two thugs load sacks onto the cart by lantern light."}, {"offset": 1978, "quote": "The barge slips its rope and leaves on the morning current at dawn."}]
+   },
+   "attitude": {
+    "start": "unfriendly",
+    "why": {"text": "Hired muscle on a night job; strangers are trouble.", "basis": "interpretation", "from": [{"offset": 824, "quote": "Two thugs load sacks onto the cart by lantern light."}]}
+   },
+   "knows": {"abbey_grain_in_cart": "knows"},
+   "morale": {
+    "flees_when": ["damaged"],
+    "toward": "3",
+    "line": {
+     "text": "A hurt loader breaks for the mill door, shouting for the sister.",
+     "basis": "interpretation",
+     "from": [{"offset": 1068, "quote": "When a fight starts here, one thug runs to warn the miller's sister in area 3 and comes back 2 rounds later."}]
+    }
+   }
+  },
+  "mastiff": {
+   "name": "Mastiff",
+   "kind": "creature",
+   "location": "2",
+   "presence": {"offset": 780, "quote": "A mastiff on a long chain watches the gate."},
+   "hidden": false,
+   "stats": {"srd": "Mastiff", "src": {"offset": 780, "quote": "A mastiff on a long chain watches the gate."}},
+   "disposition": "hostile",
+   "wants": {"text": "Guard the gate and the cart from strangers.", "basis": "interpretation", "from": [{"offset": 780, "quote": "A mastiff on a long chain watches the gate."}]},
+   "moves": {
+    "bark": {
+     "does": {
+      "text": "Barks and strains at the chain whenever a stranger nears the cart.",
+      "basis": "interpretation",
+      "from": [{"offset": 780, "quote": "A mastiff on a long chain watches the gate."}]
+     },
+     "trigger": "any"
+    }
+   }
+  },
+  "ilsa_marrow": {
+   "name": "Ilsa Marrow",
+   "kind": "npc",
+   "location": "3",
+   "presence": {"offset": 1377, "quote": "Ilsa Marrow, the miller's sister, keeps watch from the stair."},
+   "hidden": false,
+   "faction": "mill_gang",
+   "stats": null,
+   "disposition": "hostile",
+   "wants": {
+    "text": "she wants strangers gone before the barge leaves at dawn",
+    "src": {"offset": 1439, "quote": "She sold the abbey grain to a river trader, and she wants strangers gone before the barge leaves at dawn."}
+   },
+   "goal_now": {
+    "text": "Get this stranger out of the mill without a scene.",
+    "basis": "interpretation",
+    "from": [{"offset": 1439, "quote": "She sold the abbey grain to a river trader, and she wants strangers gone before the barge leaves at dawn."}]
+   },
+   "traits": [
+    {"text": "Watchful; keeps the high ground of the stair.", "basis": "interpretation", "from": [{"offset": 1377, "quote": "Ilsa Marrow, the miller's sister, keeps watch from the stair."}]}
+   ],
+   "voice": {"rhythm": "Polite questions that close doors.", "humor": "None she lets show."},
+   "attitude": {
+    "start": "unfriendly",
+    "why": {
+     "text": "Every stranger tonight is a threat to the sale.",
+     "basis": "interpretation",
+     "from": [{"offset": 1439, "quote": "She sold the abbey grain to a river trader, and she wants strangers gone before the barge leaves at dawn."}]
+    }
+   },
+   "knows": {"abbey_grain_in_cart": "knows", "grain_sold_to_trader": "knows", "trapdoor_to_cellar": "knows", "sister_pays_brannoc": "knows"},
+   "moves": {
+    "call_thugs": {"does": {"text": "she calls for the thugs in area 2", "src": {"offset": 1545, "quote": "If anyone mentions the abbey, she calls for the thugs in area 2."}}, "trigger": "engaged"},
+    "keep_upstairs": {
+     "does": {
+      "text": "Offers flour, gossip, anything that keeps the stranger upstairs and off the loose boards.",
+      "basis": "interpretation",
+      "from": [{"offset": 1610, "quote": "A secret trapdoor under the loose floorboards drops to area 4."}]
+     },
+     "trigger": "stall",
+     "needs": ["trapdoor_to_cellar"]
+    }
+   }
+  },
+  "sluice_eel": {
+   "name": "Sluice Eel",
+   "kind": "creature",
+   "location": "4",
+   "presence": {"offset": 1863, "quote": "A sluice eel (see the Sluice Eel stat block) hides under the barge and strikes at anyone who wades into the water."},
+   "hidden": true,
+   "stats": {"book": "sluice eel", "src": {"offset": 1863, "quote": "A sluice eel (see the Sluice Eel stat block) hides under the barge and strikes at anyone who wades into the water."}},
+   "disposition": "hostile",
+   "wants": {
+    "text": "Strike at whatever enters the water.",
+    "basis": "interpretation",
+    "from": [{"offset": 1863, "quote": "A sluice eel (see the Sluice Eel stat block) hides under the barge and strikes at anyone who wades into the water."}]
+   }
+  }
+ },
+ "encounters": {
+  "cart_fight": {
+   "location": "2",
+   "people": ["thug"],
+   "awareness": "alert",
+   "trigger": {
+    "on": "disturb",
+    "feature": {"offset": 721, "quote": "Grain sacks are stacked against a cart with a broken axle."},
+    "nouns": ["cart", "axle"],
+    "src": {"offset": 877, "quote": "They attack anyone who opens the cart."}
+   },
+   "starts_combat": true,
+   "reveal": {"text": "The loaders drop their sacks and come at you.", "basis": "interpretation", "from": [{"offset": 877, "quote": "They attack anyone who opens the cart."}]},
+   "on_combat_start": [
+    {
+     "kind": "warn_and_return",
+     "person": "thug",
+     "to": "3",
+     "after_rounds": 2,
+     "src": {"offset": 1068, "quote": "When a fight starts here, one thug runs to warn the miller's sister in area 3 and comes back 2 rounds later."}
+    }
+   ]
+  },
+  "mill_parley": {"location": "3", "people": ["ilsa_marrow"], "awareness": "parley", "trigger": {"on": "none"}, "starts_combat": false},
+  "eel_strike": {
+   "location": "4",
+   "people": ["sluice_eel"],
+   "awareness": "ambush",
+   "trigger": {
+    "on": "disturb",
+    "feature": {"offset": 1736, "quote": "Cold spray fills a stone cellar where the millrace pours through a sluice."},
+    "nouns": ["water", "millrace", "sluice"],
+    "src": {"offset": 1863, "quote": "A sluice eel (see the Sluice Eel stat block) hides under the barge and strikes at anyone who wades into the water."}
+   },
+   "starts_combat": true,
+   "surprise": {"stealth": null},
+   "reveal": {
+    "text": "Something long and grey erupts from under the barge.",
+    "basis": "interpretation",
+    "from": [{"offset": 1863, "quote": "A sluice eel (see the Sluice Eel stat block) hides under the barge and strikes at anyone who wades into the water."}]
+   }
+  }
+ },
+ "clues": {
+  "sister_pays_brannoc": {
+   "about": "npc:brannoc_vey/paymaster",
+   "truth": {
+    "text": "The miller's sister pays Brannoc to turn back anyone who asks about the abbey grain.",
+    "src": {"offset": 472, "quote": "The miller's sister pays Brannoc to turn back anyone who asks about the abbey grain."}
+   },
+   "exposure": "hidden",
+   "found_at": [{"location": "1", "how": "talk", "skills": ["insight"], "words": ["sister", "pays", "paid", "abbey", "grain", "bribe"]}],
+   "known_by": {"brannoc_vey": "knows", "ilsa_marrow": "knows"},
+   "learned_text": {
+    "text": "He glances toward the mill when the abbey comes up: someone there pays him to keep people away.",
+    "basis": "interpretation",
+    "from": [{"offset": 472, "quote": "The miller's sister pays Brannoc to turn back anyone who asks about the abbey grain."}]
+   },
+   "guard_words": ["miller's sister pays", "paid to turn back"],
+   "leads_to": ["3"]
+  },
+  "abbey_grain_in_cart": {
+   "about": "item:cart/false_bottom",
+   "truth": {
+    "text": "the sacks hidden beneath it are stamped with the abbey seal",
+    "src": {"offset": 945, "quote": "A DC 13 Wisdom (Perception) check spots the second floor, and the sacks hidden beneath it are stamped with the abbey seal."}
+   },
+   "exposure": "hidden",
+   "found_at": [
+    {
+     "location": "2",
+     "how": "search",
+     "skills": ["perception", "investigation"],
+     "dc": {"value": 13, "src": {"offset": 945, "quote": "A DC 13 Wisdom (Perception) check spots the second floor, and the sacks hidden beneath it are stamped with the abbey seal."}},
+     "words": ["cart", "bottom", "floor", "sacks", "seal", "axle"]
+    }
+   ],
+   "known_by": {"thug": "knows", "ilsa_marrow": "knows"},
+   "learned_text": {
+    "text": "The cart has a second floor; the sacks under it carry the abbey seal.",
+    "basis": "interpretation",
+    "from": [
+     {"offset": 916, "quote": "The cart has a false bottom."},
+     {"offset": 945, "quote": "A DC 13 Wisdom (Perception) check spots the second floor, and the sacks hidden beneath it are stamped with the abbey seal."}
+    ]
+   },
+   "fingerprint": {"text": "The cart rides oddly high on its broken axle for a bed that looks empty.", "basis": "interpretation", "from": [{"offset": 916, "quote": "The cart has a false bottom."}]},
+   "guard_words": ["false bottom", "abbey seal"],
+   "leads_to": ["3", "4"]
+  },
+  "grain_sold_to_trader": {
+   "about": "npc:ilsa_marrow/deal",
+   "truth": {
+    "text": "She sold the abbey grain to a river trader",
+    "src": {"offset": 1439, "quote": "She sold the abbey grain to a river trader, and she wants strangers gone before the barge leaves at dawn."}
+   },
+   "exposure": "hidden",
+   "found_at": [{"location": "3", "how": "talk", "skills": ["insight"], "words": ["grain", "trader", "sold", "abbey", "barge"]}],
+   "known_by": {"ilsa_marrow": "knows"},
+   "concealed_by": {"person": "ilsa_marrow", "skill": "deception"},
+   "guard_words": ["river trader", "sold the abbey grain"],
+   "leads_to": ["4"]
+  },
+  "trapdoor_to_cellar": {
+   "about": "exit:floorboards/trapdoor",
+   "truth": {"text": "A secret trapdoor under the loose floorboards drops to area 4.", "src": {"offset": 1610, "quote": "A secret trapdoor under the loose floorboards drops to area 4."}},
+   "exposure": "hidden",
+   "found_at": [{"location": "3", "how": "search", "skills": ["investigation", "perception"], "words": ["floor", "floorboards", "boards", "trapdoor", "hatch"]}],
+   "known_by": {"ilsa_marrow": "knows"},
+   "reveals_connection": {"from": "3", "to": "4"},
+   "learned_text": {
+    "text": "Under the loose floorboards: a trapdoor, and the roar of water below.",
+    "basis": "interpretation",
+    "from": [{"offset": 1610, "quote": "A secret trapdoor under the loose floorboards drops to area 4."}]
+   },
+   "guard_words": ["secret trapdoor"]
+  }
+ },
+ "clocks": {
+  "barge_departure": {
+   "segments": 6,
+   "ticks_on": {
+    "text": "Each stretch of the night the stranger spends talking, searching or fighting.",
+    "basis": "interpretation",
+    "from": [{"offset": 1978, "quote": "The barge slips its rope and leaves on the morning current at dawn."}]
+   },
+   "when_full": {"text": "The barge slips its rope and leaves on the morning current at dawn.", "src": {"offset": 1978, "quote": "The barge slips its rope and leaves on the morning current at dawn."}},
+   "scope": "book",
+   "owner": "mill_gang"
+  }
+ },
+ "endings": [
+  {
+   "id": "grain_returned",
+   "kind": "success",
+   "when": {"judged": {"text": "If the characters return the grain to the abbey", "src": {"offset": 2085, "quote": "If the characters return the grain to the abbey, the abbot pays them 20 gp."}}},
+   "text": {
+    "text": "If the characters return the grain to the abbey, the abbot pays them 20 gp.",
+    "src": {"offset": 2085, "quote": "If the characters return the grain to the abbey, the abbot pays them 20 gp."}
+   }
+  },
+  {
+   "id": "barge_gone",
+   "kind": "failure",
+   "when": {"clock_full": "barge_departure"},
+   "text": {"text": "If it leaves, the abbey grain is lost.", "src": {"offset": 2046, "quote": "If it leaves, the abbey grain is lost."}},
+   "where": ["4"]
+  }
+ ],
+ "unresolved": [
+  "brannoc_vey: the book gives no stat block or SRD base; he cannot fight on-engine (Kit plays him as a non-combatant).",
+  "ilsa_marrow: the book gives no stat block or SRD base; same.",
+  "The abbey is named but is not a location in the book: returning the grain happens off the map (ending judged by Kit).",
+  "trapdoor_to_cellar: the book states no DC; the engine default applies."
+ ]
+}
