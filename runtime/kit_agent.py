@@ -3672,7 +3672,7 @@ VALIDATOR_KINDS = {
     'check_kit_tics': 'style', 'check_callback_used': 'style', 'check_voice_style': 'style',
     'check_detail_answer': 'style', 'check_carriers_spoken': 'style', 'check_held_delivered': 'style',
     'check_raised': 'style', 'check_ask_spoken': 'style', 'check_about_brendon': 'style',
-    'check_no_internal_labels': 'style', 'check_not_only_roll': 'style',
+    'check_no_internal_labels': 'mechanics', 'check_not_only_roll': 'style',
     # the turn spine's speaking contract (runtime/kit_moves.py)
     'kit_moves.check_turn_shape': 'style', 'kit_moves.check_stance': 'agency',
 }
@@ -6850,7 +6850,9 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
     if not ask and not stall_check(plan, body['kind']):
         advise(kit_reveal.check_spoken, body.get('progressive_reveal'), speech['segments'], source, plan,
                action=body.get('action') or '')
-    advise(check_no_internal_labels, spoken)
+    # An engine label in speech ("Table talk to Kit:") is the engine's own vocabulary reaching the
+    # player: refused like a DC, with one retry (mechanics), never just a note.
+    kinded(check_no_internal_labels, spoken)
     try:
         check_not_only_roll(spoken)
     except InvalidChange as exc:
