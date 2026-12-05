@@ -32,3 +32,10 @@ def decision_notes(runtime, turn_id, plan):
     body = runtime.pending_kit_turn(turn_id)['body']
     state = runtime.load()[1]
     return kit_agent.check_decision(runtime, plan, kit_agent.kit_memory(runtime, state, body['action'], True), body)
+
+
+# A narration that states rules no runtime procedure backs: a mechanics miss, refused with one
+# retry (style misses are only notes now). Machinery tests use it as their rejected performance.
+RULES_MISS = {'segments': [{'speaker': 'Narrator', 'text': 'The rules are simple: highest card takes the pot.'}]}
+# A decision the engine refuses: advantage from an item the PC is not holding (decision.roll_call).
+UNHELD_ADVANTAGE = {'skill': 'perception', 'mode': 'advantage', 'cause': {'kind': 'item', 'ref': 'brass spyglass'}}

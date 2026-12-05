@@ -1,115 +1,109 @@
 """Nagatha's clean-host review of #129: a fresh host's opening still took seven attempts, because
 each rejection named one problem and some messages named neither the field nor its shape.
 
-1. Each of these rejections names the field and gives an example: actor basis, an incomplete
-   decision (listing the missing keys), player_note length, evidence and replaces (replaces "none"
-   when nothing is new), and the mirror's how.
-2. Every problem in a decision comes back in one rejection, so a decision with several problems is
-   fixed in one correction.
+Under the slim turn contract (docs/TURN_CONTRACT.md 5.1):
+
+1. Bookkeeping never rejects. A malformed actor basis, player note, mirror or an unknown key is
+   filled or set aside, and the accepted turn's notes name the field (with an example where the
+   check has one). Keys left out are filled by the engine.
+2. What the engine acts on is still refused, and every such problem comes back in one rejection
+   whose Fix: names the decision fields, so a decision with several problems is fixed in one
+   correction.
 
 Watchroom fixture only (synthetic). Dice pinned; no model."""
 import copy
 
 from runtime import kit_agent
+from kit_policy import UNHELD_ADVANTAGE, assert_advised
 from test_kit_opening_friction import OpeningFriction
 from test_kit_watchroom_stalls import landing
 
 
-class EachMessageNamesTheFieldWithAnExample(OpeningFriction):
-    def check(self, mutate, *expected):
+class BookkeepingComesBackAsNotes(OpeningFriction):
+    def accepted(self, mutate):
         turn, plan = self.opening()
         mutate(plan)
-        message = self.reject(turn, plan)
-        for text in expected + ('Example:',):
-            self.assertIn(text, message)
-        return message
+        result = self.bridge.complete(turn, {'decision': plan, 'performance': landing()})
+        self.assertIn('spoken', result)
+        self.assertFalse(result.get('engine_line'))
+        return result, self.runtime.committed_kit_turn(turn)['trace']
 
-    def test_actor_basis(self):
+    def test_a_made_up_actor_basis_is_set_by_the_engine(self):
         def mutate(plan):
             plan['improv_read']['actor_basis'] = 'made_up_basis'
-        message = self.check(mutate, 'Actor basis is not established', 'improv_read.actor_basis', "'made_up_basis'")
-        self.assertIn('"actor_basis": "none"', message)
+        _, trace = self.accepted(mutate)
+        self.assertEqual(trace['improv_read']['actor_basis'], 'none')
 
-    def test_incomplete_decision_lists_the_missing_keys(self):
+    def test_missing_keys_are_filled(self):
         def mutate(plan):
             del plan['tone'], plan['player_mood']
-        message = self.check(mutate, 'Incomplete private decision', 'missing: player_mood, tone')
-        self.assertIn('"player_mood": {"read": "neutral", "cue": "none"}', message)
+        _, trace = self.accepted(mutate)
+        self.assertEqual(trace['player_mood'], {'read': 'neutral', 'cue': 'none'})
+        self.assertIn(trace['tone'], ('plain',))
 
-    def test_an_unknown_decision_key_is_named(self):
+    def test_an_unknown_decision_key_is_ignored_with_a_note(self):
         def mutate(plan):
             plan['mood_guess'] = 'calm'
-        self.check(mutate, 'Incomplete private decision', 'not allowed: mood_guess')
+        result, trace = self.accepted(mutate)
+        assert_advised(self, 'Ignored decision keys.*mood_guess', result)
+        self.assertNotIn('mood_guess', trace)
 
-    def test_player_note_length(self):
-        def mutate(plan):
-            plan['player_note'] = {'note': 'x ' * 200, 'evidence_turns': ['this_turn'], 'replaces': 'none'}
-        self.check(mutate, 'A player note must be 1–300 characters', 'player_note.note')
+    def test_player_note_problems_are_notes_and_the_note_is_dropped(self):
+        for note, expected in (
+                ({'note': 'x ' * 200, 'evidence_turns': ['this_turn'], 'replaces': 'none'},
+                 'A player note must be 1–300 characters'),
+                ({'note': 'Tests NPCs with direct questions.', 'evidence_turns': ['T99'], 'replaces': 'none'},
+                 "player_note must cite.*'T99'.*\"this_turn\""),
+                ({'note': 'Tests NPCs with direct questions.', 'evidence_turns': ['this_turn'], 'replaces': 'n9'},
+                 "replaces an unknown note.*'n9'.*\"replaces\": \"none\"")):
+            with self.subTest(expected=expected[:30]):
+                self.setUp()
+                result, trace = self.accepted(lambda plan: plan.__setitem__('player_note', note))
+                assert_advised(self, expected, result)
+                self.assertEqual(trace['player_note'], {'note': 'none', 'evidence_turns': [], 'replaces': 'none'})
 
-    def test_player_note_evidence(self):
-        def mutate(plan):
-            plan['player_note'] = {'note': 'Tests NPCs with direct questions.', 'evidence_turns': ['T99'],
-                                   'replaces': 'none'}
-        self.check(mutate, 'player_note must cite', 'player_note.evidence_turns', "'T99'", '"this_turn"')
-
-    def test_player_note_replaces_an_unknown_note(self):
-        def mutate(plan):
-            plan['player_note'] = {'note': 'Tests NPCs with direct questions.', 'evidence_turns': ['this_turn'],
-                                   'replaces': 'n9'}
-        message = self.check(mutate, 'replaces an unknown note', 'player_note.replaces', "'n9'")
-        self.assertIn('"replaces": "none"', message)
-
-    def test_mirror_how(self):
+    def test_mirror_how_is_a_note(self):
         def mutate(plan):
             plan['public_brief']['mirror'] = 'steady energy, standard, dry humor: ok'
-        self.check(mutate, 'mirror must say', 'public_brief.mirror', kit_agent.kit_voice.MIRROR_FORMAT)
+        result, _ = self.accepted(mutate)
+        assert_advised(self, 'mirror must say', result)
 
 
 class EveryProblemAtOnce(OpeningFriction):
     def broken(self, plan):
         bad = copy.deepcopy(plan)
-        bad['improv_read']['actor_basis'] = 'made_up_basis'
-        bad['player_note'] = {'note': 'Tests NPCs with direct questions.', 'evidence_turns': ['this_turn'],
-                              'replaces': 'n9'}
-        bad['public_brief']['mirror'] = 'steady energy, standard, dry humor: ok'
-        bad['public_brief']['kit_focus'] = 'Make the scene feel tense and interesting.'
-        del bad['tone']
+        bad['roll_call'] = dict(UNHELD_ADVANTAGE)
+        bad['pc_state'] = {'held': 'staff', 'equipped': [], 'active': [], 'why': 'He said he holds it up.'}
+        bad['public_brief']['kit_focus'] = 'Make the scene feel tense and interesting.'  # advice only
         return bad
 
-    def test_one_rejection_names_every_problem(self):
+    def test_one_rejection_names_every_problem_and_its_field(self):
         turn, plan = self.opening()
         message = self.reject(turn, self.broken(plan))
-        for text in ('missing: tone', 'improv_read.actor_basis', 'player_note.replaces',
-                     'public_brief.mirror', 'kit_focus is too generic'):
-            self.assertIn(text, message)
-        self.assertIn('5 problems', message)
+        self.assertIn('2 problems', message)
+        self.assertIn('brass spyglass is not held', message)
+        self.assertIn('pc_state held lists', message)
+        self.assertIn('Fix: change decision.pc_state and decision.roll_call', message)
+        self.assertNotIn('kit_focus', message)  # bookkeeping is never part of a rejection
 
-    def test_a_multi_error_opening_is_fixed_in_one_correction(self):
-        # A host that fixes exactly what the rejection names (one per attempt before: 7 attempts).
+    def test_a_multi_error_decision_is_fixed_in_one_correction(self):
         turn, plan = self.opening()
         bad = self.broken(plan)
-        message = self.reject(turn, bad)
-        fixes = {
-            'tone': lambda d: d.__setitem__('tone', plan['tone']),
-            'improv_read.actor_basis': lambda d: d['improv_read'].__setitem__('actor_basis', 'none'),
-            'player_note.replaces': lambda d: d['player_note'].__setitem__('replaces', 'none'),
-            'public_brief.mirror': lambda d: d['public_brief'].__setitem__('mirror', plan['public_brief']['mirror']),
-            'kit_focus': lambda d: d['public_brief'].__setitem__('kit_focus', plan['public_brief']['kit_focus']),
-        }
+        self.reject(turn, bad)
         corrected = copy.deepcopy(bad)
-        for field, fix in fixes.items():
-            if field in message:
-                fix(corrected)
+        del corrected['roll_call'], corrected['pc_state']  # the Fix: says change or leave them out
         result = self.bridge.complete(turn, {'decision': corrected, 'performance': landing()})
         self.assertIn('spoken', result)
+        assert_advised(self, 'kit_focus is too generic', result)
         self.assertEqual(self.bridge.guidance(turn)['rejected_attempts'], 1)
 
     def test_one_problem_reads_as_before(self):
         turn, plan = self.opening()
-        plan['public_brief']['kit_focus'] = 'Make the scene feel tense and interesting.'
+        plan['roll_call'] = dict(UNHELD_ADVANTAGE)
         message = self.reject(turn, plan)
         self.assertNotIn('problems', message)
-        self.assertIn('kit_focus is too generic', message)
+        self.assertIn('brass spyglass is not held', message)
+        self.assertIn('Fix: change decision.roll_call', message)
 
 
 class HostRetryNote(OpeningFriction):

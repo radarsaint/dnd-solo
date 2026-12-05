@@ -286,8 +286,11 @@ def fill(plan, kind, action, ooc, candidates, source=None, state=None, performan
     if read.get('actor_basis') not in bases:
         read['actor_basis'] = bases[0]
     for key in list(read):
-        if key not in ('story_anchor', 'story_basis', 'actor_ref', 'actor_basis', 'kit_choice'):
-            read.pop(key)  # older shapes (player_bid, connection) carry nothing the engine reads
+        if key not in ('story_anchor', 'story_basis', 'actor_ref', 'actor_basis', 'kit_choice',
+                       'player_bid', 'connection'):  # older shapes (player_bid, connection) are kept as sent
+            read.pop(key)
+        elif key in ('player_bid', 'connection') and not _text_ok(read[key], 320):
+            read.pop(key)
     note_block = plan.get('player_note')
     if not (isinstance(note_block, dict) and set(note_block) == set(DEFAULT_NOTE) and
             isinstance(note_block.get('note'), str) and isinstance(note_block.get('replaces'), str) and
