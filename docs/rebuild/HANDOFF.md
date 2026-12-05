@@ -11,8 +11,8 @@ sections whenever work lands. Plain-English work log with every decision and res
 - All rebuild work is on branch `rebuild/integration` in Claude's workspace. GitHub was NOT pushed (Brendon moved
   work off GitHub for now). To review or continue it, take one of these from the Drive folder "Kit Rebuild — Claude":
   - `kit-rebuild-<sha>.zip` — the full source tree at `rebuild/integration`.
-  - `kit-rebuild-<sha>.patches.mbox` — every rebuild commit as patches; `git checkout -b rebuild ef88afd && git am
-    kit-rebuild-<sha>.patches.mbox` reproduces the branch on a GitHub clone with full history and authorship.
+  - `kit-rebuild-<sha>.bundle` — a git bundle of every rebuild commit (merges included). On a GitHub clone that has
+    `ef88afd`: `git fetch kit-rebuild-<sha>.bundle rebuild/integration:rebuild && git checkout rebuild`.
   - `CHANGES-<sha>.txt` — commit list and diffstat.
 - Merges into `rebuild/integration` are done only by the PM after the full suite passes. Nothing is merged to GitHub
   `main` without Brendon's explicit approval.
