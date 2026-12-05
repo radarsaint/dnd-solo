@@ -1557,6 +1557,8 @@ def _with_base(ctx, frag):
             old = (ctx.base.get(section) or {}).get(_slug(raw_id)) if isinstance(raw_id, str) else None
             if isinstance(old, dict) and isinstance(raw, dict):
                 raw = dict(copy.deepcopy(old), **raw)
+                ctx.notes.append('%s.%s: this id is already mapped by another batch; this fragment extends it '
+                                 '(use a new id for a different %s)' % (section, raw_id, section[:-1]))
             merged[raw_id] = raw
         out[section] = merged
     if isinstance(frag.get('locations'), dict):
