@@ -471,15 +471,15 @@ class ModuleLayout(unittest.TestCase):
         text = (ROOT / 'runtime' / 'kit_labels.py').read_text(encoding='utf-8')
         for banned in ('urllib', 'openai', 'requests', 'http.client'):
             self.assertNotIn(banned, text)
-        card = (ROOT / 'docs' / 'PLAY_CARD.md').read_text(encoding='utf-8')
+        card = (ROOT / 'docs' / 'LANDING_CARD.md').read_text(encoding='utf-8')  # the setup half
         self.assertIn('word for word', card)
-        self.assertIn('accepted_public_event', card)
-        self.assertIn('Case and punctuation may differ', card)
         self.assertIn('player_hears', card)
         self.assertIn('same exchange', card.casefold())
         self.assertIn('never stall', card.casefold())
         self.assertIn('host_facts', card)
-        self.assertIn('same line', card.casefold())
+        play = (ROOT / 'docs' / 'PLAY_CARD.md').read_text(encoding='utf-8')
+        self.assertIn('one line', play.casefold())  # a check ask is one line
+        self.assertNotIn('observed_event', play + card)  # the engine fills it
 
     def test_a_missing_skim_does_not_open_a_heuristic_room_or_the_lobby(self):
         report = kit_adventure.ingest_adventure(self.db, text=LESSON)

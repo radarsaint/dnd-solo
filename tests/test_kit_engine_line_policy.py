@@ -2,8 +2,10 @@
 small style misses; the opening came out as 'The newcomer arrives: Dark hallway.'; a table-talk
 turn echoed the question and never answered it).
 
-- A narration that fails only on style (floors, sentence length, shape, fidelity: anything not a
-  secret or the player's agency) keeps ONE retry; the engine line commits on the second failure.
+- Style (floors, sentence length, voice, handoffs) is advice since the slim turn contract
+  (docs/TURN_CONTRACT.md): it commits with notes. A narration that fails on mechanics or shape
+  (rules no procedure backs, an unknown speaker) keeps ONE retry; the engine line commits on the
+  second failure.
 - A secrecy failure (hidden information leaked) or an agency failure (acting for the player)
   commits the engine line at once.
 - Every validator is classified (kit_agent.VALIDATOR_KINDS); the PR body lists them.
@@ -28,6 +30,7 @@ from test_kit_agent import MIRROR, RecordingModel
 from test_kit_combat_checkpoints import CAMP, NIK, without_shield
 from test_kit_hardening import NIK_GREETING, NIK_REPLY, BridgeCase
 from test_kit_open_ask import HIT
+from kit_policy import RULES_MISS, UNHELD_ADVANTAGE, assert_advised
 
 BROKEN = {'segments': [{'speaker': 'Nobody', 'text': 'Words.'}]}  # a shape miss: style
 LEAKY = {'segments': [{'speaker': 'Narrator', 'text': 'The doppelganger smiles.'},
@@ -47,13 +50,18 @@ class ValidatorKinds(unittest.TestCase):
         missing = sorted(f'{module}.{name}' for module, name in called
                          if f'{module}.{name}' not in kinds and name not in kinds)
         self.assertEqual(missing, [], 'every validator a narration faces has a kind')
-        self.assertLessEqual(set(kit_agent.VALIDATOR_KINDS.values()), {'style', 'secrecy', 'agency'})
+        self.assertLessEqual(set(kit_agent.VALIDATOR_KINDS.values()), {'style', 'secrecy', 'agency', 'mechanics'})
 
     def test_the_secrecy_and_agency_validators(self):
         kinds = kit_agent.VALIDATOR_KINDS
         for name in ('check_public_content', 'check_paraphrased_leaks', 'check_public_numbers',
-                     'check_hidden_actors', 'check_sealed'):
+                     'check_hidden_actors', 'check_hidden_facts', 'check_threshold_contents'):
             self.assertEqual(kinds[name], 'secrecy', name)
+        # W1 audit: these were filed as secrecy and cost turns at once.
+        self.assertEqual(kinds['kit_reveal.check_spoken'], 'style')
+        self.assertEqual(kinds['check_sealed'], 'mechanics')
+        for name in ('check_claimed_numbers', 'check_detail_performance'):
+            self.assertEqual(kinds[name], 'mechanics', name)
         for name in ('check_player_agency', 'check_player_identity'):
             self.assertEqual(kinds[name], 'agency', name)
         for name in ('check_scope', 'check_padding', 'check_voice_style', 'check_voice_presence'):
@@ -61,19 +69,25 @@ class ValidatorKinds(unittest.TestCase):
 
 
 class StyleKeepsOneRetry(BridgeCase):
-    def test_a_style_miss_is_retried_once_then_the_engine_line_commits(self):
+    def test_a_style_miss_commits_with_a_note(self):
+        self.staged(NIK_GREETING, 'style', reply_to='Whats going on here?')
+        result = self.bridge.finish('style', NIK_REPLY)
+        self.assertFalse(result.get('engine_line'))
+        assert_advised(self, 'Exchange scope', result)
+
+    def test_a_mechanics_miss_is_retried_once_then_the_engine_line_commits(self):
         self.staged(NIK_GREETING, 'style', reply_to='Whats going on here?')
         with self.assertRaises(PerformanceRejected) as caught:
-            self.bridge.finish('style', NIK_REPLY)
+            self.bridge.finish('style', RULES_MISS)
         message = str(caught.exception)
-        self.assertIn('Exchange scope', message)
+        self.assertIn('Undeclared procedure', message)
         self.assertIsNone(self.runtime.latest_kit_turn_id(), 'nothing committed: one retry')
         self.assertTrue(caught.exception.guidance['engine_line_next'])
         note = message.index(kit_agent.ENGINE_LINE_NOTE)
         self.assertRegex(message[:note], r'[.!?] $', 'a full stop before the note')
-        result = self.bridge.finish('style', NIK_REPLY)
+        result = self.bridge.finish('style', RULES_MISS)
         self.assertTrue(result['engine_line'])
-        self.assertIn('Exchange scope', result['last_rejection'])
+        self.assertIn('Undeclared procedure', result['last_rejection'])
         self.assertEqual(result['rejected_attempts'], 2)
 
     def test_secrecy_commits_the_engine_line_at_once(self):
@@ -93,7 +107,7 @@ class StyleKeepsOneRetry(BridgeCase):
     def test_a_style_miss_then_a_secrecy_failure_commits(self):
         self.staged(NIK_GREETING, 'mixed', reply_to='Whats going on here?')
         with self.assertRaises(PerformanceRejected):
-            self.bridge.finish('mixed', NIK_REPLY)
+            self.bridge.finish('mixed', RULES_MISS)
         self.assertTrue(self.bridge.finish('mixed', LEAKY)['engine_line'])
 
     def test_the_api_turn_retries_a_style_miss(self):
@@ -130,11 +144,12 @@ def room(test, arrival=False):
     return runtime, RoomAdjudicator(roll=lambda: 2, source=runtime.source())
 
 
-CAMP_FLAT = {'segments': [{'speaker': 'Narrator', 'text': 'A strongbox of stolen silver lies under the wagon.'}]}
+# A mechanics miss (rules no procedure backs): one retry, then the engine line.
+CAMP_FLAT = {'segments': [{'speaker': 'Narrator', 'text': 'The rules are simple: highest card takes the pot.'}]}
 
 
 def twice(test, bridge, turn_id, plan):
-    """A style miss gets its one retry; the second miss commits the engine line."""
+    """A mechanics miss gets its one retry; the second miss commits the engine line."""
     with test.assertRaises(PerformanceRejected) as caught:
         bridge.complete(turn_id, {'decision': plan, 'performance': CAMP_FLAT})
     test.assertEqual(caught.exception.guidance['rejected_attempts'], 1)
@@ -254,9 +269,11 @@ class ReviewAt79196b5(unittest.TestCase):
         bridge = KitChatBridge(runtime, adjudicator)
         prepared = bridge.prepare(opening=True, one_pass=True, turn_id='open')
         plan = RecordingModel().plan(prepared['input']['private'])
-        with self.assertRaises(PerformanceRejected) as caught:  # 'uktarl' is not in this room
-            bridge.complete('open', {'decision': plan, 'performance': CAMP_FLAT})
+        with self.assertRaises(PerformanceRejected) as caught:  # advantage from an item not held
+            bridge.complete('open', {'decision': {**plan, 'roll_call': dict(UNHELD_ADVANTAGE)},
+                                     'performance': CAMP_FLAT})
         self.assertFalse(caught.exception.guidance['engine_line_next'])
+        self.assertIn('Fix: change decision.roll_call', str(caught.exception))
         plan.update(move='world_description', table_presence='quiet', focus_actor='none')
         plan['improv_read'].update(actor_ref='none', actor_basis='none')
         plan['public_brief'].update(scope='feature', reply_to='none', mirror=MIRROR)

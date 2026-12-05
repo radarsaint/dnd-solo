@@ -22,6 +22,7 @@ from runtime import kit_agent
 from runtime.kit_agent import KitAgent
 from test_kit_combat_checkpoints import NIK, Camp, without_shield
 from test_kit_hardening import NIK_GREETING, NIK_REPLY, BridgeCase, RecordingModel
+from kit_policy import RULES_MISS
 
 HIT = 'Initiative 25. I stab the wagon-side cutthroat with my dagger, 18 to hit.'  # AC 12: a hit, no damage
 
@@ -489,18 +490,18 @@ class EngineLineAfterOneFailedNarration(BridgeCase):
     def test_the_default_is_one_failed_narration(self):
         self.assertEqual(kit_agent.ENGINE_LINE_AFTER_REJECTIONS, 1)
 
-    def test_a_style_miss_commits_the_engine_sentence_on_its_second_failure(self):
+    def test_a_mechanics_miss_commits_the_engine_sentence_on_its_second_failure(self):
         self.staged(NIK_GREETING, 'once', reply_to='Whats going on here?')
         with self.assertRaises(kit_agent.PerformanceRejected):
-            self.bridge.finish('once', NIK_REPLY)
-        result = self.bridge.finish('once', NIK_REPLY)
+            self.bridge.finish('once', RULES_MISS)
+        result = self.bridge.finish('once', RULES_MISS)
         self.assertTrue(result['engine_line'])
         self.assertEqual(result['revision'], 1, 'committed, no further retry asked for')
         record = self.runtime.recent_kit_turns()[-1]
         self.assertEqual(record['spoken'], f"Narrator: {record['public_event']}")
         self.assertEqual(record['engine_line']['after_rejections'], 2)
-        self.assertEqual(record['engine_line']['kinds'], ['style'])
-        self.assertIn('Exchange scope', record['engine_line']['last_rejection'], 'the real validator fired')
+        self.assertEqual(record['engine_line']['kinds'], ['mechanics'])
+        self.assertIn('Undeclared procedure', record['engine_line']['last_rejection'], 'the real validator fired')
         self.assertEqual(self.runtime.kit_timing('once')['rejected_attempts'], 2)
 
     def test_a_hard_check_failure_also_falls_back_to_the_engine_sentence(self):
@@ -515,8 +516,8 @@ class EngineLineAfterOneFailedNarration(BridgeCase):
     def test_a_resubmission_after_the_engine_line_returns_what_was_committed(self):
         self.staged(NIK_GREETING, 'lost', reply_to='Whats going on here?')
         with self.assertRaises(kit_agent.PerformanceRejected):
-            self.bridge.finish('lost', NIK_REPLY)
-        first = self.bridge.finish('lost', NIK_REPLY)
+            self.bridge.finish('lost', RULES_MISS)
+        first = self.bridge.finish('lost', RULES_MISS)
         again = self.bridge.finish('lost', {'segments': [{'speaker': 'Narrator',
                                                           'text': first['spoken'][len('Narrator: '):]}]})
         self.assertTrue(again.get('already_committed'))

@@ -199,10 +199,16 @@ class AnyPhysicalTurnOffersTests(unittest.TestCase):
 class AnswerAndHiddenActorTests(unittest.TestCase):
     """B: an offered act is answered, and no performance shows a creature still hidden."""
 
-    def test_leaving_handles_out_when_offered_is_rejected(self):
+    def test_leaving_handles_out_declares_the_engines_read(self):
+        # docs/TURN_CONTRACT.md 5.1: an offered act left out defaults to the engine's read of the
+        # player's words (the offer's hint), or to none when there is no hint. Never a rejection.
         room = Room(self)
-        with self.assertRaisesRegex(InvalidChange, 'acts.handles is offered'):
-            bridge_turn(room, 'I push the lid aside.', omit=True, text='You push the heavy lid aside; dust, nothing more.')
+        bridge_turn(room, 'I push the lid aside.', omit=True, text='You set your shoulder to the heavy lid.')
+        self.assertTrue(room.state.get('triggers_fired'))
+
+    def test_leaving_handles_out_with_no_hint_is_none(self):
+        room = Room(self)
+        bridge_turn(room, 'I take a step toward the sarcophagus.', omit=True, text='You take a step closer.')
         self.assertFalse(room.state.get('triggers_fired'))
 
     def test_saying_none_commits_quietly(self):

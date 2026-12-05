@@ -100,10 +100,11 @@ class OpeningPacket(unittest.TestCase):
         engine = size - card_bytes
         self.assertLess(engine, OPENING_PACKET_BEFORE - 4000, size)
         self.assertLess(engine, 54000, size)
-        for absent in ('DETAIL:', 'CLAIMS.', 'AGENDA.'):
+        # The host contract (docs/TURN_CONTRACT.md) sends no bookkeeping procedure text at all.
+        for absent in ('DETAIL:', 'CLAIMS.', 'AGENDA.', 'PC STATE:', 'PLAN:'):
             self.assertNotIn(absent, text, absent)
-        self.assertIn('PC STATE:', text)
-        self.assertIn('PLAN:', text)
+        compact = len(json.dumps(packet, ensure_ascii=False, separators=(',', ':')).encode())
+        self.assertLess(compact, 30000, 'opening packet budget (as the CLI prints it)')
         self.assertIn('personality_core', packet['session_manifest']['body'])
         self.assertIn('story_brief', json.dumps(packet['input']))
         # The first turn still has the obvious scene, not a trimmed room.
@@ -166,7 +167,8 @@ class EntryEngineLine(unittest.TestCase):
         bridge = KitChatBridge(room.runtime, room.adjudicator)
         packet = bridge.prepare(opening=True, one_pass=True, turn_id='open')
         plan = plan_for(packet)
-        flat = {'segments': [{'speaker': 'Narrator', 'text': 'The hall is dark and still.'}]}
+        from kit_policy import RULES_MISS
+        flat = RULES_MISS  # a mechanics miss: one retry, then the engine line
         with self.assertRaises(PerformanceRejected):
             bridge.complete('open', {'decision': plan, 'performance': flat})
         result = bridge.complete('open', {'decision': plan, 'performance': flat})

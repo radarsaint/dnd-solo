@@ -1,7 +1,7 @@
 """Brendon's voice spec as carriers (runtime/kit_voice.py): the private mood read and
 its public mirror, turn modes, showtime presence, and NPC noticing. For each carrier:
-it reaches the performer, its private source does not, and the validator rejects a
-turn that ignores it."""
+it reaches the performer, its private source does not, and a turn that ignores it commits
+with a note naming the miss (docs/TURN_CONTRACT.md: style is advice, never a rejection)."""
 import json
 import tempfile
 import unittest
@@ -13,7 +13,7 @@ from runtime.kit_agent import KitAgent, KitChatBridge, RoomAdjudicator, check_sp
 from runtime.state_context import InvalidChange, Runtime
 from test_kit_agent import (EXCHANGE_SPEECH, FIXTURE, MIRROR, NIK_GREETING, QUIET_EXCHANGE_SPEECH,
                             RecordingModel, exchange_speech)
-from kit_policy import rejections_raise
+from kit_policy import assert_advised, rejections_raise
 
 OOC = "(OOC) Kit, quick rules question: what do I roll to tell if they're really vampires?"
 PACING_CUE = 'pacing: replies shrank from forty words to three'
@@ -80,8 +80,12 @@ class VoiceTestCase(unittest.TestCase):
         """Run the decision checks without fixing the plan (decide fixes it once)."""
         body = self.runtime.pending_kit_turn(turn_id)['body']
         state = self.runtime.load()[1]
-        kit_agent.check_decision(self.runtime, plan,
-                                 kit_agent.kit_memory(self.runtime, state, body['action'], True), body)
+        return kit_agent.check_decision(self.runtime, plan,
+                                        kit_agent.kit_memory(self.runtime, state, body['action'], True), body)
+
+    def advised(self, turn_id, plan, reason):
+        """Bookkeeping is advice: the decision is accepted and a note names the miss."""
+        return assert_advised(self, reason, self.accepts(turn_id, plan))
 
     def first_turn(self):
         KitAgent(self.runtime, RecordingModel(), self.adjudicator).turn('I take a seat.', 'seat')
@@ -90,15 +94,10 @@ class VoiceTestCase(unittest.TestCase):
 class MoodMirrorTests(VoiceTestCase):
     def test_host_is_told_to_read_mood_and_mirror_it(self):
         prepared = self.bridge.prepare(NIK_GREETING, 'fast', one_pass=True)
-        decision = prepared['schema']['properties']['decision']
-        self.assertIn('player_mood', decision['required'])
-        self.assertEqual(decision['properties']['player_mood']['properties']['read']['enum'],
-                         list(kit_voice.MOOD_READS))
-        self.assertIn('mirror', decision['properties']['public_brief']['required'])
-        for phrase in ('player_mood', kit_voice.MIRROR_FORMAT, 'momentum', 'Never pad to reach a length',
-                       'player_mood is private', 'honor its energy, length, and humor'):
-            self.assertIn(phrase, prepared['instructions'])
-        self.assertIn('tight', prepared['performance_limits']['mirror'])
+        # The host contract no longer asks for the mood read or the mirror: the engine fills them.
+        self.assertNotIn('player_mood', prepared['schema'])
+        self.assertNotIn('mirror', prepared['schema'])
+        self.assertIn('ADVICE', prepared['instructions'])
         read = prepared['input']['private']['table_read']
         self.assertEqual((read['mode_hint'], read['out_of_character'], read['player_words']), (None, False, 14))
         self.assertNotIn('table_read', json.dumps(prepared['input']['public']))
@@ -120,11 +119,9 @@ class MoodMirrorTests(VoiceTestCase):
         for private in ('player_mood', PACING_CUE, 'bored', 'table_read'):
             self.assertNotIn(private, text.replace(BORED, ''))
         self.assertIn('mirror', payload['instructions'])
-        # Momentum, not padding: a bored player's tight turn cannot ramble.
-        with self.assertRaisesRegex(InvalidChange, 'Mirror says tight: 1[0-9][0-9] words'):
-            self.bridge.finish('bored', LONG_SPEECH)
-        # A fresh line: the first turn already used exchange_speech(0), and recycling it is padding.
-        result = self.bridge.finish('bored', exchange_speech(1, kit=False))
+        # Momentum, not padding: a bored player's tight turn that rambles commits with a note.
+        result = self.bridge.finish('bored', LONG_SPEECH)
+        assert_advised(self, 'Mirror says tight: 1[0-9][0-9] words', result)
         trace = self.runtime.recent_kit_turns()[-1]['trace']
         self.assertEqual(trace['player_mood'], {'read': 'bored', 'cue': PACING_CUE})
         self.assertNotIn('bored', result['spoken'])
@@ -138,15 +135,15 @@ class MoodMirrorTests(VoiceTestCase):
                             ('feedback n9', 'unknown player note'),
                             (PACING_CUE, 'needs earlier turns'),
                             ('pacing:', 'say what changed')]:
-            with self.subTest(cue=cue), self.assertRaisesRegex(InvalidChange, reason):
-                self.bridge.decide('cue', {**good, 'player_mood': {'read': 'curious', 'cue': cue}})
-        with self.assertRaisesRegex(InvalidChange, 'Invalid player_mood read'):
-            self.bridge.decide('cue', {**good, 'player_mood': {'read': 'angry', 'cue': 'Whats going on here?'}})
+            with self.subTest(cue=cue):
+                self.advised('cue', {**good, 'player_mood': {'read': 'curious', 'cue': cue}}, reason)
+        self.advised('cue', {**good, 'player_mood': {'read': 'angry', 'cue': 'Whats going on here?'}},
+                     'player_mood is optional and was malformed')
         opening = self.bridge.prepare(turn_id='open', opening=True)
         plan = self.plan(opening['input'], player_mood={'read': 'playful', 'cue': 'none'},
                          move='world_description')
-        with self.assertRaisesRegex(InvalidChange, 'no player to read yet'):
-            self.bridge.decide('open', plan)
+        self.accepts('open', plan)
+        self.assertEqual(plan['player_mood'], {'read': 'neutral', 'cue': 'none'})  # no player to read yet
 
     def test_mirror_is_checkable_and_fits_the_mood(self):
         prepared = self.bridge.prepare(NIK_GREETING, 'fit')
@@ -162,9 +159,9 @@ class MoodMirrorTests(VoiceTestCase):
             ('gleeful', 'high energy, roomy, no humor: play it straight', 'gets play back'),
         ]
         for mood, mirror, reason in cases:
-            with self.subTest(mirror=mirror), self.assertRaisesRegex(InvalidChange, reason):
-                self.bridge.decide('fit', {**base, 'player_mood': {'read': mood, 'cue': cue},
-                                           'public_brief': {**base['public_brief'], 'mirror': mirror}})
+            with self.subTest(mirror=mirror):
+                self.advised('fit', {**base, 'player_mood': {'read': mood, 'cue': cue},
+                                     'public_brief': {**base['public_brief'], 'mirror': mirror}}, reason)
         playful = 'high energy, roomy, playful humor: match the grin and raise it'
         self.accepts('fit', {**base, 'player_mood': {'read': 'gleeful', 'cue': cue},
                                    'public_brief': {**base['public_brief'], 'mirror': playful}})
@@ -176,8 +173,7 @@ class MoodMirrorTests(VoiceTestCase):
         self.assertEqual(prepared['input']['table_read']['feedback_note_ids'], [note['id']])
         mood = {'read': 'frustrated', 'cue': f"feedback {note['id']}"}
         plan = self.plan(prepared['input'], player_mood=mood, move='npc_reply', table_presence='quiet')
-        with self.assertRaisesRegex(InvalidChange, 'momentum'):
-            self.bridge.decide('stakes', plan)
+        self.advised('stakes', json.loads(json.dumps(plan)), 'momentum')
         plan['public_brief']['mirror'] = TIGHT
         payload = self.bridge.decide('stakes', plan)['input']
         self.assertNotIn(note['note'], json.dumps(payload, ensure_ascii=False))
@@ -200,20 +196,15 @@ class TurnModeTests(VoiceTestCase):
         plan['improv_read']['actor_ref'] = 'none'
         plan['improv_read']['actor_basis'] = 'none'
         self.assertEqual(plan['turn_mode'], 'meta')
-        with self.assertRaisesRegex(InvalidChange, 'turn_mode must be meta'):
-            self.bridge.decide('ooc', {**plan, 'turn_mode': 'banter'})
-        with self.assertRaisesRegex(InvalidChange, 'cannot be quiet'):
-            self.bridge.decide('ooc', {**plan, 'table_presence': 'quiet'})
+        self.advised('ooc', {**plan, 'turn_mode': 'banter'}, 'turn_mode must be meta')
+        self.advised('ooc', {**plan, 'table_presence': 'quiet'}, 'cannot be quiet')
         payload = self.bridge.decide('ooc', plan)
         self.assertEqual(payload['input']['selected_move']['turn_mode'], 'meta')
         narrated = {'segments': [{'speaker': 'Narrator', 'text': 'Roll Wisdom (Insight).'}]}
-        with self.assertRaises(InvalidChange):
-            self.bridge.finish('ooc', narrated)
-        self.assertEqual(self.bridge.finish('ooc', ROLL_PROMPT)['revision'], 1)
+        assert_advised(self, 'Meta turn: Kit answers', self.bridge.finish('ooc', narrated))
         tub = self.bridge.prepare('I look inside the tub.', 'tub')
         tub_plan = self.plan(tub['input'], move='world_description', table_presence='quiet')
-        with self.assertRaisesRegex(InvalidChange, 'room action is a description'):
-            self.bridge.decide('tub', {**tub_plan, 'turn_mode': 'banter'})
+        self.advised('tub', {**tub_plan, 'turn_mode': 'banter'}, 'room action is a description')
 
     @rejections_raise  # validator probe (tests/kit_policy.py)
     def test_combat_mode_is_tense_and_punchy(self):
@@ -224,13 +215,12 @@ class TurnModeTests(VoiceTestCase):
         playful = {**plan, 'public_brief': {**plan['public_brief'],
                                             'mirror': 'high energy, standard, dry humor: wink at the danger'}}
         self.accepts('threat', {**playful, 'player_mood': {'read': 'neutral', 'cue': 'none'}})
-        with self.assertRaisesRegex(InvalidChange, 'showtime'):
-            self.bridge.decide('threat', {**plan, 'table_presence': 'showtime'})
+        self.advised('threat', {**plan, 'table_presence': 'showtime'}, 'showtime')
         payload = self.bridge.decide('threat', plan)
         self.assertEqual(payload['input']['selected_move']['turn_mode'], 'combat')
-        with self.assertRaisesRegex(InvalidChange, 'Combat narration dragged'):
-            self.bridge.finish('threat', DRAGGING_COMBAT)
-        self.assertEqual(self.bridge.finish('threat', COMBAT_SPEECH)['revision'], 1)
+        result = self.bridge.finish('threat', DRAGGING_COMBAT)
+        assert_advised(self, 'Combat narration dragged', result)
+        self.assertEqual(result['revision'], 1)
 
 
 class ShowtimeTests(VoiceTestCase):
@@ -247,25 +237,26 @@ class ShowtimeTests(VoiceTestCase):
         # Without Kit's segment the actor side alone is below the exchange floor under
         # `present`; under showtime her theatrical narration is scene material.
         present = {**plan, 'table_presence': 'present'}
-        with self.assertRaisesRegex(InvalidChange, 'Exchange scope was flat'):
-            check_speech(SHOWTIME_SPEECH, present, {}, 'I stop and take in the whole room', 'social')
-        check_speech(SHOWTIME_SPEECH, plan, {}, 'I stop and take in the whole room', 'social')
+        notes = []
+        check_speech(SHOWTIME_SPEECH, present, {}, 'I stop and take in the whole room', 'social', notes=notes)
+        assert_advised(self, 'Exchange scope was flat', notes)
+        notes = []
+        check_speech(SHOWTIME_SPEECH, plan, {}, 'I stop and take in the whole room', 'social', notes=notes)
+        self.assertFalse([n for n in notes if 'flat' in n], notes)
         too_much = {'segments': [{'speaker': 'Kit', 'text': 'Look at it.', 'reacts_to': 'take in the whole room'}] * 4 + SHOWTIME_SPEECH['segments'][1:]}
-        with self.assertRaisesRegex(InvalidChange, 'Showtime: Kit takes the stage in 1-'):
-            self.bridge.finish('show', too_much)
-        self.assertEqual(self.bridge.finish('show', SHOWTIME_SPEECH)['revision'], 1)
+        result = self.bridge.finish('show', too_much)
+        assert_advised(self, 'Showtime: Kit takes the stage in 1-', result)
+        self.assertEqual(result['revision'], 1)
 
     def test_showtime_never_breaks_a_call_or_a_frustrated_player(self):
         prepared = self.bridge.prepare('Can I roll Insight on them?', 'roll')
         plan = self.plan(prepared['input'], move='ruling', focus_actor='none', table_presence='showtime',
                          brief={'scope': 'call'})
         plan['improv_read'].update(actor_ref='none', actor_basis='none')
-        with self.assertRaisesRegex(InvalidChange, 'Showtime is never a call'):
-            self.bridge.decide('roll', plan)
+        self.advised('roll', json.loads(json.dumps(plan)), 'Showtime is never a call')
         frustrated = {**plan, 'public_brief': {**plan['public_brief'], 'scope': 'exchange', 'mirror': TIGHT},
                       'player_mood': {'read': 'frustrated', 'cue': 'Can I roll'}}
-        with self.assertRaisesRegex(InvalidChange, 'frustrated player gets momentum'):
-            self.bridge.decide('roll', frustrated)
+        self.advised('roll', frustrated, 'frustrated player gets momentum')
         # A simple roll prompt stays a short call at brief presence.
         self.bridge.decide('roll', {**plan, 'table_presence': 'brief'})
         prompt = {'segments': [{**ROLL_PROMPT['segments'][0], 'reacts_to': 'roll Insight on them'}]}
@@ -277,8 +268,6 @@ class NpcNoticeTests(VoiceTestCase):
 
     def test_npc_notice_reaches_the_performer_as_the_actors_own_reaction(self):
         prepared = self.bridge.prepare('Ha! I love this place. Deal me in!', 'glee', one_pass=True)
-        for phrase in ('npc_notice', 'for their own reasons', 'no NPC borrows her wit'):
-            self.assertIn(phrase, prepared['instructions'])
         plan = self.plan(prepared['input']['private'], player_mood={'read': 'gleeful', 'cue': 'I love this place'},
                          brief={'npc_notice': self.NOTICE,
                                 'mirror': 'high energy, standard, playful humor: meet the glee head on'})
@@ -303,30 +292,29 @@ class NpcNoticeTests(VoiceTestCase):
             ('past_act: the dealer remembers the visitor taking a seat', 'memory_refs'),
         ]
         for notice, reason in bad:
-            with self.subTest(notice=notice), self.assertRaisesRegex(InvalidChange, reason):
-                self.bridge.decide('notice', {**plan, 'public_brief': {**plan['public_brief'], 'npc_notice': notice}})
+            with self.subTest(notice=notice):
+                self.advised('notice', {**plan, 'public_brief': {**plan['public_brief'], 'npc_notice': notice}},
+                             reason)
         # The past act from memory is fine once the remembered turn is cited.
         self.accepts('notice', {**plan, 'memory_refs': ['seat'], 'public_brief': {
             **plan['public_brief'], 'npc_notice': 'past_act: the dealer remembers the visitor sat without paying'}})
         # NPCs never react to out-of-character feedback or pacing.
         for cue in (f"feedback {note['id']}", PACING_CUE):
-            with self.subTest(cue=cue), self.assertRaisesRegex(InvalidChange, 'never out-of-character'):
-                self.bridge.decide('notice', {**plan, 'player_mood': {'read': 'bored', 'cue': cue}})
-        with self.assertRaisesRegex(InvalidChange, 'needs a focus actor'):
-            self.bridge.decide('notice', {**plan, 'focus_actor': 'none', 'move': 'world_description',
-                                          'improv_read': {**plan['improv_read'], 'actor_ref': 'none',
-                                                          'actor_basis': 'none'}})
+            with self.subTest(cue=cue):
+                self.advised('notice', {**plan, 'player_mood': {'read': 'bored', 'cue': cue}},
+                             'never out-of-character')
+        self.advised('notice', {**plan, 'focus_actor': 'none', 'move': 'world_description',
+                                'improv_read': {**plan['improv_read'], 'actor_ref': 'none',
+                                                'actor_basis': 'none'}}, 'needs a focus actor')
         self.bridge.decide('notice', {**plan, 'move': 'world_description', 'table_presence': 'quiet'})
         silent = {'segments': [{'speaker': 'Narrator', 'text': ' '.join(['The coins glint.'] * 14)}]}
-        with self.assertRaisesRegex(InvalidChange, 'npc_notice: the Dealer never reacted'):
-            self.bridge.finish('notice', silent)
+        assert_advised(self, 'npc_notice: the Dealer never reacted', self.bridge.finish('notice', silent))
 
     def test_no_npc_notice_on_table_talk(self):
         prepared = self.bridge.prepare(OOC, 'ooc')
         plan = self.plan(prepared['input'], table_presence='present',
                          brief={'npc_notice': 'stunt: the dealer sees the visitor squinting at his teeth'})
-        with self.assertRaisesRegex(InvalidChange, 'NPCs do not hear table talk'):
-            self.bridge.decide('ooc', plan)
+        self.advised('ooc', plan, 'npc_notice')
 
 
 class HardeningGuardTests(VoiceTestCase):
@@ -336,10 +324,10 @@ class HardeningGuardTests(VoiceTestCase):
     feelings, or a hint at a hidden truth."""
     ACTION = 'I stop and take in the whole room before anyone speaks.'
 
-    def guarded(self, speech, plan):
+    def guarded(self, speech, plan, notes=None):
         source = self.runtime.source()
         return check_speech(speech, plan, {}, self.ACTION, 'social',
-                            guards=kit_agent.guard_context(source, {'public_history': []}))
+                            guards=kit_agent.guard_context(source, {'public_history': []}), notes=notes)
 
     def showtime_plan(self):
         prepared = self.bridge.prepare(self.ACTION, 'guards')
@@ -352,9 +340,16 @@ class HardeningGuardTests(VoiceTestCase):
     def test_overacting_is_not_a_licence_to_pad_or_to_feel_for_the_player(self):
         plan = self.showtime_plan()
         dealer = SHOWTIME_SPEECH['segments'][1:]
+        # Padding is advice (a note); the player's feelings and a private fact are refused.
+        for reason, kit_line in [
+                ('Padding: the turn repeats', 'Behold the lamplight on the old coins. Behold the lamplight on the old coins.'),
+                ('Padding: stock filler', 'Oh, the drama. The tension is palpable and every coin glitters.')]:
+            with self.subTest(reason=reason):
+                notes = []
+                self.guarded({'segments': [{'speaker': 'Kit', 'text': kit_line, 'reacts_to': 'take in the whole room'}] + dealer},
+                             plan, notes)
+                assert_advised(self, reason, notes)
         cases = [
-            ('Padding: the turn repeats', 'Behold the lamplight on the old coins. Behold the lamplight on the old coins.'),
-            ('Padding: stock filler', 'Oh, the drama. The tension is palpable and every coin glitters.'),
             ('Player agency', 'Oh, the drama. Your heart pounds as the gamblers hold perfectly still.'),
             ('paraphrases a private fact', 'Oh, the drama. Four pale gamblers, theatrically still.'),
         ]
@@ -362,20 +357,16 @@ class HardeningGuardTests(VoiceTestCase):
             with self.subTest(reason=reason), self.assertRaisesRegex(InvalidChange, reason):
                 self.guarded({'segments': [{'speaker': 'Kit', 'text': kit_line, 'reacts_to': 'take in the whole room'}] + dealer}, plan)
 
-    @unittest.mock.patch.object(kit_agent, 'ENGINE_LINE_AFTER_REJECTIONS', 99)  # validator probe: rejections loop (see test_kit_open_ask)
-    def test_voice_style_floors_soften_in_degraded_mode_but_presence_does_not(self):
+    def test_voice_style_misses_commit_with_notes(self):
         prepared = self.bridge.prepare(BORED, 'degrade')
         plan = self.plan(prepared['input'], brief={'mirror': TIGHT}, move='npc_reply', table_presence='quiet',
                          player_mood={'read': 'bored', 'cue': 'taking forever'})
         self.bridge.decide('degrade', plan)
-        for _ in range(kit_agent.DEGRADED_AFTER_REJECTIONS):
-            with self.assertRaisesRegex(InvalidChange, 'Mirror says tight'):
-                self.bridge.finish('degrade', LONG_SPEECH)
-        result = self.bridge.finish('degrade', LONG_SPEECH, degraded=True)
-        self.assertTrue(any('Mirror says tight' in warning for warning in result['soft_warnings']))
-        with self.assertRaisesRegex(InvalidChange, 'Showtime: Kit takes the stage'):
-            check_speech(QUIET_EXCHANGE_SPEECH, {**plan, 'table_presence': 'showtime'}, {}, BORED,
-                         'social', degraded=True)
+        result = self.bridge.finish('degrade', LONG_SPEECH)
+        assert_advised(self, 'Mirror says tight', result)
+        notes = []
+        check_speech(QUIET_EXCHANGE_SPEECH, {**plan, 'table_presence': 'showtime'}, {}, BORED, 'social', notes=notes)
+        assert_advised(self, 'Showtime: Kit takes the stage', notes)
 
 
 class CompatibilityTests(VoiceTestCase):
@@ -390,10 +381,8 @@ class CompatibilityTests(VoiceTestCase):
                 plan = self.plan(prepared['input']['private'], brief={'mirror': TIGHT},
                                  player_mood={'read': 'bored', 'cue': 'taking forever'},
                                  move='npc_reply', table_presence='quiet')
-                with self.assertRaisesRegex(InvalidChange, 'Mirror says tight'):
-                    self.bridge.complete(turn, {'decision': plan, 'performance': LONG_SPEECH})
-                self.bridge.runtime.db.execute('DELETE FROM kit_pending')
-                self.bridge.runtime.db.commit()
+                result = self.bridge.complete(turn, {'decision': plan, 'performance': LONG_SPEECH})
+                assert_advised(self, 'Mirror says tight', result)
 
     def test_a_decision_fixed_before_the_voice_carriers_still_performs(self):
         old = self.model.plan(self.bridge.prepare(NIK_GREETING, 'old')['input'])

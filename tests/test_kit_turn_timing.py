@@ -38,7 +38,8 @@ class HostStampedTiming(Base):
     def test_every_segment_of_the_turn_is_recorded(self):
         packet = self.bridge.prepare(opening=True, one_pass=True, host_stamps={'received_at': 1000.0})
         turn = packet['turn_id']
-        flat = {'segments': [{'speaker': 'Narrator', 'text': 'A door, a light, a stair.'}]}  # under the floor: one retry
+        from kit_policy import RULES_MISS
+        flat = RULES_MISS  # a mechanics miss: one retry
         try:
             self.bridge.complete(turn, {'decision': self.plan(packet), 'performance': flat},
                                  host_stamps={'model_sent_at': 1000.5, 'model_done_at': 1010.0})

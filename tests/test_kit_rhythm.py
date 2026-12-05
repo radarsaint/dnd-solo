@@ -24,21 +24,18 @@ class PlayCard(unittest.TestCase):
         card = Path('docs/PLAY_CARD.md').read_text(encoding='utf-8')
         self.assertIn('Feet or the door? Either way, roll me Perception.', card)
         self.assertIn('never adds a round trip', card)
-        self.assertIn('reacts_to', card)
-        self.assertIn('at least 2 words', card)
-        self.assertIn('80 words', card)
-        self.assertIn('Do not invent', card)
-        self.assertIn('the landing stays wet', card)
-        self.assertIn('"decision"', card)
+        self.assertIn('"decision": {}', card)  # every decision key is optional
         self.assertIn('"performance"', card)
-        self.assertIn('"manifest"', card)
         self.assertIn('turn_id', card)
-        self.assertIn('session_manifest.hash', card)
-        self.assertIn('room_manifest.hash', card)
-        self.assertIn('one message', card)
-        self.assertIn('Do not post fiction before the tools', card)
-        self.assertIn('sheet', card.casefold())
-        self.assertIn('go-ahead to begin', card)
+        self.assertIn('Fix:', card)
+        self.assertIn('notes', card)
+        self.assertIn('Tools first, then one message', card)
+        # Bookkeeping formats are gone from the card; the setup half lives on the landing card.
+        for gone in ('reacts_to', 'mirror', 'manifest', 'observed_event'):
+            self.assertNotIn(gone, card)
+        landing = Path('docs/LANDING_CARD.md').read_text(encoding='utf-8')
+        self.assertIn('sheet', landing.casefold())
+        self.assertIn('go-ahead to begin', landing)
 
 
 class CheckRhythm(Stalls):
@@ -56,10 +53,9 @@ class CheckRhythm(Stalls):
         packet = self.bridge.prepare('Can I make a check?', 'q', one_pass=True)
         plan = self.plan_for(packet, move='ask_clarification', table_presence='brief')
         plan['public_brief'].update(reply_to='Can I make a check', scope='call')
-        with self.assertRaisesRegex(InvalidChange, 'round trip'):
-            self.bridge.complete('q', {'decision': plan, 'performance': {'segments': [
-                {'speaker': 'Kit', 'text': 'What are you focusing on?',
-                 'reacts_to': 'Can I make a check'}]}})
+        result = self.bridge.complete('q', {'decision': plan, 'performance': {'segments': [
+            {'speaker': 'Kit', 'text': 'What are you focusing on?', 'reacts_to': 'Can I make a check'}]}})
+        self.assertRegex(' '.join(result.get('notes') or []), 'round trip')  # advice, not a rejection
 
     def test_the_roll_commits_the_prepared_outcome_in_one_call(self):
         self._call()
@@ -111,8 +107,7 @@ class CheckRhythm(Stalls):
         packet = self.bridge.prepare('I look around the landing.', 'look', one_pass=True)
         plan = self.plan_for(packet, table_presence='brief')
         plan['public_brief'].update(reply_to='look around the landing', scope='feature')
-        with self.assertRaisesRegex(InvalidChange, 'not in the book'):
-            self.bridge.complete('look', {'decision': plan, 'performance': {'segments': [
+        result = self.bridge.complete('look', {'decision': plan, 'performance': {'segments': [
                 {'speaker': 'Narrator', 'text': (
                     'A twig snaps in the brush past the landing, and a scrap of cloth hangs on the thorns '
                     'where someone passed and did not come back, the fibers still moving in a draft that '
@@ -121,6 +116,7 @@ class CheckRhythm(Stalls):
                     'The stripe of light on the landing stones does not reach that brush, and the humming '
                     'behind the door goes on, four notes, a chair creaking when the weight inside shifts.')},
                 {'speaker': 'Kit', 'text': 'Leave it.', 'reacts_to': 'look around the landing'}]}})
+        self.assertRegex(' '.join(result.get('notes') or []), 'not in the book')  # advice, not a rejection
 
 
 class Compound(unittest.TestCase):
@@ -205,12 +201,9 @@ class OpeningAndExits(unittest.TestCase):
         plan = stalls.plan_for(packet)
         plan['public_brief'].update(reply_to='look around the landing', scope='call')
         plan['public_brief']['mirror'] = 'steady energy, standard, dry humor'
-        with self.assertRaises(InvalidChange) as caught:
-            stalls.bridge.complete('m', {'decision': plan, 'performance': {'segments': [
-                {'speaker': 'Kit', 'text': 'Where next?', 'reacts_to': 'look around the landing'}]}})
-        self.assertIn('Fix:', str(caught.exception))
-        self.assertIn('public_brief.mirror', str(caught.exception))
-        self.assertIn(': meet the pace', caught.exception.fix['public_brief.mirror'])
+        result = stalls.bridge.complete('m', {'decision': plan, 'performance': {'segments': [
+            {'speaker': 'Kit', 'text': 'Where next?', 'reacts_to': 'look around the landing'}]}})
+        self.assertIn('public_brief.mirror', ' '.join(result.get('notes') or []))  # a note names the field
 
 
 if __name__ == '__main__':

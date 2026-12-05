@@ -230,8 +230,9 @@ class GeneralNotSixCTests(Case):
         prepared = bridge.prepare('I ask the player by the door what they think.', 'door')
         plan = RecordingModel().plan(prepared['input'])
         plan.update(focus_actor='nobody_here')
-        with self.assertRaisesRegex(InvalidChange, 'not an actor present here'):
-            bridge.decide('door', plan)
+        from kit_policy import assert_advised, decision_notes
+        assert_advised(self, 'nobody_here.*not someone here', decision_notes(self.runtime, 'door', plan))
+        self.assertEqual(plan['focus_actor'], 'none')  # read as nobody, never a hidden actor
 
     def test_the_speaking_floor_follows_the_actor_card_not_a_dealer_label(self):
         source = copy.deepcopy(SOURCE)

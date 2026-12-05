@@ -1,7 +1,8 @@
 """Opening-turn friction on non-Grok hosts (a fresh host's opening was rejected six times on
 format alone). Watchroom fixture only, never 6c. Dice pinned; no model.
 
-1. Each format rejection names the field to fill, its shape, and an example.
+1. Bookkeeping never rejects (docs/TURN_CONTRACT.md): left out, the engine fills it; malformed,
+   it is reset and the accepted turn's notes name the field, its shape, and an example.
 2. A failed attempt no longer locks the decision: a corrected decision on the same turn faces
    every check again and can commit. Abandoning the opening tells the host to prepare the
    opening again, not a player action, so the room never has to restart.
@@ -16,6 +17,7 @@ import copy
 
 from runtime import kit_agent
 from runtime.state_context import InvalidChange
+from kit_policy import RULES_MISS, UNHELD_ADVANTAGE, assert_advised
 from test_kit_watchroom_stalls import NARRATION, Stalls, landing
 from test_kit_room_review import WATCH
 
@@ -31,53 +33,56 @@ class OpeningFriction(Stalls):
         return str(caught.exception)
 
 
-class RejectionsSayWhatToFill(OpeningFriction):
-    def test_missing_brief_fields_are_named_with_shape_and_example(self):
+class BookkeepingIsFilledOrNoted(OpeningFriction):
+    """docs/TURN_CONTRACT.md 5.1: bookkeeping never rejects. Left out, the engine fills it;
+    malformed, it is reset and the accepted turn carries a note naming the field."""
+
+    def accept(self, turn, plan, speech=None):
+        result = self.bridge.complete(turn, {'decision': plan, 'performance': speech or landing()})
+        self.assertIn('spoken', result)
+        self.assertFalse(result.get('engine_line'))
+        return result
+
+    def test_missing_brief_fields_are_filled_by_the_engine(self):
         turn, plan = self.opening()
         for key in ('mirror', 'npc_notice'):
             del plan['public_brief'][key]
-        message = self.reject(turn, plan)
-        self.assertIn('Invalid public performance brief', message)
-        self.assertIn('missing: mirror, npc_notice', message)
-        for key in kit_agent.BRIEF_FIELDS:
-            self.assertIn(key, message)
-        self.assertIn('"none"', message)
-        self.assertIn('Example:', message)
+        self.accept(turn, plan)
+        brief = self.runtime.committed_kit_turn(turn)['trace']['public_brief']
+        self.assertEqual(brief['npc_notice'], 'none')
+        self.assertTrue(brief['mirror'])
 
-    def test_an_empty_or_unknown_brief_field_is_named(self):
+    def test_an_empty_or_unknown_brief_field_is_reset_or_ignored(self):
         turn, plan = self.opening()
         plan['public_brief']['callback'] = ''
         plan['public_brief']['mood'] = 'tense'
-        message = self.reject(turn, plan)
-        self.assertIn('empty: callback', message)
-        self.assertIn('not allowed: mood', message)
+        assert_advised(self, 'public_brief.callback', self.accept(turn, plan))
+        brief = self.runtime.committed_kit_turn(turn)['trace']['public_brief']
+        self.assertEqual(brief['callback'], 'none')
+        self.assertNotIn('mood', brief)
 
-    def test_generic_kit_focus_gets_an_example(self):
+    def test_generic_kit_focus_is_a_note_with_an_example(self):
         turn, plan = self.opening()
         plan['public_brief']['kit_focus'] = 'Make the scene feel tense and interesting.'
-        message = self.reject(turn, plan)
-        self.assertIn('kit_focus is too generic', message)
-        self.assertIn('Example:', message)
+        assert_advised(self, 'kit_focus is too generic.*Example:', self.accept(turn, plan))
 
-    def test_player_note_shape_says_none_with_an_example(self):
+    def test_a_malformed_player_note_is_dropped_with_a_note(self):
         turn, plan = self.opening()
         plan['player_note'] = {'note': 'none'}
-        message = self.reject(turn, plan)
-        self.assertIn('player_note', message)
-        self.assertIn('{"note": "none", "evidence_turns": [], "replaces": "none"}', message)
+        assert_advised(self, 'player_note', self.accept(turn, plan))
+        self.assertEqual(self.runtime.committed_kit_turn(turn)['trace']['player_note'],
+                         {'note': 'none', 'evidence_turns': [], 'replaces': 'none'})
 
-    def test_an_empty_note_with_evidence_says_how_to_fix_it(self):
+    def test_an_empty_note_with_evidence_is_dropped_with_a_note(self):
         turn, plan = self.opening()
         plan['player_note'] = {'note': 'none', 'evidence_turns': ['this_turn'], 'replaces': 'none'}
-        message = self.reject(turn, plan)
-        self.assertIn('{"note": "none", "evidence_turns": [], "replaces": "none"}', message)
+        assert_advised(self, '\\{"note": "none", "evidence_turns": \\[\\], "replaces": "none"\\}', self.accept(turn, plan))
 
 
 class ACorrectedDecisionCanCommit(OpeningFriction):
     def test_a_corrected_decision_commits_after_a_rejected_performance(self):
         turn, plan = self.opening()
-        loud = {'segments': [{'speaker': 'Kit', 'text': 'Well then.'}]}
-        self.reject(turn, plan, loud)  # the decision passed; the performance failed
+        self.reject(turn, plan, RULES_MISS)  # the decision passed; the performance failed
         fixed = copy.deepcopy(plan)
         fixed['public_brief']['kit_focus'] = 'Let the humming behind the iron door carry the beat; hold back the stair.'
         result = self.bridge.complete(turn, {'decision': fixed, 'performance': landing()})
@@ -87,28 +92,26 @@ class ACorrectedDecisionCanCommit(OpeningFriction):
 
     def test_a_corrected_decision_faces_every_check_again(self):
         turn, plan = self.opening()
-        self.reject(turn, plan, {'segments': [{'speaker': 'Kit', 'text': 'Well then.'}]})
+        self.reject(turn, plan, RULES_MISS)
         bad = copy.deepcopy(plan)
         bad['public_brief']['kit_focus'] = 'Make the scene feel tense and interesting.'
-        self.assertIn('kit_focus is too generic', self.reject(turn, bad))
-        self.assertEqual(self.bridge.guidance(turn)['rejected_attempts'], 2)
-        # The first decision still works.
-        self.assertIn('spoken', self.bridge.complete(turn, {'decision': plan, 'performance': landing()}))
+        result = self.bridge.complete(turn, {'decision': bad, 'performance': landing()})
+        assert_advised(self, 'kit_focus is too generic', result)  # checked again: a note this time
 
     def test_what_the_engine_acts_on_stays_fixed(self):
         turn, plan = self.opening()
-        self.reject(turn, plan, {'segments': [{'speaker': 'Kit', 'text': 'Well then.'}]})
-        other = next(mode for mode in kit_agent.kit_voice.TURN_MODES if mode != plan['turn_mode'])
-        message = self.reject(turn, {**plan, 'turn_mode': other})
-        self.assertIn('already fixed', message)
-        self.assertIn('turn_mode', message)
-        self.assertIn('public_brief', message)  # names what may be corrected
+        self.reject(turn, plan, RULES_MISS)
+        result = self.bridge.complete(turn, {'decision': {**plan, 'claims': [{'about': 'x'}]},
+                                             'performance': landing()})
+        assert_advised(self, 'Kept as first accepted this turn \\(claims\\).*public_brief', result)
+        self.assertNotIn('claims', self.runtime.committed_kit_turn(turn)['trace'])
 
     def test_abandoning_the_opening_says_to_prepare_the_opening_again(self):
         turn, plan = self.opening()
-        plan['public_brief']['kit_focus'] = 'Make the scene feel tense and interesting.'
+        plan['roll_call'] = dict(UNHELD_ADVANTAGE)
         for _ in range(kit_agent.ABANDON_SUGGEST_AFTER):
-            message = self.reject(turn, plan)
+            message = self.reject(turn, copy.deepcopy(plan))
+        self.assertIn('Fix: change decision.roll_call', message)
         self.assertIn('--opening', message)
         abandoned = self.bridge.abandon(turn)
         self.assertIn('prepare --opening --one-pass', abandoned['next_step'])
@@ -116,7 +119,7 @@ class ACorrectedDecisionCanCommit(OpeningFriction):
         self.assertIn('spoken', self.bridge.complete(turn2, {'decision': plan2, 'performance': landing()}))
 
 
-QUIET_KIT = {'segments': [{'speaker': 'Kit', 'text': 'Well then.'}]}  # style miss: one retry
+QUIET_KIT = RULES_MISS  # a mechanics miss: one retry
 
 
 class TheSameDecisionWithANewPerformanceCommits(OpeningFriction):
@@ -178,28 +181,22 @@ class TheSameDecisionWithANewPerformanceCommits(OpeningFriction):
         self.assertIn('stripe across the landing', self.bridge.finish(turn, landing())['spoken'])
         self.assertEqual(self.runtime.committed_kit_turn(turn)['trace'], fixed)
 
-    def test_a_resend_that_changes_the_decision_is_handled_as_before(self):
+    def test_a_resend_that_changes_the_decision_keeps_what_the_engine_acts_on(self):
         turn, plan = self.opening()
         self.reject(turn, plan, QUIET_KIT)
-        other = next(mode for mode in kit_agent.kit_voice.TURN_MODES if mode != plan['turn_mode'])
-        self.assertIn('already fixed', self.reject(turn, {**plan, 'turn_mode': other}))
-        self.assertIn('already fixed', self.reject(turn, {**plan, 'claims': [{'about': 'x'}]}))
-        self.bridge.abandon(turn)  # one waiting turn at a time (#171 lifecycle guard)
+        result = self.bridge.complete(turn, {'decision': {**plan, 'claims': [{'about': 'x'}]},
+                                             'performance': landing()})
+        assert_advised(self, 'Kept as first accepted', result)
+        self.setUp()  # a fresh room: the staged path refuses a changed decision as before
         packet = self.bridge.prepare(opening=True)
         staged = self.plan_for({'input': {'private': packet['input']}})
         self.bridge.decide(packet['turn_id'], staged)
         with self.assertRaisesRegex(InvalidChange, 'already fixed'):
             self.bridge.decide(packet['turn_id'], {**staged, 'tone': 'warm'})
 
-    def test_the_rejection_and_the_host_note_say_a_matching_resend_commits(self):
-        turn, plan = self.opening()
-        self.reject(turn, plan, QUIET_KIT)
-        other = next(mode for mode in kit_agent.kit_voice.TURN_MODES if mode != plan['turn_mode'])
-        message = self.reject(turn, {**plan, 'turn_mode': other})
-        for text in (message, kit_agent.HOST_RETRY_NOTE):
-            with self.subTest(text=text[:40]):
-                self.assertIn('same decision with only a new performance', text)
-                self.assertIn('is accepted', text)
+    def test_the_host_note_says_a_matching_resend_commits(self):
+        self.assertIn('same decision with only a new performance', kit_agent.HOST_RETRY_NOTE)
+        self.assertIn('is accepted', kit_agent.HOST_RETRY_NOTE)
 
 
 class HeardOnlyNeedsNoFirstLine(OpeningFriction):
@@ -215,8 +212,8 @@ class HeardOnlyNeedsNoFirstLine(OpeningFriction):
         packet = bridge.prepare(opening=True, one_pass=True)
         plan = self.plan_for(packet, focus_actor='warden')
         speech = {'segments': [{'speaker': 'Narrator', 'text': NARRATION}]}
-        with self.assertRaisesRegex(InvalidChange, "focus actor's first line"):
-            bridge.complete(packet['turn_id'], {'decision': plan, 'performance': speech})
+        assert_advised(self, "focus actor's first line",
+                       bridge.complete(packet['turn_id'], {'decision': plan, 'performance': speech}))
 
 
 if __name__ == '__main__':

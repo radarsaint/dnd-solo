@@ -2160,6 +2160,8 @@ def ingest_adventure(db, text=None, pdf=None, title=None, reader='auto'):
         'same_exchange': ['ingest', 'index', 'skim'] if pdf else ['ingest', 'skim'],
         'opening_after': 'Yes.',
         'then_line': kit_skim.READY_LINE,
+        # The setup half of the old play card (docs/LANDING_CARD.md): read once, here, not in play.
+        'card': landing_card_text(),
     }
     index_command = (f'python3 -m runtime.kit_agent adventure index --db {q} --reader {how}'
                      if pdf else None)
@@ -2199,6 +2201,12 @@ def ingest_adventure(db, text=None, pdf=None, title=None, reader='auto'):
         'places': places,
         **readiness(db),
     }
+
+
+def landing_card_text():
+    """docs/LANDING_CARD.md verbatim: the landing and skim instructions, sent with the prepare result."""
+    path = Path(__file__).resolve().parents[1] / 'docs' / 'LANDING_CARD.md'
+    return path.read_text(encoding='utf-8') if path.is_file() else ''
 
 
 def deepen_index(db, reader='auto'):

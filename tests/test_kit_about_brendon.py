@@ -47,8 +47,9 @@ class AboutBrendonGuardTests(unittest.TestCase):
     def test_npc_lines_are_not_policed(self):
         kit_voice.check_about_brendon([{'speaker': 'Guard Captain', 'text': 'The sergeant is hard on me.'}])
 
-    def test_wired_into_check_speech_as_hard(self):
-        self.assertIn('hard(kit_voice.check_about_brendon', inspect.getsource(kit_agent.check_speech))
+    def test_wired_into_check_speech(self):
+        # docs/TURN_CONTRACT.md 5.3: a voice rule is advice on the bridge (a note on the turn).
+        self.assertIn('advise(kit_voice.check_about_brendon', inspect.getsource(kit_agent.check_speech))
 
 
 class AboutBrendonPersonaTests(unittest.TestCase):

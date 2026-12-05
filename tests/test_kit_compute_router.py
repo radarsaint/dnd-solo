@@ -57,23 +57,26 @@ class RouterOnTheBridge(Stalls):
 
     def test_an_empty_landing_wait_is_routine_and_asks_for_less(self):
         packet = self.bridge.prepare(WAIT, 'w', one_pass=True)
-        compute = packet['input']['private']['compute']
-        self.assertEqual(compute['tier'], 'routine')
-        self.assertTrue(any(line.startswith('Routine turn') for line in packet['first_try']))
+        # The tier stays on the turn; the host packet no longer carries it (every key is optional).
+        self.assertEqual(self.runtime.pending_kit_turn('w')['body']['compute']['tier'], 'routine')
+        self.assertNotIn('compute', packet['input']['private'])
         plan = self.routine_plan(packet)
         self.bridge.complete('w', {'decision': plan, 'performance': WAITING, 'manifest': self.echo(packet)})
         trace = self.runtime.committed_kit_turn('w')['trace']
         self.assertEqual(trace['appraisal']['label'], 'none')
         self.assertEqual(trace['improv_read']['kit_choice'], plan['improv_read']['kit_choice'])  # Kit's own
 
-    def test_a_turn_with_the_warden_is_consequential_and_asks_for_everything(self):
+    def test_a_turn_with_the_warden_is_consequential_and_the_engine_fills_the_rest(self):
         self.go_in()
         packet = self.bridge.prepare('"Evening. Quiet night?"', 's', one_pass=True)
         self.assertEqual(self.runtime.pending_kit_turn('s')['body']['compute']['tier'], 'consequential')
-        self.assertNotIn('compute', packet['input']['private'])   # the full contract, nothing added
+        self.assertNotIn('compute', packet['input']['private'])
         plan = self.routine_plan(packet)
-        with self.assertRaisesRegex(InvalidChange, 'Incomplete'):
-            self.bridge.complete('s', {'decision': plan, 'performance': WAITING, 'manifest': self.echo(packet)})
+        # docs/TURN_CONTRACT.md: every tier takes the same optional contract; nothing is "Incomplete".
+        self.bridge.complete('s', {'decision': plan, 'performance': WAITING, 'manifest': self.echo(packet)})
+        trace = self.runtime.committed_kit_turn('s')['trace']
+        for key in ('appraisal', 'player_mood', 'player_note', 'tone', 'turn_mode', 'memory_refs'):
+            self.assertIn(key, trace, key)
 
     def test_someone_heard_through_the_door_makes_it_count(self):
         """Watchroom T5: on the landing, speaking to the warden inside is not routine."""

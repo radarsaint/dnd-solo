@@ -6,6 +6,7 @@ import copy
 import unittest
 
 from runtime import kit_manifest
+from kit_policy import RULES_MISS
 from runtime.kit_agent import KitChatBridge, PerformanceRejected, RoomAdjudicator
 from runtime.state_context import InvalidChange
 from test_kit_watchroom_stalls import Stalls, landing
@@ -120,26 +121,25 @@ class EchoOrRehydrate(Layers):
         self.assertEqual(third['room_manifest'],
                          {'hash': second['room_manifest']['hash'], 'cached': True})
 
-    def test_the_output_must_echo_the_hashes(self):
+    def test_the_echo_is_optional(self):
+        # docs/TURN_CONTRACT.md: the manifest echo is bookkeeping; leaving it out commits.
         packet, output = self.open_room(echo=False)
-        with self.assertRaisesRegex(InvalidChange, 'rehydrate'):
-            self.bridge.complete('open', output)
-        output['manifest'] = self.echo(packet)
+        self.assertNotIn('manifest', output)
         self.assertTrue(self.bridge.complete('open', output)['spoken'])
 
-    def test_a_wrong_hash_is_refused_and_rehydrate_gives_both_bodies(self):
+    def test_a_wrong_hash_is_a_note_and_rehydrate_gives_both_bodies(self):
         packet, output = self.open_room()
         self.bridge.complete('open', output)
         later, output = self.wait('w1')
-        output['manifest'] = {'session': 'stale', 'room': later['room_manifest']['hash']}
-        with self.assertRaisesRegex(InvalidChange, 'rehydrate'):
-            self.bridge.complete('w1', output)
-        full = self.bridge.rehydrate('w1')
+        stale = dict(output, manifest={'session': 'stale', 'room': later['room_manifest']['hash']})
+        self.assertIn('rehydrate', ' '.join(self.bridge.complete('w1', stale).get('notes') or []))
+        later, output = self.wait('w2')
+        full = self.bridge.rehydrate('w2')
         self.assertEqual(full['session_manifest'], packet['session_manifest'])
         self.assertEqual(full['room_manifest']['hash'], later['room_manifest']['hash'])
         self.assertEqual(kit_manifest.digest(full['room_manifest']['body']), full['room_manifest']['hash'])
         output['manifest'] = self.echo(full)
-        self.assertTrue(self.bridge.complete('w1', output)['spoken'])
+        self.assertTrue(self.bridge.complete('w2', output)['spoken'])
 
 
 class Resend(Layers):
@@ -177,9 +177,9 @@ class Resend(Layers):
         packet, output = self.open_room()
         self.bridge.complete('open', output)
         later, out = self.wait('w1')
-        flat = dict(out, performance={'segments': [{'speaker': 'Narrator', 'text': 'Dark.'}]})
+        flat = dict(out, performance=RULES_MISS)
         # A rejected narration commits the engine line (Brendon's 2026-10-14 plan, Nagatha's #127
-        # review); a style miss gets one retry first (e3fc5a7 playtest). That turn counts as the streak.
+        # review); a mechanics miss gets one retry first (e3fc5a7 playtest). That turn counts as the streak.
         with self.assertRaises(PerformanceRejected):
             self.bridge.complete('w1', flat)
         self.assertTrue(self.bridge.complete('w1', flat)['engine_line'])

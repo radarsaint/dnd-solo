@@ -19,7 +19,7 @@ from runtime.kit_agent import (KitAgent, KitChatBridge, PendingRuling, RoomAdjud
 from runtime.state_context import (CONTEXT_BUDGET_BYTES, HostSequenceError, InvalidChange,
                                    PERSONALITY_CORE, Runtime, StaleTurn, encode)
 from test_kit_agent import FIXTURE, NIK_GREETING, NIK_FLAT_REPLY as NIK_REPLY, RecordingModel, exchange_speech
-from kit_policy import rejections_raise
+from kit_policy import RULES_MISS, assert_advised, decision_notes, rejections_raise
 
 SOURCE = json.loads(FIXTURE.read_text())
 CARDS = SOURCE['public_performance']['actor_cards']
@@ -225,8 +225,8 @@ class DirectionNotDictionTests(BridgeCase):
                       'Give the dealer a witty drawl while he sizes up the visitor.',
                       'Have him speak like Kit would, amused at the audacity.'):
             bad = {**plan, 'public_brief': {**plan['public_brief'], 'kit_focus': focus}}
-            with self.subTest(focus=focus), self.assertRaisesRegex(InvalidChange, 'sets how an NPC talks'):
-                self.bridge.decide('diction', bad)
+            with self.subTest(focus=focus):  # bookkeeping advice: a note, not a rejection
+                assert_advised(self, 'sets how an NPC talks', decision_notes(self.runtime, 'diction', bad))
         ok = {**plan, 'public_brief': {**plan['public_brief'],
                                        'kit_focus': 'Linger on the dealer weighing the visitor’s purse; a brief dry Kit remark on the entrance.'}}
         self.bridge.decide('diction', ok)
@@ -235,8 +235,7 @@ class DirectionNotDictionTests(BridgeCase):
         prepared = self.bridge.prepare(NIK_GREETING, 'script')
         plan = self.model.plan(prepared['input'])
         plan['public_brief']['tactic'] = 'The dealer says "you look like a winner to me" and deals.'
-        with self.assertRaisesRegex(InvalidChange, 'scripts a line'):
-            self.bridge.decide('script', plan)
+        assert_advised(self, 'scripts a line', decision_notes(self.runtime, 'script', plan))
 
 
 class VagueFocusTests(BridgeCase):
@@ -255,8 +254,7 @@ class VagueFocusTests(BridgeCase):
         prepared = self.bridge.prepare('Deal me in.', 'vague')
         plan = self.model.plan(prepared['input'])
         plan['public_brief']['kit_focus'] = 'Keep it interesting.'
-        with self.assertRaisesRegex(InvalidChange, 'too generic'):
-            self.bridge.decide('vague', plan)
+        assert_advised(self, 'too generic', decision_notes(self.runtime, 'vague', plan))
 
 
 class RulingDodgeTests(BridgeCase):
@@ -271,10 +269,9 @@ class RulingDodgeTests(BridgeCase):
 
     def test_social_bid_labelled_ruling_or_call_is_rejected(self):
         prepared = self.bridge.prepare(NIK_GREETING, 'dodge')
-        with self.assertRaisesRegex(InvalidChange, 'not a ruling'):
-            self.bridge.decide('dodge', self.dodge(prepared, move='ruling'))
-        with self.assertRaisesRegex(InvalidChange, 'Call scope on a social turn'):
-            self.bridge.decide('dodge', self.dodge(prepared, move='world_description'))
+        assert_advised(self, 'not a ruling', decision_notes(self.runtime, 'dodge', self.dodge(prepared, move='ruling')))
+        assert_advised(self, 'Call scope on a social turn',
+                       decision_notes(self.runtime, 'dodge', self.dodge(prepared, move='world_description')))
 
     def test_real_rules_question_may_be_a_call(self):
         prepared = self.bridge.prepare('Can I roll Insight on the dealer?', 'rules')
@@ -286,12 +283,13 @@ class RulingDodgeTests(BridgeCase):
     def test_clarification_must_ask_and_cannot_hide_an_npc_reply(self):
         prepared = self.bridge.prepare('I say: do the thing with the cards.', 'clarify')
         self.bridge.decide('clarify', self.dodge(prepared, move='ask_clarification'))
-        with self.assertRaisesRegex(InvalidChange, 'must actually ask'):
-            self.bridge.finish('clarify', {'segments': [seg('Kit', 'Cards it is.', 'do the thing with the cards')]})
-        with self.assertRaisesRegex(InvalidChange, 'cannot carry an NPC reply'):
-            self.bridge.finish('clarify', {'segments': [seg('Kit', 'Which thing?', 'do the thing'),
-                                                        seg('Dealer', 'Show me, then.')]})
-        self.bridge.finish('clarify', {'segments': [seg('Kit', 'Which thing: shuffle, cut, or palm one?', 'the thing with the cards')]})
+        assert_advised(self, 'must actually ask', self.bridge.finish(
+            'clarify', {'segments': [seg('Kit', 'Cards it is.', 'do the thing with the cards')]}))
+        notes = []
+        kit_agent.check_speech({'segments': [seg('Kit', 'Which thing?', 'do the thing'), seg('Dealer', 'Show me, then.')]},
+                               self.dodge(prepared, move='ask_clarification'), {}, 'I say: do the thing with the cards.',
+                               'social', notes=notes)
+        assert_advised(self, 'cannot carry an NPC reply', notes)
 
 
 class ParaphraseLeakTests(BridgeCase):
@@ -355,7 +353,7 @@ class RetryCapTests(BridgeCase):
             self.bridge.finish('stuck', NIK_REPLY, degraded=True)  # not unlocked yet
         for attempt in range(kit_agent.DEGRADED_AFTER_REJECTIONS):
             with self.assertRaises(kit_agent.PerformanceRejected) as caught:
-                self.bridge.finish('stuck', NIK_REPLY)
+                self.bridge.finish('stuck', RULES_MISS)  # a mechanics miss (style is only a note)
         self.assertTrue(caught.exception.guidance['degraded_available'])
         self.assertIn('Degraded mode is available', str(caught.exception))
         result = self.bridge.finish('stuck', NIK_REPLY, degraded=True)
@@ -383,7 +381,7 @@ class RetryCapTests(BridgeCase):
         self.staged(NIK_GREETING, 'doomed', reply_to='Whats going on here?')
         for _ in range(kit_agent.ABANDON_SUGGEST_AFTER):
             with self.assertRaises(kit_agent.PerformanceRejected) as caught:
-                self.bridge.finish('doomed', NIK_REPLY)
+                self.bridge.finish('doomed', RULES_MISS)
         self.assertEqual(caught.exception.guidance['next_step'], 'abandon_and_prepare_again')
         self.assertEqual(self.bridge.abandon('doomed')['stage'], 'abandoned')
         with self.assertRaisesRegex(HostSequenceError, 'never prepared, or was abandoned'):
@@ -393,12 +391,14 @@ class RetryCapTests(BridgeCase):
 
     @rejections_raise  # validator probe (tests/kit_policy.py)
     def test_api_path_makes_its_last_attempt_degraded(self):
+        attempts = iter([RULES_MISS, NIK_REPLY])
+
         class AlwaysFlat(RecordingModel):
             def plan(inner, payload):
                 return {**super().plan(payload), 'move': 'npc_reply', 'table_presence': 'quiet'}
 
             def perform(inner, payload, performance_variant='current'):
-                return json.loads(json.dumps(NIK_REPLY))
+                return json.loads(json.dumps(next(attempts)))  # a mechanics miss, then a flat reply
 
         result = KitAgent(self.runtime, AlwaysFlat(), self.adjudicator).turn(NIK_GREETING, 'api-flat')
         self.assertEqual(result['timing']['model_calls'], 1 + kit_agent.API_PERFORMANCE_ATTEMPTS)
@@ -409,7 +409,8 @@ class RetryCapTests(BridgeCase):
     def test_cli_rejection_carries_the_options(self):
         self.staged(NIK_GREETING, 'cli', reply_to='Whats going on here?')
         temp = Path(tempfile.mkdtemp())
-        (temp / 'flat.json').write_text(json.dumps(NIK_REPLY))
+        (temp / 'flat.json').write_text(json.dumps(RULES_MISS))
+        (temp / 'plain.json').write_text(json.dumps(NIK_REPLY))
         self.runtime.close()
         outputs = []
         for _ in range(kit_agent.DEGRADED_AFTER_REJECTIONS):
@@ -423,7 +424,7 @@ class RetryCapTests(BridgeCase):
         self.assertEqual(outputs[-1]['next_step'], 'retry_degraded')
         out = io.StringIO()
         with patch('sys.argv', ['kit_agent', 'finish', '--db', str(self.path), '--turn-id', 'cli',
-                                '--input-file', str(temp / 'flat.json'), '--degraded']), \
+                                '--input-file', str(temp / 'plain.json'), '--degraded']), \
                 contextlib.redirect_stdout(out):
             self.assertEqual(kit_agent.main(), 0)
         self.assertTrue(json.loads(out.getvalue())['degraded'])
@@ -440,8 +441,7 @@ class ContextBudgetTests(BridgeCase):
         self.assertEqual(packed.count(json.dumps(core, ensure_ascii=False)[1:-1][:200]), 1)
         self.assertNotIn('personality_core', prepared['input']['public'])
         self.assertNotIn('public_history', prepared['input']['public'])
-        self.assertIn('shared_with_private', prepared['input']['public'])
-        self.assertIn('appear once', prepared['instructions'])
+        self.assertNotIn(core[:200], prepared['instructions'])  # named, never inlined twice
         # The staged performer still gets both: it is a separate call.
         staged = self.bridge.prepare(NIK_GREETING, 'staged-core')
         payload = self.bridge.decide('staged-core', self.model.plan(staged['input']))
@@ -512,8 +512,9 @@ class ContextBudgetTests(BridgeCase):
         dropped = {f'long-{i}' for i in range(12)} - {e['turn_id'] for e in kit_state['episodes']}
         plan = self.quiet_plan(prepared['input']['private'])
         plan['memory_refs'] = [sorted(dropped)[0]]
-        with self.assertRaisesRegex(InvalidChange, 'Unknown or invalid memory reference'):
-            self.bridge.complete('budget', {'decision': plan, 'performance': exchange_speech(3, kit=False)})
+        result = self.bridge.complete('budget', {'decision': plan, 'performance': exchange_speech(3, kit=False)})
+        assert_advised(self, 'memory_refs may cite only', result)
+        self.assertEqual(self.runtime.committed_kit_turn('budget')['trace']['memory_refs'], [])
 
 
 class HostSequenceTests(BridgeCase):
@@ -632,11 +633,10 @@ class CardPlayerIdentityTests(BridgeCase):
         packed = json.dumps(payload['input'], ensure_ascii=False).lower()
         for private in ('doppelganger', 'bandit_a', 'bandit_b'):
             self.assertNotIn(private, packed)
-        with self.assertRaisesRegex(InvalidChange, r'Fourth player\)? (never spoke|did not speak)'):
-            self.bridge.finish('door', {'segments': [
+        assert_advised(self, r'Fourth player\)? (never spoke|did not speak)', self.bridge.finish('door', {'segments': [
                 seg('Narrator', 'The dealer and the player by the fresco both look up from the table at once.'),
                 seg('Door-side player', 'I, uh. Just sit. Please.'),
-                seg('Dealer', 'You heard him. Sit, and we will see whether your luck is as loud as your questions.')]})
+                seg('Dealer', 'You heard him. Sit, and we will see whether your luck is as loud as your questions.')]}))
 
 
 class NpcRepetitionTests(unittest.TestCase):
