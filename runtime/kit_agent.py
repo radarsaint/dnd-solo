@@ -5106,7 +5106,9 @@ def turn_events(runtime, body, plan, turn_id, record=None):
         # The engine's sentence committed in place of Kit's narration: only what the engine
         # resolved commits; a held description it did not deliver stays owed.
         plan = {key: value for key, value in plan.items() if key not in ENGINE_LINE_DROPS}
-        body = {**body, 'held_description': None}
+        # Its agenda went with the plan: the engine's line advances nothing (an agenda room's
+        # fallback turn used to fail here, with "the decision needs agenda").
+        body = {**body, 'held_description': None, 'agenda_here': None}
     if plan.get('ask_player'):
         # A question to the player: the action is not resolved and nothing mechanical
         # commits; one rhythm beat keeps the pacing record honest.
@@ -6297,6 +6299,11 @@ def _declare_existing(runtime, adjudicator, body, plan):
     turns on her call. Resolved on the state after this turn's adjudicated events, with this
     adjudicator's dice. Every host path (bridge one-pass, staged, API) goes through here."""
     acts = kit_acts.check(plan, body)
+    # E6: a truth an actor who knows it tells this turn is not "still hidden" in the performance.
+    told = kit_claims.told_truths(plan.get('claims'), body.get('claims_here'), runtime.source())
+    if told:
+        claims = runtime.source().get('claims') or {}
+        body = {**body, 'told_facts': [claims[key]['fact'] for key in told if claims[key].get('fact')]}
     revision, _ = runtime.load()
     after = runtime.preview_state(revision, body['events'])
     sealed = {} if (acts or {}).get('handles') else sealed_terms(runtime.source(), after)
@@ -6679,7 +6686,7 @@ def hidden_fact_words(source, state, body=None):
     if not source:
         return []
     facts = source.get('facts') or {}
-    known = set(state.get('known_facts') or ())
+    known = set(state.get('known_facts') or ()) | set((body or {}).get('told_facts') or ())
     shown = [json.dumps((body or {}).get('public_view') or {}), (body or {}).get('action') or '']
     shown += [str(f.get('text') or '') for k, f in facts.items() if isinstance(f, dict) and (f.get('visible') or k in known)]
     seen = ' '.join(' '.join(_word_list(text)) for text in shown)

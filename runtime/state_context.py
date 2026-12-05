@@ -169,7 +169,7 @@ COMMIT_APPENDED_EVENTS = ('canon_entry', 'oracle_draw', 'claim_said', 'agenda_tu
                           'attitude_shift', 'pending_check', 'open_threads', 'risk_warned', 'prepared_roll',
                           # A truth told by someone who knows it is learned (E6), and a learned
                           # claim that reveals a way makes it known (E2): kit_claims.said_events.
-                          'claim_learned', 'reveal_exit')
+                          'claim_learned', 'reveal_exit', 'reveal_fact')
 # A turn whose decision asks the player a question resolves nothing: its only event is a
 # rhythm beat tagged 'asked' whose evidence is the question.
 ASKED_EVENT_PREFIX = 'Kit asks before resolving: '
