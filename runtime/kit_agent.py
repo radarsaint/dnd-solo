@@ -8309,11 +8309,12 @@ class KitChatBridge:
         if revision != pending['revision']:
             raise StaleTurn(f"Expected revision {pending['revision']}; current is {revision}")
         check_variant(performance_variant)
+        notes = []
         if same_decision(pending['plan'], plan):
             plan = pending['plan']  # the decision already fixed, sent again: keep it as saved
         else:
-            check_decision(self.runtime, plan,
-                           kit_memory(self.runtime, state, body['action'], body['use_memory']), body)
+            notes = check_decision(self.runtime, plan,
+                                   kit_memory(self.runtime, state, body['action'], body['use_memory']), body)
             self.runtime.save_kit_plan(turn_id, revision, plan)
         payload = performance_input(self.runtime, body, plan)
         # finish records the variant of the latest packet issued for this turn.
@@ -8323,7 +8324,7 @@ class KitChatBridge:
                 'performance_variant': performance_variant,
                 'instructions': PERFORMANCE_VARIANTS[performance_variant], 'schema': SPEECH_SCHEMA,
                 'performance_limits': performance_limits(plan['public_brief']['scope']),
-                'host_retry': HOST_RETRY_NOTE, 'input': payload}
+                'host_retry': HOST_RETRY_NOTE, 'input': payload, **({'notes': list(notes)} if notes else {})}
 
     @_stale_guided
     def _question_allowance(self, turn_id):

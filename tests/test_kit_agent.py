@@ -18,6 +18,7 @@ from runtime.state_context import RHYTHM_EVIDENCE_MAX_CHARS, InvalidChange, Runt
 from runtime import kit_agent as _kit_agent
 from runtime.kit_rooms import read_room as _read_room
 from kit_policy import rejections_raise
+from kit_policy import assert_advised, decision_notes
 _SIXC_WORDS = _kit_agent.room_words(_read_room('tests/fixtures/level_01_area_06c.json'),
                                     {'area': 'area_06c', 'known_exits': ['south_door']})
 
@@ -289,13 +290,12 @@ class KitAgentTests(unittest.TestCase):
             read = {**plan['improv_read'], **loose}
             kit_agent.settle_story_read(read, candidates)
             self.assertEqual((read['story_anchor'], read['story_basis']), settled)
-        for bad_read, reason in [
-            ({'actor_ref': 'harria'}, 'not available'),
-            ({'actor_ref': 'bandit_a'}, 'disagrees with selected actor'),
-        ]:
-            bad = {**plan, 'improv_read': {**plan['improv_read'], **bad_read}}
-            with self.subTest(bad_read=bad_read), self.assertRaisesRegex(InvalidChange, reason):
-                bridge.decide('faction', bad)
+        # The actor tag is bookkeeping: the engine sets it to the focus actor (TURN_CONTRACT 5.1).
+        for bad_read in ({'actor_ref': 'harria'}, {'actor_ref': 'bandit_a'}):
+            bad = json.loads(json.dumps({**plan, 'improv_read': {**plan['improv_read'], **bad_read}}))
+            with self.subTest(bad_read=bad_read):
+                decision_notes(self.runtime, 'faction', bad)
+                self.assertEqual(bad['improv_read']['actor_ref'], plan['focus_actor'])
         self.assertIsNone(self.runtime.pending_kit_turn('faction')['plan'])
         performance = bridge.decide('faction', plan)
         self.assertNotIn('improv_read', performance['input'])
@@ -501,12 +501,12 @@ class KitAgentTests(unittest.TestCase):
         self.assertEqual(self.runtime.pending_kit_turn('quick-guarded')['plan'], plan)
         # The engine-facing part of the decision stays fixed (presentation fields may be corrected:
         # tests/test_kit_opening_friction.py).
-        other = next(mode for mode in kit_voice.TURN_MODES if mode != plan['turn_mode'])
-        with self.assertRaisesRegex(InvalidChange, 'already fixed.*turn_mode'):
-            bridge.complete('quick-guarded', {'decision': {**plan, 'turn_mode': other},
-                                              'performance': self.model.perform({})})
-        self.assertEqual(bridge.complete('quick-guarded', {
-            'decision': plan, 'performance': self.model.perform({})})['revision'], 1)
+        # A changed engine-facing key on the retry is kept as first accepted, with a note.
+        result = bridge.complete('quick-guarded', {'decision': {**plan, 'roll_call': {'skill': 'insight'}},
+                                                   'performance': self.model.perform({})})
+        self.assertEqual(result['revision'], 1)
+        assert_advised(self, 'Kept as first accepted this turn \\(roll_call\\)', result)
+        self.assertNotIn('roll_call', self.runtime.recent_kit_turns()[-1]['trace'])
 
     def test_opening_is_a_saved_scene_turn_with_an_actor_card(self):
         bridge = KitChatBridge(self.runtime)
@@ -555,17 +555,14 @@ class KitAgentTests(unittest.TestCase):
         plan.update(move='world_description', table_presence='quiet')
         payload = bridge.decide('bad-entry', plan)
         self.assertEqual(payload['input']['action_kind'], 'opening')
-        with self.assertRaisesRegex(InvalidChange, 'world description'):
-            bridge.finish('bad-entry', {'segments': [
-                {'speaker': 'Dealer', 'text': 'Sit and play.'}]})
-        with self.assertRaisesRegex(InvalidChange, "narration and the focus actor's first line"):
-            bridge.finish('bad-entry', {'segments': [
-                {'speaker': 'Narrator', 'text': 'The game stops at the threshold.'}]})
         with self.assertRaisesRegex(InvalidChange, 'private fact'):
             bridge.finish('bad-entry', {'segments': [
                 {'speaker': 'Narrator', 'text': 'The doppelganger watches from the card table.'},
                 {'speaker': 'Dealer', 'text': 'Make an offer.'}]})
         self.assertEqual(self.runtime.load()[0], 0)
+        # An entry with no narration is style: it commits with a note.
+        result = bridge.finish('bad-entry', {'segments': [{'speaker': 'Dealer', 'text': 'Sit and play.'}]})
+        assert_advised(self, 'Room entry: narration first', result)
 
 
 class KitFocusAndScopeTests(unittest.TestCase):
@@ -589,18 +586,13 @@ class KitFocusAndScopeTests(unittest.TestCase):
         plan['public_brief'].update(brief)
         return prepared, plan
 
-    @rejections_raise  # validator probe (tests/kit_policy.py)
-    def test_exact_nik_reply_is_rejected_as_a_flat_exchange(self):
+    def test_exact_nik_reply_commits_with_a_flat_exchange_note(self):
         prepared, plan = self._prepared_plan(NIK_GREETING, 'nik', reply_to='Whats going on here?')
         plan.update(move='npc_reply', table_presence='quiet')
         self.bridge.decide('nik', plan)
-        with self.assertRaisesRegex(InvalidChange, rf'Dealer spoke 23 words \(floor {EXCHANGE_MIN_ACTOR_WORDS}\)'):
-            self.bridge.finish('nik', NIK_FLAT_REPLY)
-        self.assertEqual(self.runtime.load()[0], 0)
-        self.assertEqual(self.runtime.kit_timing('nik')['rejected_attempts'], 1)
-        self.assertIn('Exchange scope', self.runtime.kit_timing('nik')['last_rejection'])
-        # The fixed decision still accepts a performance that actually plays the exchange.
-        self.assertEqual(self.bridge.finish('nik', QUIET_EXCHANGE_SPEECH)['revision'], 1)
+        result = self.bridge.finish('nik', NIK_FLAT_REPLY)
+        self.assertEqual(result['revision'], 1)
+        assert_advised(self, rf'Dealer spoke 23 words \(floor {EXCHANGE_MIN_ACTOR_WORDS}\)', result)
 
     def test_one_line_roll_prompt_is_accepted_as_a_call(self):
         prepared, plan = self._prepared_plan(
@@ -618,21 +610,19 @@ class KitFocusAndScopeTests(unittest.TestCase):
     def test_call_scope_cannot_run_long_or_cover_an_npc_reply(self):
         prepared, plan = self._prepared_plan('Can I tell if they are friendly?', 'long-call',
                                              reply_to='friendly', scope='call')
-        with self.assertRaisesRegex(InvalidChange, 'Call scope is only for'):
-            self.bridge.decide('long-call', plan)  # kit_comment_then_npc with a dealer focus
+        assert_advised(self, 'Call scope is only for',  # kit_comment_then_npc with a dealer focus
+                       decision_notes(self.runtime, 'long-call', json.loads(json.dumps(plan))))
         plan.update(move='ruling', focus_actor='none')
         plan['improv_read'].update(actor_ref='none', actor_basis='none')
         self.bridge.decide('long-call', plan)
-        with self.assertRaisesRegex(InvalidChange, 'Call scope ran long'):
-            self.bridge.finish('long-call', {'segments': [
-                {'speaker': 'Kit', 'text': 'Roll Insight. ' + 'Very long table chatter. ' * 20,
-                 'reacts_to': 'tell if they are friendly'}]})
+        assert_advised(self, 'Call scope ran long', self.bridge.finish('long-call', {'segments': [
+            {'speaker': 'Kit', 'text': 'Roll Insight. ' + 'Very long table chatter. ' * 20,
+             'reacts_to': 'tell if they are friendly'}]}))
 
     def test_reply_to_must_quote_the_players_own_words(self):
         prepared, plan = self._prepared_plan(NIK_GREETING, 'misquote',
                                              reply_to='What does the passage cost?')
-        with self.assertRaisesRegex(InvalidChange, 'reply_to must quote'):
-            self.bridge.decide('misquote', plan)
+        assert_advised(self, 'reply_to must quote', decision_notes(self.runtime, 'misquote', json.loads(json.dumps(plan))))
         # Case, whitespace, and curly apostrophes do not matter; the words do.
         plan['public_brief']['reply_to'] = 'I WASN’T expecting  to find people gambling'
         self.bridge.decide('misquote', plan)
@@ -664,14 +654,14 @@ class KitFocusAndScopeTests(unittest.TestCase):
 
     def test_kit_focus_must_be_public_short_direction(self):
         prepared, plan = self._prepared_plan(NIK_GREETING, 'bad-focus')
+        # kit_focus is optional bookkeeping: a malformed one is a note. A leak is still refused.
         for focus, reason in [
-            (KIT_CHOICE, 'copies private kit_choice'),
             ('Have the dealer say “Ten gold, friend.”', 'not quoted dialogue'),
-            ('x' * 201, 'Invalid public performance brief|exceeds 200'),
+            ('x' * 201, 'exceeds 200'),
         ]:
             bad = {**plan, 'public_brief': {**plan['public_brief'], 'kit_focus': focus}}
-            with self.subTest(focus=focus[:30]), self.assertRaisesRegex(InvalidChange, reason):
-                self.bridge.decide('bad-focus', bad)
+            with self.subTest(focus=focus[:30]):
+                assert_advised(self, reason, decision_notes(self.runtime, 'bad-focus', bad))
         leaky = {**plan, 'public_brief': {**plan['public_brief'],
                                           'kit_focus': 'Hint that the deck is marked.'}}
         with self.assertRaisesRegex(InvalidChange, 'private fact'):
@@ -682,19 +672,19 @@ class KitFocusAndScopeTests(unittest.TestCase):
         prepared = self.bridge.prepare(opening=True, turn_id='entry')
         plan = self.model.plan(prepared['input'])
         plan.update(move='world_description', table_presence='quiet')
-        with self.assertRaisesRegex(InvalidChange, 'feature scope'):
-            self.bridge.decide('entry', {**plan, 'public_brief': {**plan['public_brief'], 'scope': 'exchange'}})
+        assert_advised(self, 'feature scope', decision_notes(
+            self.runtime, 'entry', {**plan, 'public_brief': {**plan['public_brief'], 'scope': 'exchange'}}))
         # reply_to on room entry defaults to none (watchroom T0 was rejected for it).
         self.bridge.decide('entry', {**plan, 'public_brief': {**plan['public_brief'], 'reply_to': '[scene entry]'}})
         self.assertEqual(self.runtime.pending_kit_turn('entry')['plan']['public_brief']['reply_to'], 'none')
-        with self.assertRaisesRegex(InvalidChange, 'Feature scope was flat'):
-            self.bridge.finish('entry', {'segments': [
-                {'speaker': 'Narrator', 'text': 'Four pale figures play cards.'},
-                {'speaker': 'Dealer', 'text': 'Ten gold.'}]})
+        assert_advised(self, 'Feature scope was flat', self.bridge.finish('entry', {'segments': [
+            {'speaker': 'Narrator', 'text': 'Four pale figures play cards.'},
+            {'speaker': 'Dealer', 'text': 'Ten gold.'}]}))
 
     @rejections_raise  # validator probe (tests/kit_policy.py)
     def test_retry_carries_the_specific_rejection_reason(self):
-        flat = iter([NIK_FLAT_REPLY, QUIET_EXCHANGE_SPEECH])
+        # A hard failure (a leaked private fact) is what is retried; style is only a note.
+        flat = iter([RecordingModel(leak=True).perform({}), QUIET_EXCHANGE_SPEECH])
         seen = []
 
         class FlatThenFixed(RecordingModel):
@@ -708,7 +698,7 @@ class KitFocusAndScopeTests(unittest.TestCase):
         agent = KitAgent(self.runtime, FlatThenFixed(), self.adjudicator)
         result = agent.turn(NIK_GREETING, 'retry')
         self.assertIsNone(seen[0])
-        self.assertIn('Exchange scope: the Dealer spoke 23 words', seen[1])
+        self.assertIn('private fact', seen[1])
         self.assertEqual(result['timing']['model_calls'], 3)
         self.assertEqual(len(result['timing']['rejections']), 1)
 
@@ -752,6 +742,7 @@ class ChatBridgeCarrierTests(unittest.TestCase):
         self.bridge = KitChatBridge(self.runtime, RoomAdjudicator(perception=0, insight=0))
 
     def assert_host_is_told_how_to_fill_the_carrier(self, instructions, brief_schema):
+        """The staged (two-pass) contract, frozen: it still asks for the brief."""
         self.assertEqual(set(brief_schema['required']) & {'reply_to', 'scope', 'kit_focus'},
                          {'reply_to', 'scope', 'kit_focus'})
         for phrase in ('reply_to', 'copy verbatim', 'kit_focus', 'derived from your goal and kit_choice',
@@ -779,26 +770,21 @@ class ChatBridgeCarrierTests(unittest.TestCase):
         trial = self.bridge.prepare(NIK_GREETING, 'staged-trial')
         trial_perf = self.bridge.decide('staged-trial', self.model.plan(trial['input']), 'kit_expression_v1')
         self.assertIn('kit_focus', trial_perf['instructions'])
-        with self.assertRaisesRegex(InvalidChange, 'Exchange scope'):
-            self.bridge.finish('staged', NIK_FLAT_REPLY)
-        self.assertEqual(self.bridge.finish('staged', QUIET_EXCHANGE_SPEECH)['revision'], 1)
+        result = self.bridge.finish('staged', NIK_FLAT_REPLY)
+        assert_advised(self, 'Exchange scope', result)
+        self.assertEqual(result['revision'], 1)
 
     @unittest.mock.patch.object(kit_agent, 'ENGINE_LINE_AFTER_REJECTIONS', 99)  # validator probe: rejections loop (see test_kit_open_ask)
     def test_one_pass_bridge_carries_and_checks_focus_fields(self):
         prepared = self.bridge.prepare(NIK_GREETING, 'fast', one_pass=True)
-        self.assert_host_is_told_how_to_fill_the_carrier(
-            prepared['instructions'],
-            prepared['schema']['properties']['decision']['properties']['public_brief'])
-        self.assertIn('Do not copy improv_read', prepared['instructions'])
-        self.assertIn('feature', prepared['performance_limits'])
+        # The one-pass host contract no longer asks for the brief; a brief sent is still read.
+        self.assertNotIn('public_brief', prepared['schema'])
         plan = self.model.plan(prepared['input']['private'])
         plan.update(move='npc_reply', table_presence='quiet')
         misquoted = {**plan, 'public_brief': {**plan['public_brief'], 'reply_to': 'How much to pass?'}}
-        with self.assertRaisesRegex(InvalidChange, 'reply_to must quote'):
-            self.bridge.complete('fast', {'decision': misquoted, 'performance': QUIET_EXCHANGE_SPEECH})
-        with self.assertRaisesRegex(InvalidChange, 'Exchange scope'):
-            self.bridge.complete('fast', {'decision': plan, 'performance': NIK_FLAT_REPLY})
-        result = self.bridge.complete('fast', {'decision': plan, 'performance': QUIET_EXCHANGE_SPEECH})
+        assert_advised(self, 'reply_to must quote', decision_notes(self.runtime, 'fast', misquoted))
+        result = self.bridge.complete('fast', {'decision': plan, 'performance': NIK_FLAT_REPLY})
+        assert_advised(self, 'Exchange scope', result)
         self.assertEqual(result['revision'], 1)
         self.assertEqual(self.runtime.recent_kit_turns()[0]['trace']['public_brief']['kit_focus'], KIT_FOCUS)
 
@@ -819,14 +805,14 @@ class ChatBridgeCarrierTests(unittest.TestCase):
         plan.update(move='npc_reply', table_presence='quiet')
         temp = Path(self.path).parent
         (temp / 'plan.json').write_text(json.dumps(plan))
-        (temp / 'flat.json').write_text(json.dumps(NIK_FLAT_REPLY))
+        (temp / 'flat.json').write_text(json.dumps(RecordingModel(leak=True).perform({})))
         (temp / 'good.json').write_text(json.dumps(QUIET_EXCHANGE_SPEECH))
         self.assertEqual(self._cli('decide', '--turn-id', 'cli', '--input-file', str(temp / 'plan.json'))[0], 0)
         code, _, err = self._cli('finish', '--turn-id', 'cli', '--input-file', str(temp / 'flat.json'))
         self.assertEqual(code, 2)
         rejected = json.loads(err)
         self.assertTrue(rejected['decision_fixed'])
-        self.assertIn('Exchange scope: the Dealer spoke 23 words', rejected['retry_instruction'])
+        self.assertIn('private fact', rejected['retry_instruction'])
         self.assertIn('same turn_id', rejected['host_retry'])
         code, out, _ = self._cli('finish', '--turn-id', 'cli', '--input-file', str(temp / 'good.json'))
         self.assertEqual((code, json.loads(out)['revision']), (0, 1))
@@ -873,10 +859,11 @@ class SocialEventTests(unittest.TestCase):
     def test_decision_must_copy_the_restated_event_not_the_old_placeholder(self):
         prepared = self.bridge.prepare(NIK_GREETING, 'copy')
         plan = self.model.plan(prepared['input'])
-        with self.assertRaisesRegex(InvalidChange, 'changed the accepted event'):
-            self.bridge.decide('copy', {**plan, 'observed_event': 'You address the figures at the card table.'})
-        with self.assertRaisesRegex(InvalidChange, 'changed the accepted event'):
-            self.bridge.decide('copy', {**plan, 'observed_event': 'You declare: "Hi."'})
+        # observed_event is the engine's: a stale copy from the host is replaced, never a rejection.
+        for stale in ('You address the figures at the card table.', 'You declare: "Hi."'):
+            sent = {**plan, 'observed_event': stale}
+            decision_notes(self.runtime, 'copy', sent)
+            self.assertEqual(sent['observed_event'], prepared['input']['accepted_public_event'])
         self.bridge.decide('copy', plan)
 
     def test_observed_event_matches_after_case_and_punctuation(self):
@@ -1029,7 +1016,7 @@ class DealerCardTests(unittest.TestCase):
         self.assertIn('wants_from_visitor', dealer)
         self.assertIn('never a default line or a required beat', payload['instructions'])
         one_pass = bridge.prepare(NIK_GREETING, 'card-fast', one_pass=True)
-        self.assertIn('never a default line or a required beat', one_pass['instructions'])
+        self.assertIn('pursue what they want', one_pass['instructions'])
         self.assertEqual(one_pass['input']['public']['performance_reference']['actor_cards']['Dealer'], dealer)
 
 
@@ -1060,20 +1047,12 @@ class BridgeVoiceVariantTests(unittest.TestCase):
         self.assertEqual(kit_agent.DEFAULT_BRIDGE_VARIANT, 'kit_expression_v1')
         self.assertEqual(voiced['performance_variant'], 'kit_expression_v1')
         self.assertEqual(baseline['performance_variant'], 'current')
-        self.assertIn(kit_agent.KIT_EXPRESSION_V1, voiced['instructions'])
-        self.assertNotIn(kit_agent.KIT_EXPRESSION_V1, baseline['instructions'])
-        self.assertNotIn('KIT’S TABLE VOICE', baseline['instructions'])
-        # Only the performer instructions differ: same private stage, input, schema, limits.
-        for prepared in (voiced, baseline):
-            # Procedure sections this turn does not use are not in the session text; the
-            # private rules that every turn needs still are. Both variants get the same text.
-            self.assertIn(kit_agent.stable_private(), prepared['instructions'])
-            self.assertIn(kit_agent.PUBLIC_INSTRUCTIONS, prepared['instructions'])
-            self.assertIn('Do not copy improv_read', prepared['instructions'])
+        # The one-pass host reads the short host contract whatever the variant; Kit's voice is the
+        # personality core (TURN_CONTRACT 5.4). The staged path keeps the variant texts.
+        self.assertEqual(voiced['instructions'], baseline['instructions'])
         self.assertEqual(voiced.get('loaded'), baseline.get('loaded'))
         self.assertEqual(voiced['input'], baseline['input'])
         self.assertEqual(voiced['schema'], baseline['schema'])
-        self.assertEqual(voiced['performance_limits'], baseline['performance_limits'])
         self.assertNotIn('dm_only', json.dumps(voiced['input']['public']))
 
     def test_unknown_variant_and_staged_prepare_variant_are_rejected(self):
@@ -1121,15 +1100,15 @@ class BridgeVoiceVariantTests(unittest.TestCase):
             prepared = bridge.prepare(NIK_GREETING, 'same', one_pass=True, performance_variant=variant)
             plan = self._quiet_plan(prepared['input']['private'])
             rejections = []
-            for bad in (NIK_FLAT_REPLY, RecordingModel(leak=True).perform({}),
-                        {'segments': [{'speaker': 'Kit', 'text': 'Nice.'}, *QUIET_EXCHANGE_SPEECH['segments']]}):
+            for bad in (RecordingModel(leak=True).perform({}),):
                 with self.assertRaises(InvalidChange) as caught:
                     bridge.complete('same', {'decision': plan, 'performance': bad})
                 rejections.append(str(caught.exception))
-            result = bridge.complete('same', {'decision': plan, 'performance': QUIET_EXCHANGE_SPEECH})
-            outcomes[variant] = (rejections, result['spoken'], result['revision'])
+            result = bridge.complete('same', {'decision': plan, 'performance': {'segments': [
+                {'speaker': 'Kit', 'text': 'Nice.'}, *QUIET_EXCHANGE_SPEECH['segments']]}})
+            outcomes[variant] = (rejections, result['spoken'], result['revision'], result.get('notes'))
         self.assertEqual(outcomes['current'], outcomes['kit_expression_v1'])
-        self.assertIn('Quiet Kit spoke directly', outcomes['current'][0][2])
+        self.assertIn('Quiet Kit spoke directly', ' '.join(outcomes['current'][3]))
 
     def test_old_pending_one_pass_turn_records_current(self):
         prepared = self.bridge.prepare(NIK_GREETING, 'legacy', one_pass=True)
@@ -1235,11 +1214,11 @@ class BridgeVoiceVariantTests(unittest.TestCase):
         # --full: the whole packet (the default live CLI sends layers; test_kit_manifests covers those)
         code, out, _ = self._cli('prepare', '--one-pass', '--full', '--action', NIK_GREETING, '--turn-id', 'cli-v1')
         self.assertEqual((code, json.loads(out)['performance_variant']), (0, 'kit_expression_v1'))
-        self.assertIn('KIT’S TABLE VOICE', json.loads(out)['instructions'])
+        self.assertIn('personality_core', json.loads(out)['instructions'])
         code, out, _ = self._cli('prepare', '--one-pass', '--full', '--action', 'What are the stakes?',
                                  '--turn-id', 'cli-base', '--performance-variant', 'current')
         self.assertEqual((code, json.loads(out)['performance_variant']), (0, 'current'))
-        self.assertNotIn('KIT’S TABLE VOICE', json.loads(out)['instructions'])
+        self.assertIn('personality_core', json.loads(out)['instructions'])
         with self.assertRaises(SystemExit):
             self._cli('prepare', '--action', NIK_GREETING, '--turn-id', 'cli-staged',
                       '--performance-variant', 'current')

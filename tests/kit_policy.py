@@ -12,3 +12,23 @@ from runtime import kit_agent
 
 def rejections_raise(test):
     return mock.patch.object(kit_agent, 'ENGINE_LINE_AFTER_REJECTIONS', 10 ** 6)(test)
+
+
+def notes_of(result):
+    """The advice notes of an accepted call: a result dict's ``notes``, or a list of notes."""
+    if isinstance(result, dict):
+        return list(result.get('notes') or result.get('soft_warnings') or [])
+    return list(result or [])
+
+
+def assert_advised(test, pattern, result):
+    """Style is advice (docs/TURN_CONTRACT.md 5.3): the call was accepted and a note names the miss."""
+    test.assertRegex(' | '.join(map(str, notes_of(result))), pattern)
+    return result
+
+
+def decision_notes(runtime, turn_id, plan):
+    """Run every decision check on a pending turn without fixing the plan; returns the notes."""
+    body = runtime.pending_kit_turn(turn_id)['body']
+    state = runtime.load()[1]
+    return kit_agent.check_decision(runtime, plan, kit_agent.kit_memory(runtime, state, body['action'], True), body)
