@@ -500,7 +500,7 @@ def _span(ctx, value, path, prefer=None):
     if len(exact) < QUOTE_MIN:
         ctx.err(path, 'quote %r is shorter than %d characters; quote the whole phrase' % (exact, QUOTE_MIN))
         return None
-    if where == 'book':
+    if where == 'book' and hint != s:
         ctx.notes.append('%s: quote found outside this batch (offset %d); kept' % (path, s))
     span = {'offset': s, 'quote': exact}
     if ctx.first_span is None:
@@ -1018,7 +1018,7 @@ def _norm_stats(ctx, value, path, presence, name):
             folded = folded[:-1]
         if folded not in srd_creatures.CREATURES:
             ctx.err(path + '.srd', '%r is not an SRD 5.1 creature. Use its SRD name, {"book": ...} for the '
-                                   "book's own stat block, or null" % creature)
+                                   "book's own stat block, or null (and say so in unresolved)" % creature)
             return None
         creature = folded
     src = _span(ctx, value['src'], path + '.src') if value.get('src') is not None else presence
@@ -1452,6 +1452,24 @@ def _norm_ending(ctx, i, raw, path):
     return out
 
 
+def _with_base(ctx, frag):
+    """An entry another batch already mapped may be extended: the fields this fragment leaves
+    out come from the Map (their quotes are checked again at their recorded offsets)."""
+    out = dict(frag)
+    for section in ('people', 'encounters', 'clues', 'clocks', 'factions'):
+        entries = frag.get(section)
+        if not isinstance(entries, dict):
+            continue
+        merged = {}
+        for raw_id, raw in entries.items():
+            old = (ctx.base.get(section) or {}).get(_slug(raw_id)) if isinstance(raw_id, str) else None
+            if isinstance(old, dict) and isinstance(raw, dict):
+                raw = dict(copy.deepcopy(old), **raw)
+            merged[raw_id] = raw
+        out[section] = merged
+    return out
+
+
 def normalize(ctx, frag):
     """The host's fragment -> Map-shaped sections with every quote found. Problems go to ctx."""
     out = {}
@@ -1472,6 +1490,7 @@ def normalize(ctx, frag):
         if lid:
             ctx.frag_locations[_slug(raw_id)] = lid
             ctx.frag_locations[str(raw_id)] = lid
+    frag = _with_base(ctx, frag)
     people = {}
     for raw_id, raw in (frag.get('people') or {}).items():
         pid = _id(raw_id, 'people.<%s>' % raw_id, ctx)
