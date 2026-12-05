@@ -166,7 +166,10 @@ DECLARED_EVENTS = ('beat', 'reveal_fact', 'trigger_fired', 'scene_state', 'comba
 COMBAT_DECLARED_EVENTS = ('beat', 'combat_state', 'scene_state', 'actor_status', 'pc_conditions', 'pc_resources')
 COMMIT_APPENDED_EVENTS = ('canon_entry', 'oracle_draw', 'claim_said', 'agenda_turn',
                           'pc_state', 'kit_plan', 'story_beat', 'threshold_crossed',
-                          'attitude_shift', 'pending_check', 'open_threads', 'risk_warned', 'prepared_roll')
+                          'attitude_shift', 'pending_check', 'open_threads', 'risk_warned', 'prepared_roll',
+                          # A truth told by someone who knows it is learned (E6), and a learned
+                          # claim that reveals a way makes it known (E2): kit_claims.said_events.
+                          'claim_learned', 'reveal_exit')
 # A turn whose decision asks the player a question resolves nothing: its only event is a
 # rhythm beat tagged 'asked' whose evidence is the question.
 ASKED_EVENT_PREFIX = 'Kit asks before resolving: '
@@ -774,6 +777,12 @@ class Runtime:
                 from . import kit_rooms
                 new_source, state = kit_rooms.arrive(source, state, link)
                 self.db.execute('UPDATE source SET body=? WHERE id=1', (encode(new_source),))
+            current = new_source if link else source
+            if current.get('_module_map'):
+                # A Module Map book (runtime/kit_module_map.py): the room folds into the session
+                # book (E1) and the book's endings are checked over it (E3), every commit.
+                from . import kit_module_map
+                kit_module_map.after_commit(current, state)
             self.db.execute('INSERT INTO turns VALUES (?, ?, ?)', (turn_id, digest, next_revision))
             self.db.executemany('INSERT INTO ledger(turn_id, body) VALUES (?, ?)',
                                 [(turn_id, encode(event)) for event in events])

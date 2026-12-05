@@ -404,11 +404,28 @@ def check_claims(items, packet, source, state):
                     f'A {item["stance"]} needs a why that cites {speaker}\'s want')
 
 
-def said_events(items, turn_id, packet, state):
-    """Public history with a private stance, so a lie can be caught later."""
+def learned_events(source, state, claim_id, evidence):
+    """The events for the player character learning ``claim_id``: claim_learned, and, when the
+    claim reveals a way (``reveals_exit``), reveal_exit for that way from here (E2): a secret
+    door that is found can be used."""
+    events = [{'type': 'claim_learned', 'claim': claim_id, 'evidence': evidence}]
+    claim = ((source or {}).get('claims') or {}).get(claim_id) or {}
+    way = claim.get('reveals_exit')
+    edge = ((source or {}).get('exits') or {}).get(way) if isinstance(way, str) else None
+    if edge and way not in ((state or {}).get('known_exits') or ()) and \
+            (state or {}).get('area') in (edge.get('areas') or ()):
+        events.append({'type': 'reveal_exit', 'exit': way,
+                       'evidence': f'{evidence} Learning it reveals the way {way}.'})
+    return events
+
+
+def said_events(items, turn_id, packet, state, source=None):
+    """Public history with a private stance, so a lie can be caught later. A truth told by an
+    actor who knows the claim is learned by the player character (E6), as a passed check is."""
     events = []
     actors = state.get('actors') or {}
     sheet = pc_sheet.sheet_now(state)
+    told = set()
     for item in items or ():
         if item['stance'] == 'silence' or (item['speaker'] in ('narrator', 'kit') and item['claim'] != 'new'):
             continue
@@ -422,6 +439,14 @@ def said_events(items, turn_id, packet, state):
                              'holder': item['holder']}
         events.append({'type': 'claim_said', 'said': record,
                        'evidence': f'Claim said with turn {turn_id}.'})
+        entry = ((packet or {}).get('claims') or {}).get(item['claim']) or {}
+        if source is not None and item['stance'] == 'truth' and item['speaker'] in actors and \
+                item['claim'] not in told and item['claim'] in (source.get('claims') or {}) and \
+                entry.get('npc_bands', {}).get(item['speaker']) == 'knows' and entry.get('pc_band') != 'learned':
+            told.add(item['claim'])
+            events += learned_events(source, state, item['claim'],
+                                     f'{item["speaker"]} told the player character the truth of '
+                                     f'{item["claim"]} on turn {turn_id}.')
     return events
 
 
