@@ -929,7 +929,8 @@ def _norm_scene(ctx, lid, raw, path, anchor, prefer):
             ctx.err(hpath, 'is {"by": person, "text": "what they raise"}')
             continue
         by = _id(item.get('by'), hpath + '.by', ctx)
-        text = _text(ctx, item.get('text'), hpath + '.text', anchor, prefer)
+        speaker = (getattr(ctx, 'people', {}) or {}).get(by) or (ctx.base.get('people') or {}).get(by) or {}
+        text = _text(ctx, item.get('text'), hpath + '.text', speaker.get('presence') or anchor, prefer)
         if not by or not text:
             continue
         hook = {'id': _slug(item.get('id') or ('%s_%d' % (by, i + 1)))[:32], 'by': by, 'text': text,
@@ -1471,6 +1472,13 @@ def normalize(ctx, frag):
         if lid:
             ctx.frag_locations[_slug(raw_id)] = lid
             ctx.frag_locations[str(raw_id)] = lid
+    people = {}
+    for raw_id, raw in (frag.get('people') or {}).items():
+        pid = _id(raw_id, 'people.<%s>' % raw_id, ctx)
+        got = _norm_person(ctx, pid, raw, 'people.%s' % raw_id) if pid else None
+        if got:
+            people[pid] = got
+    ctx.people = people
     locations = {}
     for raw_id, raw in (frag.get('locations') or {}).items():
         lid = ctx.frag_locations.get(str(raw_id))
@@ -1479,12 +1487,6 @@ def normalize(ctx, frag):
             locations[lid] = got
     if locations:
         out['locations'] = locations
-    people = {}
-    for raw_id, raw in (frag.get('people') or {}).items():
-        pid = _id(raw_id, 'people.<%s>' % raw_id, ctx)
-        got = _norm_person(ctx, pid, raw, 'people.%s' % raw_id) if pid else None
-        if got:
-            people[pid] = got
     if people:
         out['people'] = people
     for section, fn in (('encounters', _norm_encounter), ('clues', _norm_clue), ('clocks', _norm_clock),
@@ -1614,6 +1616,9 @@ def _settle(mp, notes):
     a move's needed clue is known by its mover. Caps lists the schema caps."""
     people, clues = mp['people'], mp['clues']
     for pid, person in people.items():
+        faction = mp['factions'].get(person.get('faction') or '')
+        if faction is not None and pid not in faction['members']:
+            faction['members'].append(pid)
         for cid, band in (person.get('knows') or {}).items():
             if cid in clues:
                 clues[cid].setdefault('known_by', {})
