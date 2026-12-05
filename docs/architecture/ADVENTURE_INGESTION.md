@@ -32,6 +32,25 @@ python3 -m runtime.kit_agent adventure status  --db kit.sqlite
 play reaches it (the loader hook), and that compile's `scene_ms` / `scene_bytes` land in
 the provenance sidecar. No host step between rooms.
 
+## Module Map (the book's world, attached once)
+
+A Module Map (`docs/rebuild/MODULE_MAP.md`) says, once per book, who is where, what they want and
+know, what sets them off, which clues open which ways, the clocks, and how the book ends. Attach it
+to a prepared book and every room compiled from then on carries it (`runtime/kit_module_map.py`):
+
+```sh
+python3 -m runtime.kit_agent adventure map --db kit.sqlite --module-map map.json
+# or with the preparation step itself:
+python3 -m runtime.kit_agent adventure ingest --db kit.sqlite --text-file adventure.txt --module-map map.json
+```
+
+The Map is checked against the pinned source (schema, every quote at its offset, every reference, every
+location projects and mounts) and kept at `<db>.adventure/module_map.json`, beside `source.txt` and
+`index.json`; rooms already compiled are overlaid. A Map pinned to another `book.source_sha256` is not
+used. In a Map room world response is on without `--world-response`, the per-room situation reading is
+skipped, the agenda, attitudes, learned claims and travelling threads follow the player between rooms
+(`state['book']`), and `status` reports `module: complete` once a book ending's condition holds.
+
 ## PDF text layer
 
 `runtime/kit_pdf.py` is stdlib only. It inflates Flate streams, reads text with positions

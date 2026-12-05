@@ -2994,7 +2994,7 @@ class RoomAdjudicator:
             return Resolution('check', ' '.join(facts[fact]['text'] for fact in details), events)
         if result['success']:
             text = claim.get('learned_text') or claim['truth']
-            events = [{'type': 'claim_learned', 'claim': claim_id, 'evidence': evidence}]
+            events = kit_claims.learned_events(self.source, state, claim_id, evidence)  # E2: + its way
             if claim.get('fact') and claim['fact'] not in state.get('known_facts', []):
                 events.append({'type': 'reveal_fact', 'fact': claim['fact'], 'evidence': evidence})
             events.append({'type': 'beat', 'tags': ['check'], 'evidence': evidence})
@@ -3257,8 +3257,8 @@ class RoomAdjudicator:
         if total >= dc:
             text = claim.get('learned_text') or claim['truth']
             return Resolution('knowledge', text,
-                              [{'type': 'claim_learned', 'claim': claim_id, 'evidence': evidence},
-                               {'type': 'beat', 'tags': ['knowledge'], 'evidence': evidence}])
+                              kit_claims.learned_events(self.source, state, claim_id, evidence) +  # E2
+                              [{'type': 'beat', 'tags': ['knowledge'], 'evidence': evidence}])
         return Resolution('knowledge', 'Nothing you know places it.',
                           [{'type': 'beat', 'tags': ['knowledge'], 'evidence': evidence}])
 
@@ -5106,7 +5106,9 @@ def turn_events(runtime, body, plan, turn_id, record=None):
         # The engine's sentence committed in place of Kit's narration: only what the engine
         # resolved commits; a held description it did not deliver stays owed.
         plan = {key: value for key, value in plan.items() if key not in ENGINE_LINE_DROPS}
-        body = {**body, 'held_description': None}
+        # Its agenda went with the plan: the engine's line advances nothing (an agenda room's
+        # fallback turn used to fail here, with "the decision needs agenda").
+        body = {**body, 'held_description': None, 'agenda_here': None}
     if plan.get('ask_player'):
         # A question to the player: the action is not resolved and nothing mechanical
         # commits; one rhythm beat keeps the pacing record honest.
@@ -5167,7 +5169,7 @@ def turn_events(runtime, body, plan, turn_id, record=None):
             }}, 'evidence': 'The outcome of this %s check is prepared for the roll.' % name})
     if plan.get('claims'):
         events += kit_claims.said_events(plan['claims'], turn_id, body.get('claims_here'),
-                                         runtime.load()[1])
+                                         runtime.load()[1], runtime.source())
     if body.get('agenda_here') is not None:
         reactors = kit_agenda.oddity_reactors(plan.get('pc_oddity'), runtime.source())
         ticks = kit_agenda.check_agenda(plan.get('agenda'), body['agenda_here'], runtime.source(),
@@ -5541,6 +5543,12 @@ def prepare_inputs(runtime, revision, state, action, resolution, use_memory, one
     # ("Is the dealer cheating me?") must not be answered from the brief's secrets.
     if not table_talk:
         planning_input['story_brief'] = kit_brief.brief(source, post_event_state)
+    if source.get('_module_map'):
+        # Private: once the book's ending condition holds, this packet says so (E3).
+        from . import kit_module_map
+        module = kit_module_map.packet_view(source, post_event_state)
+        if module:
+            planning_input['module'] = module
     standing = post_event_state.get('standing_check')
     if standing:
         # Private: an established result that holds while the PC keeps at it (Let It Ride).
@@ -6291,6 +6299,11 @@ def _declare_existing(runtime, adjudicator, body, plan):
     turns on her call. Resolved on the state after this turn's adjudicated events, with this
     adjudicator's dice. Every host path (bridge one-pass, staged, API) goes through here."""
     acts = kit_acts.check(plan, body)
+    # E6: a truth an actor who knows it tells this turn is not "still hidden" in the performance.
+    told = kit_claims.told_truths(plan.get('claims'), body.get('claims_here'), runtime.source())
+    if told:
+        claims = runtime.source().get('claims') or {}
+        body = {**body, 'told_facts': [claims[key]['fact'] for key in told if claims[key].get('fact')]}
     revision, _ = runtime.load()
     after = runtime.preview_state(revision, body['events'])
     sealed = {} if (acts or {}).get('handles') else sealed_terms(runtime.source(), after)
@@ -6673,7 +6686,7 @@ def hidden_fact_words(source, state, body=None):
     if not source:
         return []
     facts = source.get('facts') or {}
-    known = set(state.get('known_facts') or ())
+    known = set(state.get('known_facts') or ()) | set((body or {}).get('told_facts') or ())
     shown = [json.dumps((body or {}).get('public_view') or {}), (body or {}).get('action') or '']
     shown += [str(f.get('text') or '') for k, f in facts.items() if isinstance(f, dict) and (f.get('visible') or k in known)]
     seen = ' '.join(' '.join(_word_list(text)) for text in shown)
@@ -7992,7 +8005,9 @@ class KitChatBridge:
                 'compiler_limits': (situation_state.get('situation_identity') or {}).get('compiler_limits',[]),
                 'reading': situation_state['source_situation'],
                 'authority': 'Source quotations attested; inferred goals remain host interpretation, not published facts.'}
-        if self.world_response and not body.get('window_stage'):
+        # E5: a Module Map room has world response on by default (its people have checked
+        # goals); elsewhere it stays opt-in (--world-response).
+        if (self.world_response or self.runtime.source().get('_module_map')) and not body.get('window_stage'):
             revision, _ = self.runtime.load()
             after = self.runtime.preview_state(revision, body['events'])
             offered = kit_world_response.offer(self.runtime.source(), after, body)
@@ -8808,7 +8823,8 @@ def start_session(db, sheet_path=None, runtime=None, room=None, area=None, manif
         if compact:
             kit_telemetry.set_packet_mode(runtime.path, 'compact')
         bridge = KitChatBridge(runtime, RoomAdjudicator(), manifests=manifests, world_response=world_response)
-        if world_response and str(source.get('id', '')).startswith('adv-') and not source.get('_opening_verified'):
+        if world_response and str(source.get('id', '')).startswith('adv-') and not source.get('_opening_verified') \
+                and not source.get('_module_map'):  # a Map room needs no situation reading (I2)
             return bridge.prepare(one_pass=True, opening=True)
         prepared = bridge.prepare(opening=True, one_pass=True)
         turn = prepared['turn_id']

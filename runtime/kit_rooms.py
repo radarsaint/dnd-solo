@@ -52,7 +52,8 @@ STAGES = ('approach', 'first_look', 'explore', 'resolution')
 SESSION_KEYS = ('schema_version', 'kit', 'player_character', 'player_sheet', 'pc_state', 'roll_seed',
                 'elapsed_seconds', 'rooms', 'carried', 'scene_id', 'scenes_closed', 'memory_trimmed',
                 'pc_conditions', 'pc_condition_terms', 'campaign_log', 'pc_resources',
-                'sheet_import', 'long_rests', 'party', 'places', 'source_warnings')
+                'sheet_import', 'long_rests', 'party', 'places', 'source_warnings',
+                'book')  # book: a Module Map book's session-wide state (runtime/kit_module_map.py, E1)
 
 
 class RoomMountError(InvalidChange):
@@ -639,6 +640,11 @@ def mounted_state(old_source, state, new_source, area, ref):
         raise RoomMountError(ref, [f'room_link area {area!r} is not one of its areas'])
     from . import kit_scenes
     kit_scenes.leave_place(state, old_source.get('id'))
+    if old_source.get('_module_map') or new_source.get('_module_map'):
+        # E1: a Module Map book's agenda, attitudes, learned claims and travelling threads
+        # are the session's, not the room's: fold the room left into the session book.
+        from . import kit_module_map
+        kit_module_map.fold(old_source, state)
     sheet, carried, totals = fold_pc(old_source, state)
     rooms = copy.deepcopy(state.get('rooms') or {})
     left = {key: copy.deepcopy(value) for key, value in state.items() if key not in SESSION_KEYS}
@@ -689,4 +695,8 @@ def mounted_state(old_source, state, new_source, area, ref):
     new['rooms'] = rooms
     from . import kit_save  # local: kit_save reads this module
     kit_save.fold_room_exit(old_source, state, new)  # the room file is gone once the next one mounts
+    if new_source.get('_module_map'):
+        # E1: the session book, scoped to what this room carries (its actors, claims, clocks).
+        from . import kit_module_map
+        kit_module_map.project(new_source, new)
     return new
