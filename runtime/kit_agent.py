@@ -8280,9 +8280,9 @@ class KitChatBridge:
                     'in layers; nothing to rehydrate. Prepare the action again with a new turn_id.')
             return {'turn_id': turn_id, 'packet': packet}
         variant = timing.get('performance_variant') or DEFAULT_BRIDGE_VARIANT
-        session = {'performance_variant': variant, 'instructions': one_pass_instructions(variant, stable=True),
-                   'schema': PACKET_SCHEMA, 'performance_limits': performance_limits(),
-                   'host_retry': HOST_RETRY_NOTE,
+        # The same session body the one-pass packet sends (_stage): the host contract.
+        session = {'performance_variant': variant, 'instructions': kit_decision.HOST_INSTRUCTIONS,
+                   'schema': kit_decision.HOST_SCHEMA, 'host_retry': kit_decision.HOST_RETRY,
                    'personality_core': personality_core_text(source=self.runtime.source())}
         _, state = self.runtime.load()
         if state.get('player_sheet'):
