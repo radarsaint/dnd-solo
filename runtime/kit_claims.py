@@ -404,11 +404,46 @@ def check_claims(items, packet, source, state):
                     f'A {item["stance"]} needs a why that cites {speaker}\'s want')
 
 
-def said_events(items, turn_id, packet, state):
-    """Public history with a private stance, so a lie can be caught later."""
+def told_truths(items, packet, source):
+    """Claim ids a decision has an actor who knows them tell as the truth (E6)."""
+    out = []
+    for item in items or ():
+        if not isinstance(item, dict):
+            continue
+        entry = ((packet or {}).get('claims') or {}).get(item.get('claim')) or {}
+        if item.get('stance') == 'truth' and item.get('claim') in ((source or {}).get('claims') or {}) and \
+                (entry.get('npc_bands') or {}).get(item.get('speaker')) == 'knows' and item['claim'] not in out:
+            out.append(item['claim'])
+    return out
+
+
+def learned_events(source, state, claim_id, evidence, reveal_fact=False):
+    """The events for the player character learning ``claim_id``: claim_learned, and, when the
+    claim reveals a way (``reveals_exit``), reveal_exit for that way from here (E2): a secret
+    door that is found can be used. ``reveal_fact``: its fact here is revealed too (a truth
+    told in conversation, E6; a passed check reveals it at its own call site)."""
+    events = [{'type': 'claim_learned', 'claim': claim_id, 'evidence': evidence}]
+    claim = ((source or {}).get('claims') or {}).get(claim_id) or {}
+    fact = ((source or {}).get('facts') or {}).get(claim.get('fact') or '')
+    if reveal_fact and fact and fact.get('area') == (state or {}).get('area') and \
+            claim['fact'] not in ((state or {}).get('known_facts') or ()):
+        events.append({'type': 'reveal_fact', 'fact': claim['fact'], 'evidence': evidence})
+    way = claim.get('reveals_exit')
+    edge = ((source or {}).get('exits') or {}).get(way) if isinstance(way, str) else None
+    if edge and way not in ((state or {}).get('known_exits') or ()) and \
+            (state or {}).get('area') in (edge.get('areas') or ()):
+        events.append({'type': 'reveal_exit', 'exit': way,
+                       'evidence': f'{evidence} Learning it reveals the way {way}.'})
+    return events
+
+
+def said_events(items, turn_id, packet, state, source=None):
+    """Public history with a private stance, so a lie can be caught later. A truth told by an
+    actor who knows the claim is learned by the player character (E6), as a passed check is."""
     events = []
     actors = state.get('actors') or {}
     sheet = pc_sheet.sheet_now(state)
+    told = set()
     for item in items or ():
         if item['stance'] == 'silence' or (item['speaker'] in ('narrator', 'kit') and item['claim'] != 'new'):
             continue
@@ -422,6 +457,13 @@ def said_events(items, turn_id, packet, state):
                              'holder': item['holder']}
         events.append({'type': 'claim_said', 'said': record,
                        'evidence': f'Claim said with turn {turn_id}.'})
+        entry = ((packet or {}).get('claims') or {}).get(item['claim']) or {}
+        if source is not None and item['speaker'] in actors and item['claim'] not in told and \
+                item['claim'] in told_truths([item], packet, source) and entry.get('pc_band') != 'learned':
+            told.add(item['claim'])
+            events += learned_events(source, state, item['claim'],
+                                     f'{item["speaker"]} told the player character the truth of '
+                                     f'{item["claim"]} on turn {turn_id}.', reveal_fact=True)
     return events
 
 

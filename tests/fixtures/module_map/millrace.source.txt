@@ -1,0 +1,39 @@
+Chapter 1: The Millrace Toll
+
+This short adventure is original synthetic example text written for Kit's Module Map contract. It is not from any published book.
+
+1. Mill Bridge
+> A plank footbridge crosses a fast millrace. An iron chain hangs across the far end, and a lantern burns in a toll booth no bigger than a wardrobe.
+> Beyond the chain, a mill wheel turns in the dark.
+Brannoc Vey, a tired toll keeper, sits in the booth. He asks two copper of anyone who crosses.
+The miller's sister pays Brannoc to turn back anyone who asks about the abbey grain. He hates the work and will admit it to anyone who pays his toll twice.
+The bridge leads to area 2. A muddy path along the race runs down to area 4.
+
+2. Mill Yard
+> Grain sacks are stacked against a cart with a broken axle. A mastiff on a long chain watches the gate.
+Two thugs load sacks onto the cart by lantern light. They attack anyone who opens the cart.
+The cart has a false bottom. A DC 13 Wisdom (Perception) check spots the second floor, and the sacks hidden beneath it are stamped with the abbey seal.
+When a fight starts here, one thug runs to warn the miller's sister in area 3 and comes back 2 rounds later.
+A door leads into the mill at area 3. The gate leads back to area 1.
+
+3. Grinding Floor
+> Two millstones grind on nothing, filling the room with a dry rumble. Flour hangs in the lamplight like smoke.
+Ilsa Marrow, the miller's sister, keeps watch from the stair. She sold the abbey grain to a river trader, and she wants strangers gone before the barge leaves at dawn.
+If anyone mentions the abbey, she calls for the thugs in area 2.
+A secret trapdoor under the loose floorboards drops to area 4. The door back to the yard leads to area 2.
+
+4. Sluice Cellar
+> Cold spray fills a stone cellar where the millrace pours through a sluice. A flat barge loaded with sacks strains at its rope.
+A sluice eel (see the Sluice Eel stat block) hides under the barge and strikes at anyone who wades into the water.
+The barge slips its rope and leaves on the morning current at dawn. If it leaves, the abbey grain is lost.
+If the characters return the grain to the abbey, the abbot pays them 20 gp.
+A ladder climbs to area 3. The muddy path leads back up to area 1.
+
+Appendix: Creatures
+
+Sluice Eel
+Large beast
+Armor Class 13
+Hit Points 26 (4d10 + 4)
+Speed 0 ft., swim 40 ft.
+Bite. Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 8 (1d10 + 3) piercing damage.

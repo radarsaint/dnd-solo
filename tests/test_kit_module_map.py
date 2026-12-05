@@ -1,0 +1,273 @@
+"""The Module Map overlay and the world across rooms (runtime/kit_module_map.py; W2-WORLD).
+
+Synthetic fixture only: tests/fixtures/module_map/millrace.* is original example text written
+for the Module Map contract (docs/rebuild/MODULE_MAP.md), not a published book.
+"""
+import copy
+import io
+import json
+import shutil
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+
+from runtime import kit_adventure, kit_claims, kit_lifecycle, kit_module_map, kit_rooms, kit_skim, kit_situation
+from runtime.state_context import Runtime
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURE = ROOT / 'tests' / 'fixtures' / 'module_map'
+MAP = FIXTURE / 'millrace.map.json'
+SOURCE = (FIXTURE / 'millrace.source.txt').read_text(encoding='utf-8')
+SHEET = ROOT / 'tests' / 'fixtures' / 'characters' / 'nik.json'
+
+
+def ev(kind, **fields):
+    return dict(type=kind, evidence='test', **fields)
+
+
+class Book(unittest.TestCase):
+    """A prepared book with its Map attached, and a play session on it."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.db = Path(self.tmp) / 'kit.sqlite'
+        kit_adventure.import_adventure(self.db, text=SOURCE)
+        kit_adventure.compile_location(self.db, '1', neighbours=False)  # compiled before the Map
+        self.report = kit_module_map.install(self.db, MAP)
+        self.rooms = {}
+        for loc in '1234':
+            path = kit_adventure.room_file(self.db, loc)
+            if not path.is_file():
+                kit_adventure.compile_location(self.db, loc, neighbours=False)  # compiled after
+            self.rooms[loc] = path
+        self.runtime = None
+
+    def tearDown(self):
+        if self.runtime is not None:
+            self.runtime.close()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def room(self, loc):
+        return kit_rooms.load_room(str(self.rooms[loc]))  # the loader's own mount check
+
+    def play(self, loc='1'):
+        self.runtime = Runtime(str(Path(self.tmp) / 'play.sqlite'))
+        self.runtime.initialize(self.room(loc), 'here', room_path=str(self.rooms[loc]))
+        return self.runtime
+
+    def commit(self, *events):
+        revision, _ = self.runtime.load()
+        self.runtime.commit('t%d' % revision, revision, list(events))
+        return self.runtime.load()[1]
+
+
+class Overlay(Book):
+    def test_the_map_checks_clean_and_a_moved_quote_is_refused(self):
+        doc = json.loads(MAP.read_text(encoding='utf-8'))
+        self.assertEqual(kit_module_map.check(doc, SOURCE), [])
+        bad = copy.deepcopy(doc)
+        bad['people']['brannoc_vey']['presence']['offset'] += 3
+        self.assertTrue(any('not at its offset' in p for p in kit_module_map.check(bad, SOURCE)))
+        bad = copy.deepcopy(doc)
+        bad['book']['source_sha256'] = '0' * 64
+        self.assertTrue(kit_module_map.check(bad, SOURCE))
+
+    def test_every_room_carries_the_map_and_mounts(self):
+        self.assertEqual(self.report['overlaid'], ['1'])  # compiled before: overlaid in place
+        for loc in '1234':
+            room = self.room(loc)
+            self.assertEqual(room['_module_map']['location'], loc)
+        one = self.room('1')
+        keeper = one['actors']['brannoc_vey']
+        self.assertEqual(keeper['immediate_goal'], 'turn back anyone who asks about the abbey grain')
+        self.assertEqual(keeper['goal_authority'], 'source')
+        self.assertIn('ask_toll', one['agenda']['agents']['brannoc_vey']['moves'])
+        self.assertEqual(one['story']['here']['hooks'][0]['id'], 'toll')
+        self.assertIn('sister_pays_brannoc', one['claims'])
+
+    def test_a_book_trigger_starts_a_fight_and_is_never_deferred(self):
+        yard = self.room('2')
+        (trigger,) = yard['triggers']
+        self.assertEqual(trigger['id'], 'cart_fight')
+        self.assertTrue(trigger['starts_combat'])
+        self.assertNotIn('_deferred', trigger)
+        self.assertEqual(trigger['actors'], ['thug_1', 'thug_2'])
+        self.assertEqual(yard['_timed_procedures'][0]['kind'], 'warn_and_return')
+        self.assertEqual(self.room('3')['claims']['trapdoor_to_cellar']['reveals_exit'], 'way_4')
+
+    def test_a_map_pinned_to_another_source_is_not_used(self):
+        self.assertIsNotNone(kit_module_map.load_for(self.db, self.room('1')['_module_map']['source_sha256']))
+        self.assertIsNone(kit_module_map.load_for(self.db, 'f' * 64))
+
+    def test_a_bad_map_is_refused_and_nothing_is_written(self):
+        doc = json.loads(MAP.read_text(encoding='utf-8'))
+        doc['people']['thug']['location'] = '9'
+        path = kit_module_map.map_path(self.db)
+        before = path.read_text(encoding='utf-8')
+        with self.assertRaises(kit_module_map.MapError) as caught:
+            kit_module_map.install(self.db, doc)
+        self.assertTrue(any("unknown location '9'" in p for p in caught.exception.problems))
+        self.assertEqual(path.read_text(encoding='utf-8'), before)
+
+    def test_the_cli_attaches_a_map(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = kit_adventure.main(['map', '--db', str(self.db), '--module-map', str(MAP)])
+        self.assertEqual(code, 0)
+        result = json.loads(out.getvalue())
+        self.assertEqual(result['stage'], 'module_map_attached')
+        self.assertEqual(sorted(result['recompiled']), ['1', '2', '3', '4'])  # re-attach: compiled fresh
+        self.assertIn('_module_map', self.room('2'))
+
+    def test_map_rooms_skip_the_situation_reading_and_the_skim_prune(self):
+        runtime = self.play('2')
+        self.assertIsNone(kit_situation.prepare(runtime, 'I look around.', 'turn-1'))
+        path = Path(self.tmp) / 'stamped.json'
+        path.write_text(json.dumps(self.room('2')), encoding='utf-8')
+        kit_skim._stamp_beat(str(path), {'place_noun': 'yard', 'people': [], 'source_verified': True})
+        stamped = json.loads(path.read_text(encoding='utf-8'))
+        self.assertEqual(stamped['actors'], self.room('2')['actors'])
+        self.assertEqual(stamped['triggers'], self.room('2')['triggers'])
+        self.assertEqual(stamped['_opening_place'], 'yard')
+
+
+class WorldAcrossRooms(Book):
+    """E1: the book's live state follows the player; each room sees only what it carries."""
+
+    def test_clocks_attitudes_and_threads_cross_rooms_and_come_back(self):
+        self.play('1')
+        self.commit(ev('agenda_turn', acted=['mill_gang'], ticks={'barge_departure': 2}),
+                    ev('attitude_shift', cause='a kind word', shifts=[
+                        {'actor': 'brannoc_vey', 'from': 'indifferent', 'to': 'friendly'}]),
+                    ev('open_threads', plant=[
+                        {'id': 'wheel', 'hint': 'The wheel squeals now and then, as if something jams it.'},
+                        {'id': 'paymaster', 'hint': "The miller's sister pays him; he flinched at the mill."}],
+                       close=[], turn_id='t'))
+        state = self.commit(ev('move', exit='way_2'))  # into the yard: another room file
+        self.assertEqual(self.runtime.source()['id'], self.room('2')['id'])
+        self.assertEqual(state['agenda']['clocks']['barge_departure'], 2)
+        self.assertNotIn('brannoc_vey', state.get('attitudes') or {})  # not in this room
+        self.assertEqual(state['book']['attitudes']['brannoc_vey']['level'], 'friendly')
+        self.assertIn('wheel', state['open_threads'])
+        self.assertNotIn('paymaster', state['open_threads'])  # names an unrevealed secret of room 1
+        self.commit(ev('move', exit='way_1'))  # into the yard proper
+        state = self.commit(ev('agenda_turn', acted=['mill_gang'], ticks={'barge_departure': 1}))
+        state = self.commit(ev('move', exit='way_1'))  # back to the bridge
+        self.assertEqual(self.runtime.source()['id'], self.room('1')['id'])
+        self.assertEqual(state['attitudes']['brannoc_vey']['level'], 'friendly')
+        self.assertEqual(state['agenda']['clocks']['barge_departure'], 3)  # not room 1's old 2
+        self.assertEqual(set(state['open_threads']), {'wheel', 'paymaster'})
+        self.assertEqual(state['book']['visited'], ['1', '2'])
+
+    def test_a_learned_claim_reaches_only_rooms_that_carry_it(self):
+        self.play('1')
+        self.commit(ev('claim_learned', claim='sister_pays_brannoc'))
+        state = self.commit(ev('move', exit='way_2'))
+        self.assertNotIn('sister_pays_brannoc', (state.get('claims') or {}).get('learned') or ())
+        self.assertIn('sister_pays_brannoc', state['book']['learned'])
+        self.commit(ev('move', exit='way_1'))
+        state = self.commit(ev('move', exit='way_3'))  # the grinding floor carries the claim
+        self.assertIn('sister_pays_brannoc', state['claims']['learned'])
+
+
+class SecretWays(Book):
+    """E2: learning a claim that reveals an exit makes the way known, and it can be taken."""
+
+    def test_finding_the_trapdoor_opens_the_way_down(self):
+        self.play('3')
+        _, state = self.runtime.load()
+        self.assertNotIn('way_4', state['known_exits'])
+        events = kit_claims.learned_events(self.runtime.source(), state, 'trapdoor_to_cellar', 'test')
+        self.assertEqual([e['type'] for e in events], ['claim_learned', 'reveal_exit'])
+        state = self.commit(*events)
+        self.assertIn('way_4', state['known_exits'])
+        self.commit(ev('move', exit='way_4'))
+        self.assertEqual(self.runtime.source()['id'], self.room('4')['id'])
+
+    def test_a_claim_with_no_way_reveals_nothing_more(self):
+        self.play('2')
+        _, state = self.runtime.load()
+        events = kit_claims.learned_events(self.runtime.source(), state, 'abbey_grain_in_cart', 'test')
+        self.assertEqual([e['type'] for e in events], ['claim_learned'])
+
+
+class ToldTruths(Book):
+    """E6: an actor who knows a claim and tells it as the truth: the player has learned it."""
+
+    def items(self, speaker, stance, claim='sister_pays_brannoc'):
+        return [{'claim': claim, 'about': 'x:y/z', 'truth': 't', 'roots': [speaker], 'holder': speaker,
+                 'speaker': speaker, 'stance': stance, 'version': 'He says who pays him.', 'why': 'He hates the work.'}]
+
+    def test_a_truth_from_a_knower_is_learned_and_a_lie_is_not(self):
+        self.play('1')
+        source, (_, state) = self.runtime.source(), self.runtime.load()
+        packet = kit_claims.claims_here(source, state, None)
+        told = kit_claims.said_events(self.items('brannoc_vey', 'truth'), 'turn', packet, state, source)
+        self.assertEqual([e['type'] for e in told], ['claim_said', 'claim_learned', 'reveal_fact'])
+        lied = kit_claims.said_events(self.items('brannoc_vey', 'lie'), 'turn', packet, state, source)
+        self.assertEqual([e['type'] for e in lied], ['claim_said'])
+        state = self.commit(*told)
+        self.assertIn('sister_pays_brannoc', state['claims']['learned'])
+
+    def test_someone_who_only_guesses_teaches_nothing(self):
+        self.play('2')
+        source, (_, state) = self.runtime.source(), self.runtime.load()
+        packet = kit_claims.claims_here(source, state, None)
+        self.assertEqual(packet['claims']['abbey_grain_in_cart']['npc_bands']['mastiff'], 'close')
+        said = kit_claims.said_events(self.items('mastiff', 'truth', 'abbey_grain_in_cart'), 'turn', packet,
+                                      state, source)
+        self.assertEqual([e['type'] for e in said], ['claim_said'])
+
+
+class Endings(Book):
+    """E3: the book's ending is detected over session state; the packet and status say so."""
+
+    def test_the_clock_filling_ends_the_module(self):
+        self.play('1')
+        state = self.commit(ev('agenda_turn', acted=['mill_gang'], ticks={'barge_departure': 5}))
+        self.assertIsNone(state['book']['ending'])
+        self.assertIsNone(kit_module_map.packet_view(self.runtime.source(), state))
+        self.assertEqual(kit_lifecycle.status(str(self.runtime.path))['module']['status'], 'in_progress')
+        state = self.commit(ev('agenda_turn', acted=['mill_gang'], ticks={'barge_departure': 1}))
+        self.assertEqual(state['book']['ending']['id'], 'barge_gone')
+        view = kit_module_map.packet_view(self.runtime.source(), state)
+        self.assertTrue(view['complete'])
+        self.assertIn('If it leaves, the abbey grain is lost.', view['rule'])
+        module = kit_lifecycle.status(str(self.runtime.path))['module']
+        self.assertEqual((module['status'], module['ending'], module['kind']), ('complete', 'barge_gone', 'failure'))
+
+    def test_book_conditions_hold_over_the_whole_session(self):
+        self.play('1')
+        source = self.runtime.source()
+        _, state = self.runtime.load()
+        holds = lambda cond, s: kit_module_map.holds(cond, source, s)
+        self.assertTrue(holds({'location_reached': '1'}, state))
+        self.assertFalse(holds({'location_reached': '4'}, state))
+        state = dict(state, book=dict(state.get('book') or {}, learned=['trapdoor_to_cellar'], visited=['1', '4']))
+        self.assertTrue(holds({'clue_learned': 'trapdoor_to_cellar'}, state))
+        self.assertTrue(holds({'all': [{'location_reached': '4'}, {'clue_learned': 'trapdoor_to_cellar'}]}, state))
+        self.assertFalse(holds({'judged': 'If the characters return the grain to the abbey'}, state))
+        self.assertFalse(holds({'any': [{'judged': 'x'}, {'location_reached': '3'}]}, state))
+
+
+class WorldResponseOn(Book):
+    """E5: in a Map room world response is offered with no flag, and no situation stage runs."""
+
+    def test_map_rooms_offer_world_response_by_default(self):
+        from runtime.kit_agent import KitChatBridge, RoomAdjudicator, start_session
+        session = str(Path(self.tmp) / 'session.sqlite')
+        opened = start_session(session, str(SHEET), room=str(self.rooms['1']))
+        self.assertTrue(opened.get('committed'))
+        self.runtime = Runtime(session)
+        for flag in (False, True):
+            bridge = KitChatBridge(self.runtime, RoomAdjudicator(), world_response=flag)
+            packet = bridge.prepare('I walk up to the toll booth.', one_pass=True)
+            self.assertEqual(packet['stage'], 'one_pass')  # no situation_required stage
+            offered = packet['input']['private']['world_response']['actors']
+            self.assertEqual(offered['brannoc_vey']['goal_authority'], 'source')
+            bridge.abandon(packet['turn_id'])
+
+
+if __name__ == '__main__':
+    unittest.main()
