@@ -52,8 +52,7 @@ engine, move reader, PDF reader, personality core.
 | a68b921 | 5 | Slim turn contract: decision has 8 optional keys (engine fills the rest); only secrecy/agency/mechanics reject; style misses return as `notes`; `Fix:` names the failing field; play card is play-only and its examples are tested; landing text moved to `docs/LANDING_CARD.md`; opening packet ~30 KB | `runtime/kit_agent.py`, `docs/PLAY_CARD.md`, `docs/LANDING_CARD.md`, `docs/TURN_CONTRACT.md`, `tests/test_slim_contract.py` | W2-SLIM |
 | 09515a7 | 5 | Brendon's "never make Brendon the punchline" rule restored to a HARD rejection (respect, not style; one retry) | `runtime/kit_agent.py`, `tests/test_kit_about_brendon.py` | — |
 
-In progress on its own branch (not merged yet): `rebuild/open` — a Map start place with no boxed read-aloud opens
-(host narrates from the place + Map); front matter is never offered as a start (W3-OPEN).
+| a5a97c9 | 1,5 | Map opening: a Map start place with no boxed read-aloud opens (host narrates from the place + Map); front matter/cover art is never offered as a start | `runtime/kit_agent.py`, `runtime/kit_map_prep.py` | W3-OPEN |
 
 ## 5. Decisions (Brendon / PM)
 
@@ -80,29 +79,29 @@ In progress on its own branch (not merged yet): `rebuild/open` — a Map start p
 ## 7. Status and known issues (update as runs land)
 
 - Example book (The Millrace Toll, 4 places): played to its ending through the CLI (W2-WORLD).
-- Synthetic Book B speedrun (W3-RUN-B): NOT finished. Map built and accepted in 148 s, but one Map room (the only
-  way out of the start) failed to build while prep still reported "playable" → PC stuck. 55% first-try acceptance
-  on that run.
-- Harness bug: marks the ending reached when all scripted steps are recorded; it must require Kit's
-  `module: complete`.
-- Engine gaps still open: NPCs can't move between rooms (E4); saves don't keep book-wide Map state; endings that
-  are Kit's judgment are not auto-detected; the move reader misreads some phrasings; some normal-turn packets are
-  2.6–4.3 KB (target ≤3 KB).
-- Books A and C speedruns and the Mad Mage opening fix are running; Mad Mage floor-one answer key is being built
-  (private) and will be independently reviewed before use.
+- First honest speedruns of the three synthetic books from their PDFs (W3-RUN-A/B/C, host = Claude Opus): **none
+  finished honestly** (the harness wrongly said the ending was reached). Setup 148–237 s (cap 180 s); first-try
+  acceptance 29–57%. Shared root causes, now being fixed on two branches:
+  - `rebuild/fix-turn` (W4-FIX-TURN): `complete` rebuilds event text differently from `prepare` ("room" vs place
+    name, curly vs straight quotes) so honest talk turns are refused; a 2nd rejection can leave the player with
+    nothing; names the player has already seen are refused as leaks; roll answers bind to the wrong scene;
+    harness ending check.
+  - `rebuild/fix-world` (W4-FIX-WORLD): moving to Map places doesn't work (move reader ignores Map exits; PC lands
+    in a placeholder "Outside"); a Map place can fail to build while prep says playable; Map clues/secret exits
+    ignore rolls; no clocks/timed events; move reader misreads talk/stealth as movement; prep friction (skim vs
+    map-plan; DM-only box marked visible; raw DM text in "what the PC perceives" on unboxed books).
+- Mad Mage (private): opens at the Map's start, host-narrated (W3-OPEN). Floor-one answer key being built
+  privately; it will be independently reviewed before use.
+- Still open after the fix wave: NPC cross-room movement (E4); saves keeping book-wide Map state; Kit-judgment
+  endings; Python 3.8 run of the suite (only 3.13 here).
 
 ## 8. Open tasks Codex can take (bounded; one PR-sized change each; stop before merge)
 
 1. **Review** each merge in §4 against its report: correctness, Python 3.8 compatibility (run the suite under a
    real 3.8 if available — not done yet), secrecy/agency regressions. Report findings; don't refactor.
-2. **Harness ending check:** `speedrun report` must count the ending only when Kit's status says the module is
-   complete. Add a test.
-3. **Prep must prove playability:** `map-status` says "playable" only if every Map place reachable from the start
-   compiles into a room; otherwise name the failing place and why. Add a synthetic test that reproduces Book B's
-   failure.
-4. **Saves keep book-wide Map state** (agendas, attitudes, learned claims, threads, clocks) through
+2. **Saves keep book-wide Map state** (agendas, attitudes, learned claims, threads, clocks) through
    `kit_save`/`kit_resume`.
-5. **Cross-room NPC movement (E4)** per `docs/rebuild/MODULE_MAP.md` §B.5.
+3. **Cross-room NPC movement (E4)** per `docs/rebuild/MODULE_MAP.md` §B.5.
 
 Rules for any agent: read `/docs/rebuild/HANDOFF.md` (this file) first; no published book text, names or page refs
 in code/tests/logs/repo; fix missing data or missing engine steps, never by adding validators or play-card rules;
