@@ -90,8 +90,8 @@ Open these only when `HOST_INSTRUCTIONS.md`, the GPT instructions, a runtime mes
 - `docs/architecture/MANIFESTS.md`: session and room manifests, hash echo, `rehydrate`
 - `docs/architecture/ROOM_LOADER.md`: legacy room-loading reference
 - `docs/architecture/HOST_TIMING.md`: turn timing stamps
-- `docs/architecture/kit-claims-knowers.md` and `docs/GPT_HANDOFF_CLAIMS.md`: who knows what
-- `docs/architecture/kit-agendas.md` and `docs/GPT_HANDOFF_AGENDAS.md`: what NPCs want and when they act
+- `docs/architecture/kit-claims-knowers.md`: who knows what
+- `docs/architecture/kit-agendas.md`: what NPCs want and when they act
 - `docs/architecture/kit-expression-gap.md`: how speech is checked
 - `docs/architecture/KIT_VISUAL_STYLE_SPEC.md`: house visual language and generation rules; load when Kit is asked to create new campaign art
 <!-- reference:end -->

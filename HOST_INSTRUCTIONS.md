@@ -119,7 +119,7 @@ The `kit.sqlite` examples below and in the play loop are placeholders for the on
 - `docs/HOST_GUIDE.md`: the bridge procedure, commands, and retries for live play.
 - `docs/voice/*.md`: Brendon's distilled table voice, loaded into the personality core each turn (6 KB cap; `prepare` warns via `voice_warning` if a file is skipped).
 - Running plan: the decision may carry `plan` (up to 5 private beats). `prepare` shows it back as `kit_plan` in the private input only; never say it to the player.
-- `docs/architecture/kit-claims-knowers.md` and `docs/GPT_HANDOFF_CLAIMS.md`: who knows what, and checks.
-- `docs/architecture/kit-agendas.md` and `docs/GPT_HANDOFF_AGENDAS.md`: what NPCs want and when they act.
+- `docs/architecture/kit-claims-knowers.md`: who knows what, and checks.
+- `docs/architecture/kit-agendas.md`: what NPCs want and when they act.
 - To share Kit with friends as a ChatGPT custom GPT, see `docs/CUSTOM_GPT_SETUP.md`.
 
