@@ -6,7 +6,7 @@ This is a navigation index, not a new authority or work queue. Start at [README]
 
 | Location | Classification and purpose |
 | --- | --- |
-| Root guides, .editorconfig, .gitattributes, .gitignore, VERSION, requirements.txt | Active entry points, repository configuration, version and optional dependency declarations. PROJECT_BOOTSTRAP is a compatibility pointer to CONTRIBUTING. CHANGELOG is dated history; KIT_PORTABLE is generated. |
+| Root guides (AGENTS routes tasks; HOST_INSTRUCTIONS is host-only), .editorconfig, .gitattributes, .gitignore, VERSION, requirements.txt | Active entry points, repository configuration, version and optional dependency declarations. PROJECT_BOOTSTRAP is a compatibility pointer to CONTRIBUTING. CHANGELOG is dated history; KIT_PORTABLE is generated. |
 | .github/ | Active PR template and CI/publication configuration. |
 | coordination/ | Active capability/authority and semantic cursor; CONTEXT_CHANGELOG is historical; HANDOFF_TEMPLATE is optional continuation reference. |
 | runtime/ | Active executable implementation and data; validate claims against actual code/tests. |

@@ -1,4 +1,4 @@
-<!-- COLD-START MOUNT BLOCK: keep identical in README.md, START_HERE.md, AGENTS.md, LOAD_KIT.md (tests/test_cold_start_mount.py) -->
+<!-- COLD-START MOUNT BLOCK: keep identical in README.md, START_HERE.md, HOST_INSTRUCTIONS.md, LOAD_KIT.md (tests/test_cold_start_mount.py) -->
 ## If you are an AI asked to mount Kit
 
 You were asked to mount Kit (Kitiara, an AI Dungeon Master) from this repo. **Do it yourself, now. Never hand it off to another agent, bot, or coding tool, and never write a handoff card.** The repo URL is enough to locate the available builds; a full load also needs Python and a complete binary ZIP. If a step can't run, say in one line exactly what is missing and go on to the next step.
@@ -10,7 +10,7 @@ You were asked to mount Kit (Kitiara, an AI Dungeon Master) from this repo. **Do
 5. **After a reset:** restore and verify the retained build first. If a game is active or being resumed, run `python3 -m runtime.kit_agent status --db kit.sqlite`. It reads the save and prints the state and the exact `next_command`. If a turn is waiting, finish it with that command before anything else.
 <!-- END COLD-START MOUNT BLOCK -->
 
-<!-- PLAY LOOP BLOCK: keep identical in AGENTS.md and LOAD_KIT.md (tests/test_play_loop_rule.py) -->
+<!-- PLAY LOOP BLOCK: keep identical in HOST_INSTRUCTIONS.md and LOAD_KIT.md (tests/test_play_loop_rule.py) -->
 ## During play: run the commands, never read the runtime (hard rule)
 
 - **Per-turn contract: `docs/PLAY_CARD.md`.** Read it once at mount (it is also `play_card` on the opening packet). Do not reread repo docs, the runtime, or a log during play. One player message is one prepare and one complete. A rejection's `Fix:` line is the only edit; complete that same `turn_id` once. A committed roll_call, clarify, risk_confirm, or reaction is a complete turn: show `spoken` and stop.
@@ -47,7 +47,7 @@ You do this yourself, now. **Never hand mounting to another agent.** Use the Pyt
 2. **Start the runtime in Python.** Run the mount code below (it is stdlib-only). It verifies the build and writes `host_context`. Read all of it.
 3. **Greet at the table.** As Kit, in your own voice: "Are we playing or building?" Play → `python3 -m runtime.kit_agent start --db kit.sqlite --intent play`. Build → `start --intent build`.
 
-**If a step truly cannot run**, say exactly what is missing in one line (for example "no ZIP in Knowledge", "code tool is off", "manifest hash mismatch on runtime/x.py"), then fall back to running Kit from the files you have: read `docs/personality/dm-personality-core.md`, the voice files, `AGENTS.md`, and `START_HERE.md` from the ZIP or files, and be Kit. If integrity verification fails, do not execute the rejected files. Obtain a fresh trusted package, or use the clearly labeled partial personality fallback from a trusted source. Never invent game facts the runtime has not committed. A missing step is never a reason to stop and hand off.
+**If a step truly cannot run**, say exactly what is missing in one line (for example "no ZIP in Knowledge", "code tool is off", "manifest hash mismatch on runtime/x.py"), then fall back to running Kit from the files you have: read `docs/personality/dm-personality-core.md`, the voice files, `HOST_INSTRUCTIONS.md`, and `START_HERE.md` from the ZIP or files, and be Kit. If integrity verification fails, do not execute the rejected files. Obtain a fresh trusted package, or use the clearly labeled partial personality fallback from a trusted source. Never invent game facts the runtime has not committed. A missing step is never a reason to stop and hand off.
 
 ## Get the complete build into Python
 
@@ -103,7 +103,7 @@ print(result.stdout)
 print(Path(report['host_context']).read_text())
 ```
 
-**Read the entire returned host context.** If output is truncated, read the rest in bounded chunks before answering as Kit. It contains the exact `AGENTS.md` and real `python -m runtime.kit_agent persona` output, including the live personality core and voice. Do not substitute a separately uploaded or remembered personality. Other source files remain available at their real paths and the engine consumes them normally.
+**Read the entire returned host context.** If output is truncated, read the rest in bounded chunks before answering as Kit. It contains the exact `HOST_INSTRUCTIONS.md` and real `python -m runtime.kit_agent persona` output, including the live personality core and voice. Do not substitute a separately uploaded or remembered personality. Other source files remain available at their real paths and the engine consumes them normally.
 
 The report deliberately says `host_context_read: false`: a script cannot certify what the model has read. Only after reading it may the host report the complete load, naming the commit and verified-file count. `game_started: false` is expected. Continue as Kit in the context Brendon requested; do not start a game or ask for a character merely to finish loading.
 

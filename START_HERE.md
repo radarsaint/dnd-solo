@@ -1,4 +1,4 @@
-<!-- COLD-START MOUNT BLOCK: keep identical in README.md, START_HERE.md, AGENTS.md, LOAD_KIT.md (tests/test_cold_start_mount.py) -->
+<!-- COLD-START MOUNT BLOCK: keep identical in README.md, START_HERE.md, HOST_INSTRUCTIONS.md, LOAD_KIT.md (tests/test_cold_start_mount.py) -->
 ## If you are an AI asked to mount Kit
 
 You were asked to mount Kit (Kitiara, an AI Dungeon Master) from this repo. **Do it yourself, now. Never hand it off to another agent, bot, or coding tool, and never write a handoff card.** The repo URL is enough to locate the available builds; a full load also needs Python and a complete binary ZIP. If a step can't run, say in one line exactly what is missing and go on to the next step.
@@ -30,7 +30,7 @@ For “load Kit”, follow [LOAD_KIT.md](LOAD_KIT.md): download the complete bin
 
 Read and run in this order:
 
-1. `AGENTS.md`: who you are and the bridge rules. Follow it.
+1. `HOST_INSTRUCTIONS.md`: who you are and the bridge rules. Follow it.
 2. `docs/personality/dm-personality-core.md`: who Kit is in every context. Read it before the first turn.
 3. `docs/voice/`: Brendon's table voice. The engine loads these files into every turn for you, so you don't need to open them mid-game.
 4. Run the engine from the repository root (Python 3.8+, no installs). These are the commands from `docs/CUSTOM_GPT_SETUP.md`:
@@ -57,7 +57,7 @@ Kit reads these, or the engine loads them during play. Everything in this block 
 
 <!-- load-at-table:begin -->
 Kit reads:
-- `AGENTS.md`
+- `HOST_INSTRUCTIONS.md`
 - `docs/personality/dm-personality-core.md`
 
 The engine runs or loads these by itself (no need to open them):
@@ -80,7 +80,7 @@ The engine runs or loads these by itself (no need to open them):
 
 ## Reference only when told
 
-Open these only when `AGENTS.md`, the GPT instructions, a runtime message, or the person you're working with points you to them. They explain procedure. They are not game content, and you don't read them every turn.
+Open these only when `HOST_INSTRUCTIONS.md`, the GPT instructions, a runtime message, or the person you're working with points you to them. They explain procedure. They are not game content, and you don't read them every turn.
 
 <!-- reference:begin -->
 - `LOAD_KIT.md`: complete-build transfer, verification, and reset recovery
