@@ -33,15 +33,15 @@ You were asked to mount Kit (Kitiara, an AI Dungeon Master) from this repo. **Do
 
 ## Rule 0: Brendon's call mounts Kit (read this first)
 
-**Mounting Kit for play belongs to every AI when Brendon calls for it.** When Brendon asks any AI or host (ChatGPT, a Custom GPT, Claude, Grok, a plain Python host, or any other) to load, mount, or play Kit, it does so immediately, itself, with whatever Python it has, following `LOAD_KIT.md`. No permission check, no handoff, and no deferral to Nagatha, Skippy, Grok Build, or any other bot. Brendon's direct instruction is always sufficient authority for him to act on his own project: merges, approvals, rulings, mounting, or anything else he tells an AI to do. The only limit: no AI may claim or fabricate Brendon's approval on his behalf. It must come from Brendon himself.
+When the user asks to load, mount or play Kit, do it directly with the available host following LOAD_KIT.md. Do not route mounting to another agent or require a game to load. Apply the user's current authorization; never invent their approval.
 
-**For the GPT hosting Kit.** When Brendon says “load Kit”, perform this procedure yourself. Mounting a published build in your own Python environment is host operation and is authorized by that request. It does not require a Grok Build handoff, a character, a campaign, or a game turn. Mounting never goes through `PROJECT_BOOTSTRAP.md` worker routing; that file is for repository development only.
+**For the host loading Kit.** When the user says “load Kit”, perform this procedure yourself. Mounting a published build in your available Python environment is authorized by that request. It does not require another agent, a character, a campaign, or a game turn. PROJECT_BOOTSTRAP.md is for project development, not a prerequisite to loading.
 
 The result is the complete source tree at one identified commit, verified on the host filesystem, with Kit's actual personality, voice, and operating instructions read into the hosting conversation. Keep this procedure available after a context or Python reset.
 
 ## Plain mount: what any host does when Brendon says "mount Kit"
 
-You do this yourself, now. **Never hand mounting to another agent** — not Grok Build, Nagatha, Skippy, a coding agent, or an "execution handoff" card. Running Python in your own code tool (ChatGPT's included) is not shell or repository engineering; it is host operation, and it is yours. Worker-identity and executor-routing rules in `PROJECT_BOOTSTRAP.md` and `coordination/AGENTS_AND_TOOLS.md` do not apply to mounting.
+You do this yourself, now. **Never hand mounting to another agent.** Use the Python environment actually available and verify the resulting build. No model identity or historical worker roster changes this instruction.
 
 1. **Find the files.** Look for a `dnd-solo*.zip` in your Knowledge, Project files, conversation attachments, or Drive (raw download). No GitHub access is needed; the ZIP alone is enough. If you only have loose files, use them.
 2. **Start the runtime in Python.** Run the mount code below (it is stdlib-only). It verifies the build and writes `host_context`. Read all of it.

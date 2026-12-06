@@ -24,6 +24,15 @@ RETIRED = re.compile(r'\b6c\b|06c|uktarl', re.I)
 
 
 class HostInstructionScope(unittest.TestCase):
+    def test_startup_has_no_legacy_agent_dependencies(self):
+        retired_agents = re.compile(r'\b(?:grok|nagatha|skippy)\b', re.I)
+        for name in ('PROJECT_BOOTSTRAP.md', 'COORDINATION.md',
+                     'coordination/AGENTS_AND_TOOLS.md', 'coordination/control.json',
+                     'AGENTS.md', 'START_HERE.md', 'LOAD_KIT.md',
+                     'docs/CUSTOM_GPT_SETUP.md'):
+            with self.subTest(path=name):
+                self.assertIsNone(retired_agents.search((ROOT / name).read_text(encoding='utf-8')))
+
     def test_active_instructions_do_not_resurface_retired_room(self):
         for name in ENTRY_POINTS:
             with self.subTest(path=name):
