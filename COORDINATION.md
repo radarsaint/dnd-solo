@@ -26,7 +26,7 @@ Repository development is distinct from hosting Kit. Development does not requir
 - Open PRs: proposed state; pinned builds: their exact source versions.
 - Actual host/player evidence: experienced quality.
 
-Read PROJECT_BOOTSTRAP.md for the small startup path. Load audits and historical
+Use CONTRIBUTING.md for task-first development startup. Load audits and historical
 records only when relevant. Dated named-agent roles and old automations do not
 assign current work or establish available execution resources.
 

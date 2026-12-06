@@ -3,7 +3,7 @@
   "repo": "radarsaint/dnd-solo",
   "role": "EXECUTABLE_RUNTIME",
   "sibling_repo": "radarsaint/bfdm-corpus",
-  "last_verified_main": "b5533ace66a5cbd560cfb8063d20d87f80136a48",
+  "last_verified_main": "3852ac2bfb9cac523d1340fab7d1d819f38542f0",
   "verified_on": "2026-12-06",
   "current_entrypoint": "PROJECT_CONTROL.md",
   "coordination_contract": "COORDINATION.md",
@@ -37,7 +37,7 @@
     "other_agents": "ONLY_WHEN_ASSIGNED_AND_VERIFIED_AVAILABLE_UNDER_SESSION_RULES"
   },
   "governing_correction": "PROXY_EVIDENCE_IS_NOT_DEMONSTRATED_TRUTH",
-  "project_bootstrap": "PROJECT_BOOTSTRAP.md",
+  "project_bootstrap": "CONTRIBUTING.md",
   "project_understanding": "docs/PROJECT_UNDERSTANDING.md",
   "agents_and_tools": "coordination/AGENTS_AND_TOOLS.md",
   "context_inbox": {

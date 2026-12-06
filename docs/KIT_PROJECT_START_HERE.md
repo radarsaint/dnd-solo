@@ -2,7 +2,7 @@
 
 This is a router for a fresh GPT. It is not the Project Brain, not a status snapshot, and not a second memory store.
 
-For **“load Kit”**, retrieve live `radarsaint/dnd-solo/main/LOAD_KIT.md` and perform its complete-build download, verification, host-context read, and reset-recovery procedure. The hosting GPT does this with its own Python tools. A game is not required. For project development, resolve the live repositories below and follow `PROJECT_BOOTSTRAP.md`.
+For **“load Kit”**, retrieve live `radarsaint/dnd-solo/main/LOAD_KIT.md` and perform its complete-build download, verification, host-context read, and reset-recovery procedure. The hosting GPT does this with its own Python tools. A game is not required. For project development, follow live dnd-solo/main [CONTRIBUTING.md](../CONTRIBUTING.md#start-with-the-task). Resolve the BFDM repository only for relevant research.
 
 Do not treat this file's age as current project state.
 
@@ -11,7 +11,7 @@ Do not treat this file's age as current project state.
 1. Live `radarsaint/dnd-solo/main` is runtime authority.
 2. Current `docs/architecture/KRABS.md` on that main is the canonical long-term Kit Reference Architecture & Behavioral Specification. At the 2026-10-08 preservation check, that file is **KRABS v0.2.2**. Re-read the live file. An older attachment's version line does not replace it.
 3. Live `radarsaint/bfdm-corpus/main` is merged corpus and research authority.
-4. Use `PROJECT_BOOTSTRAP.md`, then `docs/PROJECT_UNDERSTANDING.md`, on current main. They are merged continuity entry points. They do not replace live `main` for executable or merged-research facts.
+4. Start development with the task in CONTRIBUTING.md. Read docs/PROJECT_UNDERSTANDING.md only when the task needs product rationale or semantic reconciliation; it does not replace live implementation or research evidence.
 5. Open PRs are proposed state.
 6. Load deeper evidence only when the task needs it.
 7. A ChatGPT Project attachment does not outrank live repository authority, even if it is still mounted and even if it calls itself canonical.

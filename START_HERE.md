@@ -16,7 +16,7 @@ When the user asks to load, mount or play Kit, do it directly with the available
 
 # START HERE: how to read this ZIP
 
-> **Development / project work:** start with [PROJECT_BOOTSTRAP.md](PROJECT_BOOTSTRAP.md). It carries the project-wide context bootstrap. This file is the live-play/repository map, not the cross-agent work queue.
+> **Development / project work:** use [CONTRIBUTING.md](CONTRIBUTING.md#start-with-the-task). No Kit mount or gameplay reading is required for coding. This file is the live-play/repository map.
 
 This is the `dnd-solo` repository: the runtime, docs, and test material for Kit (Kitiara), an AI Dungeon Master for solo D&D.
 Kit runs a game by calling a Python engine in this folder (`runtime/`). The engine owns rules, state, and hidden facts. Kit owns judgment and voice.
