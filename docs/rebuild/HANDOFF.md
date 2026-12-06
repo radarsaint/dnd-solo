@@ -10,7 +10,7 @@
 > actual Python 3.8 (7 skips), targeted source/secrecy/save checks, and an independently
 > downloaded release mount. Minimum-version execution is no longer an unperformed
 > task. Review requirements and real-host adventure acceptance remain separate.
-> For current work and user authority use PROJECT_CONTROL.md and AGENTS.md;
+> For current work and user authority use PROJECT_CONTROL.md and COORDINATION.md;
 > December 5 workspace/branch descriptions below are historical checkpoints.
 
 Historical record written by Claude during the December 4–5 rebuild. The sections below describe that checkpoint, not current instructions or assignments. For all present work use [PROJECT_CONTROL.md](../../PROJECT_CONTROL.md), [CONTRIBUTING.md](../../CONTRIBUTING.md) and live issues/PRs. Plain-English work log with every decision and result: Google Doc

@@ -40,7 +40,7 @@ Do not turn a dated role description or old handoff into current authority.
 
 ### 3. Enter the owning task
 
-The issue/PR or explicit user instruction defines the work. Check overlapping
+The issue/PR or explicit user instruction defines the work. On resumption, read the owning issue/PR and compare its recorded head with live main; continue the next unchecked action after reconciling intervening changes. Check overlapping
 branches before editing. An old open PR is not automatically active ownership.
 
 ### 4. Execute with available capabilities

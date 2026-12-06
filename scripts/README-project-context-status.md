@@ -45,7 +45,7 @@ Repo SHA status, one per repository:
 | Status | Meaning |
 |---|---|
 | `REVIEWED_CURRENT` | Live `main` SHA matches `checkpoint.reviewed_against_main`, or the live tip is the same tree, or its only path change from the reviewed SHA is `coordination/context_state.json`. That checkpoint file records the review. It is not an undecided semantic advance. |
-| `SHA_ADVANCED_REVIEW_NEEDED` | Live `main` moved and the diff was substantive, or the diff could not be inspected. A Gardener must decide whether the new commits change the project model. |
+| `SHA_ADVANCED_REVIEW_NEEDED` | Live `main` moved and the diff was substantive, or the diff could not be inspected. An authorized contributor must decide whether the new commits change the project model. |
 | `UNAVAILABLE` | The live SHA could not be retrieved or was not a commit SHA. |
 
 Top-level classification:
@@ -64,7 +64,7 @@ Semantic inbox status is `CLEAR`, `SEMANTIC_DELTAS_PENDING`, `CURSOR_INTEGRITY_F
 
 ## What a human or GPT should do
 
-`SHA_ADVANCED_REVIEW_NEEDED`: do not edit the Project Brain just because the SHA changed. Inspect the commits that landed after the reviewed SHA. If they do not change what a future collaborator should believe, a Gardener may later record the new reviewed boundary. If they do, update the Project Brain first and only then advance the checkpoint. This script will not do either.
+`SHA_ADVANCED_REVIEW_NEEDED`: do not edit the Project Brain just because the SHA changed. Inspect the commits that landed after the reviewed SHA. If they do not change what a future collaborator should believe, the reviewing contributor may record the new reviewed boundary. If they do, update the Project Brain first and only then advance the checkpoint. This script will not do either.
 
 `SEMANTIC_DELTAS_PENDING`: read the unreconciled issue #115 comments. Reconcile each one against live authority. Promote, reject, or leave it unresolved in the Project Brain / checkpoint unresolved list. Advance `last_fully_reconciled_comment_id` only after that decision is durable. This script will not post, close, or advance anything.
 

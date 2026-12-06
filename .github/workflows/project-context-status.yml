@@ -26,7 +26,6 @@ on:
   push:
     branches:
       - main
-      - docs/coordination-refresh-2026-10-07
     paths:
       - 'coordination/**'
       - 'PROJECT_BOOTSTRAP.md'
