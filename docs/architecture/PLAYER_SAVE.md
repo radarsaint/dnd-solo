@@ -3,7 +3,34 @@
 `kit.sqlite` is the live runtime database. It is **runtime-only**: the `source` table holds the
 whole room file (hidden facts, DCs, claims, secret actors and exits, and for book rooms the
 book text), and `kit_turns`/`kit_pending` hold Kit's private decisions. It never leaves the
-runtime and is never offered to a player.
+player download and is never offered to a player. For Module Map games, a separate
+**private DM checkpoint** transports the database and prepared adventure to another
+DM host. It contains spoilers and source material; keep it private.
+
+## Full world continuation between hosts
+
+For a Module Map game, `save` returns both `zip` (the player download) and
+`private_checkpoint` (retained separately by the DM host in `.kit-dm-checkpoints/`).
+The private checkpoint preserves world clocks, attitudes, clues, visited rooms,
+room consequences, turn history and pending turns. It includes the prepared
+adventure, so old absolute room paths need not exist on the destination host.
+
+Copy both artifacts to the new DM host and run:
+
+```sh
+python3 -m runtime.kit_agent start --save player.zip --dm-checkpoint private.zip --db continued.sqlite
+```
+
+Use a fresh database path. Existing games are never replaced. On the same host,
+the matching private checkpoint is found automatically near the database or save.
+If it is missing, Kit requests it instead of silently starting a fresh world.
+Corrupt or mismatched checkpoints are refused before activation. Player JSON
+edits made after the checkpoint require reconciliation on the original game and
+a new save; they are never silently discarded. Older saves without a checkpoint
+retain their existing player-record behavior: the current room starts fresh.
+
+These guarantees are checked with the original synthetic Module Map fixture;
+they do not establish the quality of real host narration or an entire campaign.
 
 The player's save is a ZIP written by:
 

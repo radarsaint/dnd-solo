@@ -9251,7 +9251,8 @@ def _main():
     parser.add_argument('--journal-mode', dest='journal_mode', choices=['campaign', 'character'],
                         help='save: one journal per campaign (default) or per character; it sticks')
     parser.add_argument('--save', help="start: resume from the player's save ZIP or folder (kit_agent save). "
-                                       'Mounts the room it stopped in, fresh, with campaign.json applied.')
+                                       'Uses the live runtime or matching private checkpoint; legacy player-only saves restart the room.')
+    parser.add_argument('--dm-checkpoint', help='start --save: matching private DM checkpoint for full world continuity; never a player download')
     parser.add_argument('--pdf', help='import-sheet: a character sheet PDF (a D&D Beyond export reads exactly)')
     parser.add_argument('--master-sheet', dest='master_sheet',
                         help="import-sheet/save: what the player named as their master sheet")
@@ -9367,7 +9368,7 @@ def _main():
                     print(json.dumps(refusal, ensure_ascii=False), file=sys.stderr)
                     return 2
             result = kit_resume.resume(args.db, args.save, room=args.room, sheet=args.sheet,
-                                       manifests=not args.full)
+                                       manifests=not args.full, private_checkpoint=args.dm_checkpoint)
         except kit_rooms.RoomMountError as exc:
             print(json.dumps(exc.host_view(), ensure_ascii=False), file=sys.stderr)
             return 2

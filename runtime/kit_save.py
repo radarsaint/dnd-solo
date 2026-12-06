@@ -25,6 +25,7 @@ campaign.json facts, with canon status from runtime/kit_canon.py. Standard libra
 import copy
 import hashlib
 import json
+import os
 import re
 import sqlite3
 import zipfile
@@ -494,6 +495,11 @@ def save(db, out=None, player=None, campaign=None, journal_mode=None, recap=None
             f'superseded by revision {revision}'
         result['edits'].append({'file': name, 'revision': revision, **({'note': note} if note else {})})
 
+    checkpoint_id = None
+    if guard['source'].get('_module_map'):
+        from . import kit_checkpoint
+        checkpoint_id = kit_checkpoint.new_id()
+        result['export']['checkpoint_id'] = checkpoint_id
     files = {'campaign.json': json.dumps(result, indent=2, ensure_ascii=False) + '\n'}
     if sheet:
         files[sheet_name] = (sheet_text if sheet_name in noticed and sheet_text is not None
@@ -501,6 +507,13 @@ def save(db, out=None, player=None, campaign=None, journal_mode=None, recap=None
         files[f'characters/{pc_id}/sheet.md'] = sheet_md(sheet)
     hashes = {name: sha(text) for name, text in files.items() if name.endswith('.json')}
     files[journal_name(result)] = journal_md(result, hashes)
+
+    private_checkpoint = None
+    if checkpoint_id:
+        try:
+            private_checkpoint = kit_checkpoint.create(db, checkpoint_id, sha(files['campaign.json']), revision, hashes)
+        except (kit_checkpoint.CheckpointError, sqlite3.Error) as exc:
+            raise SaveError(str(exc)) from exc
 
     for stale in [folder / 'journal.md'] + list((folder / 'characters').glob('*/journal.md')):
         if stale.relative_to(folder).as_posix() not in files and stale.is_file():
@@ -511,11 +524,17 @@ def save(db, out=None, player=None, campaign=None, journal_mode=None, recap=None
         target.write_text(text, encoding='utf-8')
     archive = Path(out).resolve() if out else folder / f'kit-save-{campaign_id}-{pc_id}.zip'
     archive.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED) as z:
-        for name in sorted(files):
-            info = zipfile.ZipInfo(name, ZIP_STAMP)
-            info.compress_type = zipfile.ZIP_DEFLATED
-            z.writestr(info, files[name])
+    pending_archive = archive.with_name('.' + archive.name + '.tmp')
+    try:
+        with zipfile.ZipFile(pending_archive, 'w', zipfile.ZIP_DEFLATED) as z:
+            for name in sorted(files):
+                info = zipfile.ZipInfo(name, ZIP_STAMP)
+                info.compress_type = zipfile.ZIP_DEFLATED
+                z.writestr(info, files[name])
+        os.replace(str(pending_archive), str(archive))
+    finally:
+        if pending_archive.exists():
+            pending_archive.unlink()
     step = ('Offer the player this ZIP as a download, and say in one line that it is their save '
             '(campaign, journal, sheet). Never offer kit.sqlite: it is runtime-only and holds '
             'hidden room state. Save at every room exit, when the player says save, and on stop.')
@@ -532,8 +551,14 @@ def save(db, out=None, player=None, campaign=None, journal_mode=None, recap=None
     if noticed:
         step += (' The player edited ' + ', '.join(noticed) + '; it was taken as written. You may mention '
                  'it once, lightly, in your own voice. Do not ask them to confirm it.')
+    if private_checkpoint:
+        step += (' Retain private_checkpoint separately for the DM host: it contains spoilers and the '
+                 'private adventure. Never offer it as the player download. On another host use '
+                 'start --save <player ZIP> --dm-checkpoint <private checkpoint> --db <fresh db>.')
     return {
         'stage': 'saved', 'zip': str(archive), 'folder': str(folder), 'files': sorted(files),
         'revision': revision, 'location': result['location']['area'], 'noticed': noticed,
         'journal_mode': result['journal_mode'], **({'ask_player': ask} if ask else {}), 'next_step': step,
+        'continuity': 'full_private_checkpoint' if private_checkpoint else 'player_record',
+        **({'private_checkpoint': private_checkpoint} if private_checkpoint else {}),
     }
