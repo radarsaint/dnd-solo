@@ -4,8 +4,10 @@ An AI Dungeon Master and creative partner, backed by a local Python rules engine
 and a persistent world. Whole-book preparation and complete-adventure play are
 the current development focus.
 
+**Development build:** full-adventure play and complete save/resume are unfinished.
+
 [Get the build](https://github.com/radarsaint/dnd-solo/releases/latest)
-· [Host Kit](START_HERE.md) · [Develop Kit](CONTRIBUTING.md)
+· [Try Kit](#try-kit) · [Develop Kit](CONTRIBUTING.md)
 · [Current work](PROJECT_CONTROL.md)
 
 <details>
@@ -25,90 +27,85 @@ You were asked to mount Kit (Kitiara, an AI Dungeon Master) from this repo. **Do
 
 </details>
 
-> **Loading or playing:** start with [START_HERE.md](START_HERE.md).
+> **AI host instructions:** start with [START_HERE.md](START_HERE.md).
 
-## What Kit is
+## Try Kit
 
-Kit is an AI Dungeon Master and creative partner with a recognizable personality,
-judgment, and a world that responds to the player. The chat host supplies her
-judgment and voice. A local Python engine owns rules, state, hidden information,
-and committed consequences. No paid model API is needed.
+Kit runs inside an AI conversation that can read files and execute Python.
+There is no standalone game app in this repository. You supply the AI chat;
+Kit supplies the personality, instructions and rules engine. Kit itself does not
+call a paid model API.
 
-[Download the complete build](https://github.com/radarsaint/dnd-solo/releases/latest)
-· [Develop Kit](CONTRIBUTING.md) · [Current work](PROJECT_CONTROL.md)
+1. Open [the latest build](https://github.com/radarsaint/dnd-solo/releases/latest).
+   Under **Assets**, download the file named `dnd-solo-main-<code>.zip`.
+   The automatically generated **Source code** downloads are not the prepared Kit package.
+2. Attach that ZIP to an AI chat with file access and Python execution.
+3. Ask: **“Load Kit from the attached ZIP, following LOAD_KIT.md inside it.”**
+   The AI should verify the package and load Kit itself. It should not send you
+   away to another agent or start an adventure you did not choose.
+4. Once loaded, tell Kit whether you want to talk, build something, or play.
+   For play, supply your adventure and character. Adventure books are not bundled.
 
-## Where the project is
+If the AI cannot run Python or read the ZIP, it can use the portable personality,
+but must tell you the full rules engine is not loaded. The detailed procedure
+for the AI is [LOAD_KIT.md](LOAD_KIT.md).
 
-The December rebuild is on main. It connects whole-book Module Maps to NPC goals,
-knowledge, hooks and world response, adds batched book preparation, and simplifies
-the host's turn contract. Three original test adventures and a speedrun harness
-exercise the full source-to-play journey.
+**This is a development build.** Complete adventure play still has known failures
+in movement, dialogue, rolls, timed events and recognizing when an adventure is
+finished. Save/resume of the whole adventure also needs repair. The latest
+download is a tested source package, not a claim that Kit is a finished DM.
 
-**Kit is in development.** The first complete-adventure runs exposed unresolved
-movement, dialogue, roll, timing and ending-detection defects. Passing engine
-tests is not a claim that Kit is ready to run a satisfying campaign.
+## How Kit works
 
-The next product gate is all three synthetic adventures plus the private
-benchmark's first level, played from start to finish with zero developer nudges.
-See [current status](PROJECT_CONTROL.md) and the [rebuild handoff](docs/rebuild/HANDOFF.md).
+Your AI chat is the **host**: it interprets your words, plays Kit and the NPCs,
+and writes narration. The Python engine tracks rules, private information and
+the consequences that have actually happened.
 
-## Use Kit
+Kit uses the turn bridge only when a game turn is in play. Ordinary conversation
+and creative work do not require a running game.
 
-For a complete load, follow [LOAD_KIT.md](LOAD_KIT.md). It downloads or uses an
-attached commit-stamped ZIP, verifies the source, and produces the host context.
-Loading does not start a game or choose an adventure.
-The host uses the turn bridge only when a game turn is in play; ordinary
-conversation and creative work do not require a live game.
+The current rebuild prepares an adventure-wide set of structured notes called a
+**Module Map**: places, connections, people, what they want, what they know and
+what can happen. The engine uses those notes to make the world respond as you play.
 
-For play, the host reads the [play card](docs/PLAY_CARD.md). Book preparation is
-described in the [host guide](docs/HOST_GUIDE.md). The runtime returns the next
-command and private narration context; the player hears only committed output.
+## Save and return
 
-The player-safe save is the ZIP returned by `save`. The live SQLite database is runtime-only:
-contains DM secrets and is not a player download. Book-wide Map save/resume still
-needs verification and repair.
+Ask Kit to save and keep the ZIP she offers. The host uses
+`python -m runtime.kit_agent save --db kit.sqlite` to create that player-safe file.
+The live `kit.sqlite` database is **runtime-only**: it includes DM secrets and
+private decisions. It is not the file to share as a player save.
 
-```sh
-python -m runtime.kit_agent save --db kit.sqlite
-```
+Whole-adventure save/resume remains unfinished. Do not rely on it to preserve
+every NPC goal, clue and ongoing event yet.
 
-## Work on Kit
+## Help build Kit
 
-Use Python 3.8 or newer. The core runtime uses the standard library; optional PDF
-and typo-reading helpers are in `requirements.txt`. Keep compatibility with the
-minimum host version. On Windows, enable UTF-8 for Python and its subprocesses:
+The immediate goal is to complete the three original test adventures and the
+private benchmark's first level without developer intervention. Actual play
+determines whether the result is worth playing; passing tests alone cannot do that.
 
-```powershell
-$env:PYTHONUTF8 = '1'
-python -m unittest discover -s tests -q
-```
+- [Current work and known defects](PROJECT_CONTROL.md)
+- [Developer setup and checks](CONTRIBUTING.md)
+- [Rebuild implementation and unfinished work](docs/rebuild/HANDOFF.md)
 
-On Linux or macOS:
+The core runtime uses Python's standard library. Optional PDF and typo-reading
+helpers are listed in `requirements.txt`. Development checks cover Python 3.8
+compatibility, Python 3.15, Windows host instructions and complete package loading.
+Public releases wait for the exact main commit's runtime CI to pass.
 
-```sh
-PYTHONUTF8=1 python3 -m unittest discover -s tests -q
-```
+## Repository guide
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup and checks, then
-[PROJECT_BOOTSTRAP.md](PROJECT_BOOTSTRAP.md) for project context. Make one useful
-behavioral change at a time. Fix missing data or engine steps instead of adding
-more narration rules. Keep licensed books, their maps and answer keys private.
-
-## Find the right source
-
-| Location | Purpose |
+| Location | What it contains |
 | --- | --- |
-| `runtime/` | State, rules, book prep, Module Maps and the chat bridge |
+| `runtime/` | Rules, saved world state, adventure preparation and the chat interface |
 | `docs/personality/` | Kit's personality core and its development history |
-| `docs/PLAY_CARD.md` | The current live-turn contract |
-| `docs/HOST_GUIDE.md` | Loading, preparation, turns and save boundaries |
-| `docs/rebuild/` | Rebuild architecture, Module Map contract and continuation |
-| `tests/fixtures/books/` | Original synthetic adventures and answer keys |
-| `tools/speedrun.py` | Timed play runs, transcripts and nudge accounting |
-| `scripts/kit_host.py` | Complete source ZIP build, mount and verification |
-| `PROJECT_CONTROL.md` | Current capability, blockers and work priorities |
-| `docs/PROJECT_UNDERSTANDING.md` | The durable project model and rationale |
+| `docs/PLAY_CARD.md` | The AI's current instructions for each game turn |
+| `docs/HOST_GUIDE.md` | Technical loading, preparation and save procedures |
+| `docs/rebuild/` | The current rebuild's design and continuation details |
+| `tests/fixtures/books/` | Original test adventures and independent answer keys |
+| `tools/speedrun.py` | Timed play runs and failure records |
+| `scripts/kit_host.py` | Build, load and verify a complete source package |
 
-The historical research archive is [bfdm-corpus](https://github.com/radarsaint/bfdm-corpus).
-It is separate from this runtime. Historical audits and playtest transcripts are
-evidence about their dated builds, not host instructions or today's work queue.
+Historical research lives in [bfdm-corpus](https://github.com/radarsaint/bfdm-corpus).
+Historical audits and transcripts describe their dated builds. Current work starts
+from [PROJECT_BOOTSTRAP.md](PROJECT_BOOTSTRAP.md), not an old agent roster or playtest.

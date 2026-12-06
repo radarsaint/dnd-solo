@@ -17,7 +17,7 @@ Whole-book Module Map preparation uses `adventure map-plan`, `map-submit`, and
 `map-status`. The host interprets the supplied book in batches; Python validates,
 merges and attaches the Map. Read `runtime/kit_map_prep.py`'s workflow when doing
 engineering; at the table use the returned request rather than inspecting code.
-The [Module Map contract](rebuild/MODULE_MAP.md) defines its contents.
+Check `map-status` and use its returned `start_command` when play-ready. Keep unfinished batches explicit: opening readiness does not mean the entire book is mapped. The [Module Map contract](rebuild/MODULE_MAP.md) defines its contents.
 
 An accepted Map chooses its start from the Map and can support a host-narrated
 opening without boxed read-aloud. The legacy opening-skim workflow is described

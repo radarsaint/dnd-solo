@@ -7,7 +7,7 @@ Inspect live main and existing branches before starting a repair.
 ## Set up
 
 Clone the repository with full history: the context checks resolve historical
-commits. Use Python 3.8 or newer and a virtual environment for optional helpers.
+commits. Use a recent Python for development and a virtual environment for optional helpers. Keep runtime compatibility with Python 3.8 for existing hosts.
 The runtime itself needs no package installation or model API.
 
 ```sh
@@ -16,10 +16,25 @@ cd dnd-solo
 python -m venv .venv
 ```
 
-Activate `.venv` using your shell's normal command. Install `requirements.txt` only
-when you need the optional PDF/typo readers. Never run the legacy paid `play` path.
-For consistent file and subprocess decoding, set `PYTHONUTF8=1` (PowerShell:
-`$env:PYTHONUTF8 = '1'`). Git keeps repository text as UTF-8 with LF endings.
+Activate it and enable UTF-8, including for Python subprocesses.
+
+Windows PowerShell:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+$env:PYTHONUTF8 = '1'
+```
+
+Linux or macOS:
+
+```sh
+source .venv/bin/activate
+export PYTHONUTF8=1
+```
+
+Install `requirements.txt` only when you need the optional PDF/typo readers:
+`python -m pip install -r requirements.txt`. The core runtime needs no install.
+Never run the legacy paid `play` path. Repository text uses UTF-8 and LF endings.
 
 ## Make a useful change
 

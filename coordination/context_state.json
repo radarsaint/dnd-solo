@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 78,
+  "state_revision": 79,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "2553950b0b000e033220face17bc393895b4d7fa",
+    "last_semantic_commit": "fe5f49af8996133c43bf17e198b72235ad4ec859",
     "last_reviewed_on": "2026-12-06"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "2553950b0b000e033220face17bc393895b4d7fa",
+      "radarsaint/dnd-solo": "fe5f49af8996133c43bf17e198b72235ad4ec859",
       "radarsaint/bfdm-corpus": "f672fd8b65c64fc2c375b84af3331ee32ac5658d"
     },
     "context_inbox": {
@@ -25,9 +25,9 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-06",
-    "scope": "Reviewed dnd-solo main after #225 merge (85fb738cf0b7114ff05ccae5104e546e94457e14 then brain 2553950b0b000e033220face17bc393895b4d7fa); no new #115 comments beyond 6598407850. Accepted capability-based startup removing named-agent routing.",
-    "result": "Accept: #225 removes legacy named-agent ownership and routing from bootstrap, coordination, agent map and control. Execution is direct on verified session capabilities; missing capability is a concrete blocker. No gameplay mechanics changed. Full CI gated the release. Brain header updated on main. Unresolved items unchanged. No bfdm-corpus change.",
-    "resulting_brain_commit": "2553950b0b000e033220face17bc393895b4d7fa",
+    "scope": "Reviewed dnd-solo main after #226 merge (945939213c2b215ca7047d133b9aa0ff73ad4a82 then brain fe5f49af8996133c43bf17e198b72235ad4ec859); no new #115 comments beyond 6598407850. Accepted human quick start and hosting instructions cohesion.",
+    "result": "Accept: #226 synchronizes human entry points, host guide, landing card and Custom GPT instructions around Module Map preparation, prepared ZIP, and non-standalone nature. Defines host and Module Map. No gameplay mechanics changed. Full CI gated the release. Brain header updated on main. Unresolved items unchanged. No bfdm-corpus change.",
+    "resulting_brain_commit": "fe5f49af8996133c43bf17e198b72235ad4ec859",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,

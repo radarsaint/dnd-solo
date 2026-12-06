@@ -2,7 +2,28 @@
 
 Setup only: mounting Kit, reading in a book, and choosing the opening. This text rides on the `adventure prepare` result (`landing.card`); it is not sent during play. Play itself is `docs/PLAY_CARD.md`.
 
-## Landing
+## Current rebuild: prepare the book as a Module Map
+
+This is the default whole-book workflow. Run `adventure prepare`, return its landing
+line promptly, then run `adventure map-plan --db kit.sqlite`. The host reads each
+returned source batch and submits the requested quoted fragment with
+`adventure map-submit --db kit.sqlite --batch <id> --input-file <fragment.json>`.
+Use the shapes and commands in the response; do not inspect code during play or
+invent rooms, people, exits or mechanics. Map fragments describe the supplied
+source; they are not hand-written compiled room files.
+
+Check `adventure map-status --db kit.sqlite`. Use its returned `start_command`
+when play-ready. A start without boxed read-aloud can be narrated by the host
+from the validated Map. Do not reset a Map-ready start into an opening skim or
+offer front matter as a scene. Keep remaining batches explicit and continue
+mapping the book under the time caps; do not call a partially mapped book complete.
+
+The preparation and turn defects listed in PROJECT_CONTROL.md still apply.
+
+## Legacy opening-skim path
+
+The remainder describes the older opening-skim flow for requests that actually
+use that path. It does not override the Module Map workflow above.
 
 The landing is staging time. The player never sits in silence while you prep.
 
