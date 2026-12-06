@@ -1,25 +1,38 @@
-"""#122's fallback held to REAL main, not a twin: tests/fixtures/combat_acts_main_fallback.json was
-recorded by scripts/combat_acts_main_golden.py run in a checkout of main (its SHA is in the file),
-on Nagatha's four playtest cases rebuilt on the synthetic fixture rooms, dice pinned. When Kit
-declares no combat acts (the key omitted, null or []), #122 must give main's pending ruling and
-leave the state exactly as main left it."""
+"""Hold undeclared combat acts to the recorded pre-#122 baseline.
+
+The four original cases were captured at de442cf; the recording utility is
+preserved in Git history at 2ae5e51ab2516286ba257179e4aaf3a9c7e3364a,
+scripts/combat_acts_main_golden.py. Do not regenerate against current main.
+The fixture remains immutable evidence; these helpers only recreate the arena
+and project the current state for comparison.
+"""
 import json
 import unittest
 from pathlib import Path
 
 from runtime.kit_agent import KitChatBridge, PendingRuling, pending_ruling_result
 from test_kit_combat_acts_slice2 import plan_for
+from test_kit_review101c import KILN_OPEN, Arena, rogue, warlock, without_shield, wizard
 
 GOLDEN = json.loads((Path(__file__).parent / 'fixtures' / 'combat_acts_main_fallback.json').read_text())
 
 
-def load_generator():
-    import importlib.util
-    path = Path(__file__).resolve().parents[1] / 'scripts' / 'combat_acts_main_golden.py'
-    spec = importlib.util.spec_from_file_location('combat_acts_main_golden', path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+SHRINE_OPEN = 'Initiative 25. I stab the adept with my dagger, 3 to hit, 3 piercing.'
+SHEETS = {'warlock': lambda: warlock(hp=60, gear=['dagger']), 'wizard': lambda: without_shield(wizard(hp=60)),
+          'rogue': lambda: rogue(speed='30 ft.')}
+
+
+def build(test, room, sheet, die):
+    arena = Arena(test, room, sheet=SHEETS[sheet](), roll=lambda: die)
+    arena.act(KILN_OPEN if room == 'kiln' else SHRINE_OPEN)
+    return arena
+
+
+def state_view(runtime):
+    revision, state = runtime.load()
+    return {'revision': revision, 'combat': state.get('combat'), 'actors': state.get('actors'),
+            'refused_attempts': [{k: v for k, v in a.items() if k not in ('at', 'time', 'recorded_at')}
+                                 for a in state.get('refused_attempts') or ()]}
 
 
 class FallbackIsRealMains(unittest.TestCase):
@@ -30,11 +43,10 @@ class FallbackIsRealMains(unittest.TestCase):
             self.assertEqual(case['ruling']['stage'], 'pending_ruling')
 
     def test_undeclared_is_mains_ruling_and_state(self):
-        gen = load_generator()
         for name, case in GOLDEN['cases'].items():
             for declared in ('omitted', None, []):
                 with self.subTest(case=name, declared=declared):
-                    arena = gen.build(self, case['room'], case['sheet'], case['die'])
+                    arena = build(self, case['room'], case['sheet'], case['die'])
                     bridge = KitChatBridge(arena.runtime, arena.adjudicator)
                     packet = bridge.prepare(case['text'], 't', one_pass=True)
                     self.assertIn('combat_acts', packet['input']['private']['acts'], '#122 offers it')
@@ -46,7 +58,7 @@ class FallbackIsRealMains(unittest.TestCase):
                         bridge.complete('t', {'decision': plan, 'performance': {'segments': [
                             {'speaker': 'Narrator', 'text': 'You hold.'}]}})
                     self.assertEqual(pending_ruling_result(caught.exception), case['ruling'])
-                    self.assertEqual(json.loads(json.dumps(gen.state_view(arena.runtime))), case['after'])
+                    self.assertEqual(json.loads(json.dumps(state_view(arena.runtime))), case['after'])
 
 
 if __name__ == '__main__':
