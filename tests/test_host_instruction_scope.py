@@ -24,6 +24,16 @@ RETIRED = re.compile(r'\b6c\b|06c|uktarl', re.I)
 
 
 class HostInstructionScope(unittest.TestCase):
+    def test_host_entry_points_agree_on_book_preparation(self):
+        for name in ('AGENTS.md', 'LOAD_KIT.md', 'scripts/play_loop_block.md',
+                     'docs/LANDING_CARD.md', 'docs/CUSTOM_GPT_SETUP.md',
+                     'docs/HOST_GUIDE.md'):
+            text = (ROOT / name).read_text(encoding='utf-8')
+            with self.subTest(path=name):
+                for command in ('map-plan', 'map-submit', 'map-status'):
+                    self.assertIn(command, text)
+                self.assertIn('start_command', text)
+
     def test_startup_has_no_legacy_agent_dependencies(self):
         retired_agents = re.compile(r'\b(?:grok|nagatha|skippy)\b', re.I)
         for name in ('PROJECT_BOOTSTRAP.md', 'COORDINATION.md',
