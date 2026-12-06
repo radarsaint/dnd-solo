@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 87,
+  "state_revision": 88,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "cf187d90b69aeb5be2d6657f5cd496a79e949952",
+    "last_semantic_commit": "5fd2ada81065cba3e0a4a745ac5282f51a706fc0",
     "last_reviewed_on": "2026-12-06"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "bc057281b711081917e376c8b6a2f04c883cbfa5",
+      "radarsaint/dnd-solo": "5f9f7482f9a47dbb1fd9e288b13a5b433905ade9",
       "radarsaint/bfdm-corpus": "43fda0f8508c2f7eb177596307bc0c9b5da9da93"
     },
     "context_inbox": {
@@ -25,9 +25,9 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-06",
-    "scope": "Reviewed bfdm-corpus main after #63 merge (43fda0f8508c2f7eb177596307bc0c9b5da9da93) and dnd-solo main after #235 merge (bc057281b711081917e376c8b6a2f04c883cbfa5); no new #115 comments beyond 6598407850. Accepted authority boundary cleanups.",
-    "result": "Accept: bfdm-corpus #63 retires duplicate coordination and bootstrap/named-executor gates, points to Dnd Solo shared authority. dnd-solo #235 prunes bootstrap, makes CONTRIBUTING task-first, separates host context. Brain updated on main. Unresolved items unchanged. No further bfdm-corpus control correction needed.",
-    "resulting_brain_commit": "cf187d90b69aeb5be2d6657f5cd496a79e949952",
+    "scope": "Reviewed dnd-solo main after #236 and #237 merges (5f9f7482f9a47dbb1fd9e288b13a5b433905ade9); bfdm-corpus unchanged at 43fda0f8508c2f7eb177596307bc0c9b5da9da93; no new #115 comments beyond 6598407850. Accepted authority unification and Module Map duplicate prune.",
+    "result": "Accept: dnd-solo #236 unifies authority by domain and retires stale startup/continuity claims. dnd-solo #237 prunes duplicate Module Map validation/fixture authorities, replaces prototype projector with compatibility CLI using actual runtime. No gameplay changes. Brain header updated on main. Unresolved items unchanged. No bfdm-corpus control correction needed.",
+    "resulting_brain_commit": "5fd2ada81065cba3e0a4a745ac5282f51a706fc0",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
