@@ -27,6 +27,11 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0 # Project context checks resolve a recorded historical semantic commit
+      - name: Verify checkout identity
+        run: |
+          echo "Expected event commit: $GITHUB_SHA"
+          git rev-parse HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: ${{ matrix.python }}
@@ -45,16 +50,7 @@ jobs:
           python scripts/kit_host.py build --repo . --output "$RUNNER_TEMP/kit-py38.zip"
           python scripts/kit_host.py mount --archive "$RUNNER_TEMP/kit-py38.zip" --destination "$RUNNER_TEMP/kit-py38-mounted" --expected-commit "$(git rev-parse HEAD)"
           python scripts/kit_host.py verify --root "$RUNNER_TEMP/kit-py38-mounted/kit-$(git rev-parse HEAD)" --expected-commit "$(git rev-parse HEAD)"
-      - name: Run the source-contract, secrecy and host-path regressions
-        run: |
-          python -m unittest discover -s tests -p 'test_kit_scene_contract_gpt.py' -v
-          python -m unittest discover -s tests -p 'test_kit_source_scope_gpt.py' -v
-          python -m unittest discover -s tests -p 'test_kit_unattested_actors_gpt.py' -v
-          python -m unittest discover -s tests -p 'test_kit_source_ambush_gpt.py' -v
-          python -m unittest discover -s tests -p 'test_kit_pdf_retention_gpt.py' -v
-          python -m unittest discover -s tests -p 'test_kit_host_contract_round2.py' -v
-          python -m unittest discover -s tests -p 'test_kit_indexed_opening_gpt.py' -v
-          python -m unittest discover -s tests -p 'test_kit_player_save.py' -v
+      # Full discovery includes the source-contract, secrecy and host-path regressions.
       - name: Run complete repository tests
         run: python -m unittest discover -s tests -q
 
