@@ -76,7 +76,13 @@ Never run the legacy paid `play` path. Repository text uses UTF-8 and LF endings
 
 ## Verify
 
-Run the relevant regressions while developing. Before integration:
+Run the relevant regressions while developing. From the repository root, use discovery even for a single test file: some tests import sibling test helpers and will not import correctly as `tests.test_...` modules.
+
+```sh
+python -m unittest discover -s tests -p 'test_kit_combat_acts_fallback.py' -q
+```
+
+Replace the pattern with the owning test file. Before integration:
 
 ```sh
 python -m unittest discover -s tests -q

@@ -1,6 +1,6 @@
 # Kit's Personality: Implementation Audit and Next Build
 
-**Status:** Audit and candidate build contract, 2026-09-28. Kit's identity is specified; a distinctive expressed personality has **not** been demonstrated. This file is development guidance, not an additional live prompt.
+**Status:** Historical audit and candidate build contract, 2026-09-28. Implementation inventory, branch updates and next-build proposals below belong to that checkpoint. The [personality core](dm-personality-core.md), [KRABS](../architecture/KRABS.md), [current product state](../../PROJECT_CONTROL.md) and current tests govern development. This file preserves evidence about expression failures; it is neither an additional live prompt nor an active task queue.
 
 ## What exists, exactly
 

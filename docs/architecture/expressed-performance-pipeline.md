@@ -1,8 +1,8 @@
 # Kit's Expressed Performance Pipeline
 
-**Status:** Design for the next implementation and playtest pass, 2026-09-28. The stages named below are a target contract. Only the current area 6c pieces identified as *existing* are implemented. **Player-facing quality is the release gate; latency is telemetry for now.**
+**Status:** Historical design and playtest analysis, 2026-09-28. The stages below describe that design and its original adapter, not the current implementation inventory. Current host behavior follows [PLAY_CARD.md](../PLAY_CARD.md) and [TURN_CONTRACT.md](../TURN_CONTRACT.md); current priorities and evidence are in [PROJECT_CONTROL.md](../../PROJECT_CONTROL.md). Player-facing quality still needs actual play evidence.
 
-**Update, branch `kit-focus-brief`:** Part of steps 1 and 3 below is now built. The brief carries `reply_to`, `scope`, and a public-safe `kit_focus`; the validator rejects flat replies by scope; retries name the failed check; latency is recorded. The build principle, what the original design assumed versus what the code did, and the next build steps are in [Kit's expression gap](kit-expression-gap.md). Read that first.
+**Historical update, branch `kit-focus-brief`:** Part of steps 1 and 3 was built at that checkpoint. The brief carries `reply_to`, `scope`, and a public-safe `kit_focus`; the validator rejects flat replies by scope; retries name the failed check; latency is recorded. The current [expression reference](kit-expression-gap.md) points to the live contracts; the original experiments below are evidence, not an implementation assignment.
 
 ## The problem this pipeline must solve
 

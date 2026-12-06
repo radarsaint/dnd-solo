@@ -1,6 +1,6 @@
 # Scene Discernment for NPC Improv
 
-**Purpose:** Give Kit a reusable private decision before she performs an NPC or frames a scene. Area 6c is its first adapter, not the definition of the method.
+**Purpose:** Give Kit a reusable private decision before she performs an NPC or frames a scene. The first adapter and examples below describe the September 2026 experiment, not the scope of current play. The design principles remain useful; current packet and decision fields follow [TURN_CONTRACT.md](../TURN_CONTRACT.md), the [Module Map contract](../rebuild/MODULE_MAP.md), code and tests.
 
 ## The decision
 
@@ -30,4 +30,4 @@ The first and third cases still require a room/rules adapter to establish conseq
 
 Automated tests prove reference eligibility, secrecy handoff, persistence, and rollback. They cannot prove that the player bid was interpreted well, that the chosen story pressure was *actually* relevant, that Kit's taste changed the turn, or that the resulting dialogue was entertaining. Review paired continuations with the same room and player move but different **valid** earlier player/Kit dialogue or active story state. Score the spoken turn first: did the NPC answer the actual move, pursue a legible aim, react differently when circumstances changed, and leave room for the player? Then inspect the private read for a causal explanation. The one-pass chat path generates decision and performance together, so use the staged path when testing whether the decision truly precedes performance. Continue to time end-to-end replies.
 
-Area 6c still has a limited actor/speaker adapter and no general rules resolver, NPC belief updates, or durable social commitments. This contract can be reused by another room adapter, but no second playable room has been implemented.
+At the original checkpoint, the first adapter had limited actor/speaker handling and no general rules resolver, NPC belief updates or durable social commitments. Those limitations describe the experiment, not current room coverage; consult [current product state](../../PROJECT_CONTROL.md) for demonstrated behavior and remaining defects.

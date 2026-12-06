@@ -12,7 +12,7 @@ This is a navigation index, not a new authority or work queue. Start at [README]
 | runtime/ | Active executable implementation and data; validate claims against actual code/tests. |
 | rooms/ | Existing room data; not evidence of complete published-adventure coverage. |
 | assets/ | Active indexes; external licensed binaries are not included. |
-| docs/ top-level | HOST_GUIDE, PLAY_CARD and CUSTOM_GPT_SETUP are host instructions; LANDING_CARD is legacy reference; PROJECT_UNDERSTANDING is durable semantic context; KIT_PROJECT_START_HERE is attachment routing; other top-level behavior and repair documents are engineering references, not universal instructions or work assignments. |
+| docs/ top-level | HOST_GUIDE, PLAY_CARD, CUSTOM_GPT_SETUP and LANDING_CARD are host instructions. LANDING_CARD is returned during adventure preparation and contains a separately identified legacy opening-skim path; PROJECT_UNDERSTANDING is durable semantic context; KIT_PROJECT_START_HERE is attachment routing; other top-level behavior references are engineering references, not universal instructions or work assignments. Completed repair reports are in `docs/history/`. |
 | docs/architecture/ and docs/decisions/ | KRABS and accepted ADRs are design authority. Other specifications and dated plans are implementation/design references; versioned change records and retired-path pointers are historical. |
 | docs/personality/ and docs/voice/ | dm-personality-core, kit-taste and live voice Markdown are runtime inputs; Mad Mage addendum is campaign-specific; other personality documents are research/development/history. |
 | docs/rebuild/ | MODULE_MAP is the design contract; its compatibility checker calls the actual runtime validator and uses the tested examples under tests/fixtures/module_map; HANDOFF and GITHUB_RECOVERY are historical evidence. |
@@ -24,7 +24,7 @@ This is a navigation index, not a new authority or work queue. Start at [README]
 | tests/ | Tests, fixtures, test scenarios and historical playtest evidence. Runtime fixture exceptions are identified in START_HERE. Original synthetic books/keys are test data, not private licensed books. |
 | state/ | Historical/reference material; not live mutable runtime state or a second task queue. |
 
-These classifications cover all tracked path families in the refactor baseline (545 files); they are not a claim that every implementation has been re-certified. Keep files at stable paths unless a bounded change updates their consumers. Use Git history for old versions rather than creating duplicate operational guidance. Do not put personal saves, licensed adventures, private research archives, tokens or mutable databases in Git.
+These classifications describe tracked path families, not a fixed file count; they are not a claim that every implementation has been re-certified. Keep files at stable paths unless a bounded change updates their consumers. Use Git history for old versions rather than creating duplicate operational guidance. Do not put personal saves, licensed adventures, private research archives, tokens or mutable databases in Git.
 
 ## Keep references current
 
