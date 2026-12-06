@@ -50,6 +50,17 @@ class ColdStart(unittest.TestCase):
         self.assertIn('only when no supported complete-build route can run', BLOCK)
         self.assertNotIn('do not retry or try other libraries or download tools', BLOCK)
 
+    def test_select_requested_build_before_ambient_zip(self):
+        self.assertLess(BLOCK.index('Select the intended build first'),
+                        BLOCK.index('A matching trusted'))
+        self.assertIn('takes precedence over ambient files', BLOCK)
+        self.assertIn('report its pinned version, not current main', BLOCK)
+        self.assertIn('unpublished builds', BLOCK)
+        detailed = (ROOT / 'LOAD_KIT.md').read_text()
+        self.assertIn('overrides an ambient attachment', detailed)
+        gpt = (ROOT / 'docs/CUSTOM_GPT_SETUP.md').read_text()
+        self.assertIn('offline pins are not latest', gpt)
+
     def test_status_names_the_next_command(self):
         self.assertIn('python3 -m runtime.kit_agent status --db kit.sqlite', BLOCK)
         self.assertIn('next_command', BLOCK)

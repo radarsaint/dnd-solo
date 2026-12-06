@@ -24,7 +24,7 @@ after that. `h` is the first 16 hex characters of the SHA-256 of the canonical J
   catch a host that lost or garbled a body. That depends on Kit asking to rehydrate, which isn't
   guaranteed, and on the scheduled full re-send below.
 * `rehydrate --turn-id T` (Python: `bridge.rehydrate(turn_id)`) returns both bodies in full. Resubmit with
-  their hashes. A lost copy costs one retry, not a bad turn.
+  the normal decision and performance; hashes remain optional.
 * While the turn is pending, `rehydrate` also returns its whole one-pass packet as `packet`
   (manifests joined in), including the packet a window answer returns. That works without layers
   too. An abandoned or committed turn has no packet, and without layers it is refused.
