@@ -25,8 +25,8 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-06",
-    "scope": "Prior fully reconciled boundary retained; historical unresolved entries reclassified using current source, tests and #115/#118 evidence, not a certification of gameplay equivalence.",
-    "result": "Removed obsolete draft/room-file blocking assertions; preserve specific open product and independent acceptance questions. Cursor is not advanced by this partial follow-up.",
+    "scope": "Reviewed bfdm-corpus main after #63 merge (43fda0f8508c2f7eb177596307bc0c9b5da9da93) and dnd-solo main after #235 merge (bc057281b711081917e376c8b6a2f04c883cbfa5); no new #115 comments beyond 6598407850. Accepted authority boundary cleanups.",
+    "result": "Accept: bfdm-corpus #63 retires duplicate coordination and bootstrap/named-executor gates, points to Dnd Solo shared authority. dnd-solo #235 prunes bootstrap, makes CONTRIBUTING task-first, separates host context. Brain updated on main. Unresolved items unchanged. No further bfdm-corpus control correction needed.",
     "resulting_brain_commit": "cf187d90b69aeb5be2d6657f5cd496a79e949952",
     "reconciled_comment_id": 6598407850
   },
@@ -41,7 +41,9 @@
     "Goldscale versus older in-play pricing formula discrepancy remains a product question until evidence or director decision resolves it.",
     "Book-wide Map save/resume, cross-room NPC movement and honest complete-adventure acceptance remain open after #223; follow PROJECT_CONTROL.md and actual play evidence."
   ],
-  "needs_review": [],
+  "needs_review": [
+    "October combat and ruling requirements have been reclassified against current source, but exact product equivalence and independent play evidence remain open. No automatic cursor advance from this maintenance patch."
+  ],
   "checkpoint_rules": {
     "sha_advance_means": "REVIEW_REQUIRED_NOT_AUTOMATIC_SEMANTIC_STALENESS",
     "advance_only_after": [

@@ -14,8 +14,9 @@ class MountNeverHandoff(unittest.TestCase):
         step0 = b.split("## Load deeper context only when relevant", 1)[0]
         self.assertIn("Mounting Kit is exempt", step0)
         a = (ROOT / "coordination/AGENTS_AND_TOOLS.md").read_text()
-        contract = a.split("## Execution-routing contract", 1)[1][:800]
-        self.assertIn("Not for mounting Kit", contract)
+        self.assertIn("[LOAD_KIT.md](../LOAD_KIT.md) directly", a)
+        self.assertIn("not a mounting prerequisite", a)
+        self.assertIn("[COORDINATION.md](../COORDINATION.md)", a)
 
     def test_gpt_instructions_forbid_handoff(self):
         t = (ROOT / "docs/CUSTOM_GPT_SETUP.md").read_text()
