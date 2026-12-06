@@ -26,13 +26,12 @@ Kit's personality core and KRABS remain the product's behavioral references.
 - Complete source ZIP build/mount/verification and automatic GitHub releases.
 - Three original adventure PDFs, answer keys and timed speedrun tooling.
 
-Implementation is not complete-adventure acceptance. See the
+Implementation is not complete-adventure acceptance. See the historical
 [handoff](docs/rebuild/HANDOFF.md) for the exact saved checkpoint and known failures.
 
 ## Next work
 
-1. Obtain and compare any newer Claude fix-turn/fix-world export before duplicating
-   work. Those in-progress branches were not in the recovered bundle.
+1. Check live branches and open PRs for overlapping work. The historical fix-turn/fix-world branches were not in the recovered bundle; compare any later export if it becomes available. Their absence does not block independent authorized work on main.
 2. Repair the failures observed in honest adventure runs: movement into Map places,
    consistent prepared/completed event text, dialogue, roll binding, clues, clocks,
    room playability and truthful ending detection.
@@ -57,7 +56,7 @@ PR #222 is a separate failing source-authority proposal; reconcile its requireme
 with the rebuilt runtime. PR #219 cache isolation, #212 character creation and
 #203 Android host remain preserved proposals. The older CLI stack is deferred.
 The [recovery record](docs/rebuild/GITHUB_RECOVERY.md) gives their dispositions.
-Open does not mean active, tested or accepted.
+Open does not mean active, tested or accepted. PR #226 is a separate host/onboarding documentation proposal; check its live diff before editing overlapping files. Older issue titles containing named agents are historical attribution, not ownership; current authorization and live issue state govern.
 
 No Samsung deployment, paid-model integration, Candy C completion or BFDM research
 promotion is implied. Runtime engineering truth lives here; historical source truth

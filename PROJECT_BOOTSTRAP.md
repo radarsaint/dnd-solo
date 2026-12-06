@@ -69,8 +69,7 @@ it or make it required startup reading.
 ### Runtime / implementation work
 
 Read the relevant code, architecture and tests for the owning behavior. Do not
-use a historical fixture as a universal runtime model. Current book preparation
-and turn guidance live in docs/HOST_GUIDE.md and docs/rebuild/HANDOFF.md.
+use a historical fixture as a universal runtime model. Current book preparation and turn guidance live in docs/HOST_GUIDE.md. The rebuild handoff is dated evidence, not operational authority.
 
 ## Before doing substantial work
 

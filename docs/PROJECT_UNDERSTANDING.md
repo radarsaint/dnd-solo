@@ -19,6 +19,8 @@ deployment is implied by restoring runtime development to GitHub. This restore d
 
 **6 December 2026 human entry cohesion:** Merged PR #226 (945939213c2b215ca7047d133b9aa0ff73ad4a82) synchronizes the human quick start, host guide, landing card, Custom GPT paste instructions and related entry points around the prepared ZIP, Module Map preparation (map-plan/map-submit/map-status), and the returned start_command. Explicitly defines host and Module Map, states that Kit is not a standalone app, explains the player-save boundary and unfinished adventure/resume behavior, and scopes older skim instructions as legacy only. Developer activation commands are explicit for PowerShell and Unix shells. No gameplay mechanics changed. Validation: focused local instruction/context/mount/persona checks pass; Custom GPT instructions remain under 8,000 characters. Full CI gated the release.
 
+**Repository usability clarification (6 December 2026):** The director distinguishes repository usability from gameplay readiness. Humans and agents should be able to use GitHub, locate authority, resume work and contribute even while runtime defects remain. No provider or named agent owns routine execution. Historical handoffs and issue titles are not operative assignments. This is a development-process clarification, not a change to Kit's North Star or gameplay acceptance.
+
 **Purpose:** living semantic Project Brain for humans and AI collaborators  
 **Status:** canonical on `dnd-solo/main` after Brendon-approved merges of #113 and #117 on 2026-10-08. It is no longer a proposed side-branch draft.  
 **Canonical location:** `radarsaint/dnd-solo/docs/PROJECT_UNDERSTANDING.md`  
