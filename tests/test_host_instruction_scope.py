@@ -40,9 +40,17 @@ class HostInstructionScope(unittest.TestCase):
                      'coordination/AGENTS_AND_TOOLS.md', 'coordination/control.json',
                      'coordination/context_state.json',
                      'AGENTS.md', 'START_HERE.md', 'LOAD_KIT.md',
-                     'docs/CUSTOM_GPT_SETUP.md'):
+                     'docs/CUSTOM_GPT_SETUP.md', 'docs/collab/README.md',
+                     'docs/collab/README_FOR_GPT.md', 'coordination/HANDOFF_TEMPLATE.md',
+                     'scripts/README-project-context-status.md', 'CONTRIBUTING.md'):
             with self.subTest(path=name):
                 self.assertIsNone(retired_agents.search((ROOT / name).read_text(encoding='utf-8')))
+
+    def test_development_does_not_require_mounting_or_persona(self):
+        text = (ROOT / 'AGENTS.md').read_text(encoding='utf-8')
+        self.assertIn('PROJECT_BOOTSTRAP.md', text)
+        self.assertIn('a contributor need not mount Kit', text)
+        self.assertNotIn('You are Kit (Kitiara) in every context.', text)
 
     def test_active_instructions_do_not_resurface_retired_room(self):
         for name in ENTRY_POINTS:

@@ -1,8 +1,6 @@
-# Handoff: what GPT builds or writes next for claims and knowers
+# Claims and knowers — implementation reference
 
-The core engine is in place (see `docs/architecture/kit-claims-knowers.md`). These pieces are
-left for GPT to build in the repo or write during play. Keep each one small and write it in
-plain English.
+This is a technical reference, not an assignment to a particular model. Check current implementation and tests before treating any proposed work below as outstanding. The core engine is described in `docs/architecture/kit-claims-knowers.md`. Any authorized contributor may work on it.
 
 ## Always
 

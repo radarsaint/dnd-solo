@@ -1,7 +1,7 @@
 # Develop Kit
 
 Start with [current work](PROJECT_CONTROL.md), then [PROJECT_BOOTSTRAP.md](PROJECT_BOOTSTRAP.md)
-for context and [the rebuild handoff](docs/rebuild/HANDOFF.md) for active implementation.
+for context. The [rebuild handoff](docs/rebuild/HANDOFF.md) records historical evidence, not active assignments.
 Inspect live main and existing branches before starting a repair.
 
 ## Set up
