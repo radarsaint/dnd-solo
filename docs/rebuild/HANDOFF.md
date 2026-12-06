@@ -1,5 +1,11 @@
 # Kit Rebuild — Handoff (for Codex and any reviewing agent)
 
+> **6 December recovery update:** the original rebuild history is now on GitHub
+> at `rebuild/integration`, PR #223. See [GitHub recovery](GITHUB_RECOVERY.md) for
+> provenance, branch/PR disposition and Brendon's current integration authority.
+> Statements below that GitHub was not pushed describe the December 5 checkpoint.
+> The old blanket stop-before-merge rule is superseded for the authorized recovery.
+
 Owner: Brendon. Written by Claude (PM of the rebuild). Living document: update the "Status" and "Open tasks"
 sections whenever work lands. Plain-English work log with every decision and result: Google Doc
 "Kit Rebuild — Work Log" in Drive › Dm kit › Kit Rebuild — Claude.
