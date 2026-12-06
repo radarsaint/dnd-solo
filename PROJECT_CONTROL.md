@@ -57,7 +57,7 @@ Current product tasks and proposals live in GitHub; these are useful next action
 - [#203 — Android host experiment](https://github.com/radarsaint/dnd-solo/pull/203): deferred; actual device/model/data flow and play unverified.
 - [#151](https://github.com/radarsaint/dnd-solo/pull/151) / [#152](https://github.com/radarsaint/dnd-solo/pull/152): deferred historical CLI tests/split; recover only useful missing tests or justified maintenance. #154 is superseded by the existing lazy-regex implementation. No stack is a mandatory dependency.
 - [#146](https://github.com/radarsaint/dnd-solo/issues/146)–[#149](https://github.com/radarsaint/dnd-solo/issues/149): requested public-safe combat, social, trap and companion scenarios. Extend current owning tests and evaluate actual host behavior; no scenario quality acceptance implied.
-- #27/#28/#45/#46 retain product evaluation and dated regression evidence. #29's manual 6c agenda route is superseded; current preparation is whole-book.
+- #27/#28/#45/#46 retain product evaluation and dated regression evidence. #29's manual single-room agenda route is superseded; current preparation is whole-book.
 
 The repository-operability refactor remains tracked in [#228](https://github.com/radarsaint/dnd-solo/issues/228). Current procedural authority is [COORDINATION.md](COORDINATION.md). The older recovery record describes its own checkpoint; follow each live issue/PR for current disposition. Ordinary authorized product development need not wait for the repository refactor or BFDM research.
 
