@@ -8,8 +8,8 @@ This is the durable product rationale, not mandatory startup reading. Current de
 **Status:** canonical on `dnd-solo/main` after Brendon-approved merges of #113 and #117 on 2026-10-08. It is no longer a proposed side-branch draft.  
 **Canonical location:** `radarsaint/dnd-solo/docs/PROJECT_UNDERSTANDING.md`  
 **Sibling repository:** `radarsaint/bfdm-corpus`  
-**Last substantive refresh:** 2026-12-06 (authority unification via dnd-solo #236 / 1b82c754a7f556a87210d60ff7fb23ed97ba1f0f and Module Map prune via #237 / 5f9f7482f9a47dbb1fd9e288b13a5b433905ade9; prior BFDM #63 and #235)
-**Context reviewed against:** `dnd-solo/main @ 5f9f7482f9a47dbb1fd9e288b13a5b433905ade9`; `bfdm-corpus/main @ 43fda0f8508c2f7eb177596307bc0c9b5da9da93`
+**Last substantive refresh:** 2026-12-06 (Project attachment reconciliation via dnd-solo #239 / a69167cae01aefedf92d057c6836777982c6464a; prior authority unification #236 and Module Map prune #237)
+**Context reviewed against:** `dnd-solo/main @ a69167cae01aefedf92d057c6836777982c6464a`; `bfdm-corpus/main @ 43fda0f8508c2f7eb177596307bc0c9b5da9da93`
 
 **2026-10-21 evidence:** Brendon's mount-to-North-Star developmental handoff is preserved as a dated product decision and its historical execution attribution, not a current assignment.
 

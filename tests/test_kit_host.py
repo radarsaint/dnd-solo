@@ -137,6 +137,52 @@ class HostBundleTests(unittest.TestCase):
         self.assertTrue(second['reused'])
         self.assertFalse(rogue.exists())
 
+    def test_private_local_inputs_are_ignored_and_absent_from_source_bundle(self):
+        # Use the actual ignore policy in a disposable Git repository.
+        with tempfile.TemporaryDirectory() as temp:
+            repo = Path(temp)
+            subprocess.check_call(['git', 'init', '-q', str(repo)])
+            (repo / '.gitignore').write_bytes((ROOT / '.gitignore').read_bytes())
+            private = [
+                'campaign/owned.PDF', 'campaign/owned.pdf',
+                'tests/fixtures/books/not-an-original.pdf',
+                'campaign/private.key.json', 'tests/fixtures/books/private.key.json',
+                'saves/game.zip', 'snapshot.bundle', 'game.db', 'game.db-wal',
+                'kit.sqlite3', 'kit.sqlite3-shm', 'kit.sqlite', '.env',
+                '.private/notes.json', 'keys/cert.pem', 'keys/private.key',
+                'keys/client.p12', 'keys/client.pfx',
+                'rooms/private.adventure/source.txt',
+            ]
+            public = [
+                'tests/fixtures/books/book_a_millrace_hollow.pdf',
+                'tests/fixtures/books/book_b_starglass_of_hollin_spur.pdf',
+                'tests/fixtures/books/book_c_tithe_for_the_grey_lady.pdf',
+                'tests/fixtures/books/book_a_millrace_hollow.key.json',
+                'tests/fixtures/books/book_b_starglass_of_hollin_spur.key.json',
+                'tests/fixtures/books/book_c_tithe_for_the_grey_lady.key.json',
+                'tests/fixtures/speedrun/vault.key.json',
+            ]
+            for name in private + public:
+                path = repo / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text('synthetic test placeholder', encoding='utf-8')
+            for name in private:
+                self.assertEqual(subprocess.run(
+                    ['git', '-C', str(repo), 'check-ignore', '-q', name]
+                ).returncode, 0, name)
+            for name in public:
+                self.assertEqual(subprocess.run(
+                    ['git', '-C', str(repo), 'check-ignore', '-q', name]
+                ).returncode, 1, name)
+            subprocess.check_call(['git', '-C', str(repo), 'add', '.'])
+            staged = set(subprocess.check_output(
+                ['git', '-C', str(repo), 'ls-files'], text=True).splitlines())
+            self.assertEqual(staged, set(public) | {'.gitignore'})
+        # The complete distribution already promises committed bytes only;
+        # explicit archive exclusion here complements that integrity contract.
+        with zipfile.ZipFile(self.archive) as archive:
+            self.assertNotIn(host.PREFIX + 'kit.sqlite', archive.namelist())
+
     def test_wrong_commit_and_wrong_external_tree_are_rejected(self):
         with self.assertRaisesRegex(ValueError, 'requested commit'):
             host.mount(self.archive, self.dest, '0' * 40, self.tree)
