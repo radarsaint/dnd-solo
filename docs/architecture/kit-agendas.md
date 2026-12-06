@@ -1,9 +1,7 @@
 # Agendas, backgrounded activities, salience, conditioned advantage
 
 Code: `runtime/kit_agenda.py` (plus small hooks in `runtime/kit_agent.py`, `runtime/pc_sheet.py`,
-`runtime/state_context.py`). Tests: `tests/test_kit_agenda.py`. Why: playtest 04
-(`tests/playtests/2026-09-29-area-06c-claims-nik.md`). The room had a point, but the point never
-showed. Everything here is general. Nothing is keyed to a room or a PC.
+`runtime/state_context.py`). Tests: `tests/test_kit_agenda.py`. Agendas make source-grounded wants and pressure available to the turn loop. Everything here is general. Nothing is keyed to a room or a PC.
 
 ## Agenda engine
 

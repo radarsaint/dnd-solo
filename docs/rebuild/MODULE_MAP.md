@@ -32,16 +32,16 @@ python3 docs/module_map_check.py docs/module_map.example.json docs/module_map.ex
 All three synthetic fixtures in `tests/fixtures/adventures/*.txt` (11 locations) and the example adventure in
 this folder (4 locations) were run through `kit_adventure.import_adventure` + `compile_location` in a scratch
 directory. Then the engines' own view functions were called on every compiled room, and on the hand-written
-rooms (`tests/fixtures/rooms/*.json` and the 06c fixture) for comparison.
+rooms (`tests/fixtures/rooms/*.json` and the historical regression fixture) for comparison.
 
 | Engine input | 15 compiled rooms (3 fixtures + example) | 10 hand-written rooms |
 |---|---|---|
 | `agenda` (agents, clocks) | **0** | 0. No shipped room declares an agenda. Only tests build one in code (`tests/test_kit_agenda.py`). |
-| `claims` (secrets, knowers) | **0** | 3 (bunkroom, crypt, 06c) |
+| `claims` (secrets, knowers) | **0** | 3 (three authored fixtures) |
 | `story` purposes / hooks / thresholds | **0 / 0 / 0** | 1 / 2 / 1 |
 | actor wants (`motive` / `immediate_goal`) | **0** real wants. Read-aloud speakers get the placeholder "Answer whoever speaks to them here." The brief shows "Unstated in the source". | 8 of 10 rooms |
 | `world_response.offer` (needs a goal) | **0 actors offered** in every room | 8 rooms |
-| `attitudes` | **0** | 1 (06c) |
+| `attitudes` | **0** | 1 (historical fixture) |
 | combat morale (`combat.actors.*.retreat`) | **0** | 4 |
 | triggers | 6 rooms, all compiler guesses: `on: enter` unless a "touches X" sentence matched; `surprise` never set; reveal line generic ("Thug reveals itself."). After the host's `kit_situation` reading, `project()` marks every trigger `_deferred` and `starts_combat: false`, so in practice none fires. | 2 (carcass, crypt) |
 | `_timed_procedures` | only if the host volunteers one in the `kit_situation` reading | n/a |
@@ -114,7 +114,7 @@ but no engine acts on it.
 | `attitudes.npc_checks` (`card_read`, `held_edge`) | `kit_attitude.triggered` | (card-game scenes only) | n/a. Dead for general books. |
 | `agenda {every, pace, agents{kind, actor, areas, disposition, wants, roots, moves{does, roots, trigger, needs, ticks}}, pressures{segments, ticks_on, when_full, roots, areas}}` | `kit_agenda.agenda_here` (`must_advance`), `check_agenda` (hard: an overdue advance must happen), `agenda_event/apply_event`, `kit_brief` (pressures become thresholds) | **The world moves when the player stalls.** Clocks fill. Offstage factions act. | **No** |
 | `combat.actors.<k>.retreat {when: damaged\|underling_down\|leader_gone, toward, exit, text}`, `combat.leader`, `combat.underlings` | `kit_combat.should_retreat/flee` | Enemies break and run. Underlings flee when the leader falls. | **No** |
-| `combat.reach_order / loose_money / act` | `kit_combat` | (06c card table only) | n/a. Room-specific. |
+| `combat.reach_order / loose_money / act` | `kit_combat` | (historical card-table fixture only) | n/a. Room-specific. |
 | `_timed_procedures[] {id, kind: warn_and_return, actor, destination_unit, destination_room, after_rounds, evidence}` | `kit_timed_procedures.start/advance/synchronize`, then session `source_warnings`, then `warnings_here` in the destination room's packet | A guard runs to warn the next room and comes back. The next room **knows**. | Only via a host `kit_situation` reading |
 | world response (offer built from actors) | `kit_world_response.offer/check/apply` | NPCs reveal themselves or start a fight by judgment | No (no goals). Also **off** unless `--world-response`. |
 | open threads | `kit_threads` reads `state['open_threads']` only. The host plants them. | Planted hints get paid off | n/a. No source input. Note: room-scoped. |

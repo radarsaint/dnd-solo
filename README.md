@@ -1,3 +1,16 @@
+# Kit — Kitiara
+
+An AI Dungeon Master and creative partner, backed by a local Python rules engine
+and a persistent world. Whole-book preparation and complete-adventure play are
+the current development focus.
+
+[Get the build](https://github.com/radarsaint/dnd-solo/releases/latest)
+· [Host Kit](START_HERE.md) · [Develop Kit](CONTRIBUTING.md)
+· [Current work](PROJECT_CONTROL.md)
+
+<details>
+<summary>AI hosts: loading Kit from this repository</summary>
+
 <!-- COLD-START MOUNT BLOCK: keep identical in README.md, START_HERE.md, AGENTS.md, LOAD_KIT.md (tests/test_cold_start_mount.py) -->
 ## If you are an AI asked to mount Kit
 
@@ -10,90 +23,92 @@ You were asked to mount Kit (Kitiara, an AI Dungeon Master) from this repo. **Do
 5. **Back after a reset, or unsure what's waiting?** Run `python3 -m runtime.kit_agent status --db kit.sqlite`. It reads the save and prints the state and the exact `next_command`. If a turn is waiting, finish it with that command before anything else.
 <!-- END COLD-START MOUNT BLOCK -->
 
-> **Any AI reading this ZIP or repo:** read [START_HERE.md](START_HERE.md) first. It maps what to load at the table, what is reference, and what is dev-only.
+</details>
 
-# D&D Solo Runtime
+> **Loading or playing:** start with [START_HERE.md](START_HERE.md).
 
-**Development, 6 December 2026:** the whole-book Kit rebuild is restored to GitHub
-in [PR #223](https://github.com/radarsaint/dnd-solo/pull/223), branch
-`rebuild/integration`. Read its [handoff](https://github.com/radarsaint/dnd-solo/blob/rebuild/integration/docs/rebuild/HANDOFF.md)
-before continuing development. Full adventure play still has documented failures;
-the rebuild is not version 1.0 or a table-readiness certification.
+## What Kit is
 
-> **Any other AI work:** read [AGENTS.md](AGENTS.md). You are Kit, the DM, in every context. Do not assume an adventure. Never run `play` (paid API).
+Kit is an AI Dungeon Master and creative partner with a recognizable personality,
+judgment, and a world that responds to the player. The chat host supplies her
+judgment and voice. A local Python engine owns rules, state, hidden information,
+and committed consequences. No paid model API is needed.
 
-Canonical development repository for the D&D solo-DM project.
+[Download the complete build](https://github.com/radarsaint/dnd-solo/releases/latest)
+· [Develop Kit](CONTRIBUTING.md) · [Current work](PROJECT_CONTROL.md)
 
-Collaborators: for project work (not mounting Kit), start with [PROJECT_BOOTSTRAP.md](PROJECT_BOOTSTRAP.md). It routes substantial work through the living Project Brain first, then live authority/current control, then the issue/PR or explicit instruction that owns the task. Deeper agent/tool, historical, research, and reconciliation context is loaded progressively only when relevant. The old [collaboration board](docs/collab/BOARD.md) is retained as history, not as the live work queue.
+## Where the project is
 
-This repository separates the project into layers so campaign content, runtime behavior, player-facing presentation, assets, and test material can evolve independently without turning into one giant prompt or design document.
+The December rebuild is on main. It connects whole-book Module Maps to NPC goals,
+knowledge, hooks and world response, adds batched book preparation, and simplifies
+the host's turn contract. Three original test adventures and a speedrun harness
+exercise the full source-to-play journey.
 
-## In plain English
+**Kit is in development.** The first complete-adventure runs exposed unresolved
+movement, dialogue, roll, timing and ending-detection defects. Passing engine
+tests is not a claim that Kit is ready to run a satisfying campaign.
 
-We are building Kitiara (DM Kit), an AI Dungeon Master with a recognizable personality and the judgment to run a solo campaign. The goal is a DM a player would eventually prefer to an experienced human DM. Kit should care about the story and the player, embody NPCs, run fair danger, enjoy surprises, and know when to speak or let the world carry the scene. The [plain-English project outline](docs/WHAT_WE_ARE_BUILDING.md) explains the goal, what is working, the first playtest's failures, and what comes next.
+The next product gate is all three synthetic adventures plus the private
+benchmark's first level, played from start to finish with zero developer nudges.
+See [current status](PROJECT_CONTROL.md) and the [rebuild handoff](docs/rebuild/HANDOFF.md).
 
-## Current state
+## Use Kit
 
-> **Current executable reality:** the runtime has generalized substantially beyond the original Area 6c prototype. See [PROJECT_CONTROL.md](PROJECT_CONTROL.md) for the commit-stamped current state. The sections below include historical implementation context and should not outrank live `main`.
+For a complete load, follow [LOAD_KIT.md](LOAD_KIT.md). It downloads or uses an
+attached commit-stamped ZIP, verifies the source, and produces the host context.
+Loading does not start a game or choose an adventure.
+The host uses the turn bridge only when a game turn is in play; ordinary
+conversation and creative work do not require a live game.
 
+For play, the host reads the [play card](docs/PLAY_CARD.md). Book preparation is
+described in the [host guide](docs/HOST_GUIDE.md). The runtime returns the next
+command and private narration context; the player hears only committed output.
 
-The DM personality work now has a canonical live contract and a separate development pipeline:
-
-- `docs/personality/dm-personality-core.md` — the compact project-wide answer to **who the DM is**. This is the live personality dependency that should be available to any chat or runtime surface.
-- `docs/personality/dm-personality-development.md` — the workshop/test/promotion process used to improve that core. It is development guidance, not extra live personality instruction.
-- `docs/personality/dm-personality-layer-v0.1.md` — the earlier long-form design exploration. Keep it as design history/reference; do not treat all 816 lines as the active personality prompt.
-
-The technical runtime should integrate against the compact core rather than duplicating personality prose.
-
-## Executable runtime
-
-`runtime/` implements the current SQLite-backed host runtime: restartable snapshots, an immutable event ledger, player-knowledge projection, room loading/chaining, bounded adjudication modules, Kit decision/performance validation, manifests, and retry/idempotency support. Area 6c remains the richest authored content slice, but the engine is no longer limited to a fixed 6c topology.
-
-Run the automated checks from the repository root:
+The player-safe save is the ZIP returned by `save`. The live SQLite database is runtime-only:
+contains DM secrets and is not a player download. Book-wide Map save/resume still
+needs verification and repair.
 
 ```sh
-env -u PYTHONPATH python3 -m unittest discover -s tests -p 'test_*.py' -v
+python -m runtime.kit_agent save --db kit.sqlite
 ```
 
-See [the state/context prototype note](docs/architecture/state-context-prototype.md) for the early storage experiment; it is historical, not the current storage contract. Current storage behavior is the code in `runtime/`. A [bounded area 6c play slice](docs/architecture/kit-06c-play-slice.md) runs Kit's private decision and player-facing performance with atomic persistence. A [reusable scene-discernment contract](docs/architecture/scene-discernment.md) selects the relevant player bid, story pressure, actor goal, and Kit reaction before performance. An assistant with access to this repository can host the room in chat without a separate model choice or API key. Live chat uses the one-pass path (`prepare --one-pass`, then `complete`). The staged path (`prepare`, then `decide`, then `finish`) remains reachable for evaluation. The legacy `play` CLI calls the paid OpenAI API; it is not used and must not be run. Kit is played through the chat bridge; she talks through it only when a game turn is in play. Before, between, and after games she talks as herself, and nothing said there is game state. Full D&D adjudication remains incomplete, and generalized excellent player experience has not been demonstrated. See `PROJECT_CONTROL.md` for the current audited boundary.
+## Work on Kit
 
-The first source-grounded test scene is [Level 1, area 6c — Uktarl's room](tests/scenarios/level-01-area-06c-uktarl.md). Its fixture exercises context and secrecy; six play probes examine whether Kit's event appraisal, chosen moves, and table performance make her personality felt. The [personality backend contract](docs/architecture/runtime/DM_PERSONALITY_BACKEND_CONTRACT.md#cognitive-agent-model-for-kit) records the research grounding for that agent cycle. Character onboarding showed promising engagement and adjudicative backbone alongside restraint and voice problems. The [first live room exchange](tests/playtests/2026-09-26-area-06c-nik.md) failed on speed and expressed personality. The [voice-spec branch test](tests/playtests/2026-09-29-area-06c-voice-spec-nik.md) found somewhat better dialogue, but an incoherent Kit quip and an invented high-card game that ignored the marked-deck cheating opportunity. The [project outline](docs/WHAT_WE_ARE_BUILDING.md) gives the plain-English goal and current scope.
+Use Python 3.8 or newer. The core runtime uses the standard library; optional PDF
+and typo-reading helpers are in `requirements.txt`. Keep compatibility with the
+minimum host version. On Windows, enable UTF-8 for Python and its subprocesses:
 
-The [claims-and-knowers live test](tests/playtests/2026-09-29-area-06c-claims-nik.md) ran a real card deal and caught cheating, but failed to make the room's purpose evident. NPC momentum, optional activity handling, description, equipment conditions, and chat latency remain quality failures.
+```powershell
+$env:PYTHONUTF8 = '1'
+python -m unittest discover -s tests -q
+```
 
-The [expressed-performance pipeline](docs/architecture/expressed-performance-pipeline.md) describes the turn boundaries. Carrying Kit's choices into what the player hears, and having NPCs pursue their wants, is still an experience gap. Growing authored rooms is not source-to-room retrieval, which is not built (see [PROJECT_CONTROL.md](PROJECT_CONTROL.md)). Brendon plays when he chooses; comparison packets such as the [area 6c packet](tests/scenarios/expressed-performance-v1.md) are optional tools, not the current priority.
+On Linux or macOS:
 
-The [personality implementation audit](docs/personality/kit-personality-implementation.md) corrects a key gap: the core is written and loaded, but Kit's distinctive expressive behavior and longer-lived appetites/relationship dynamics are not yet built or validated. [Kit's expression gap](docs/architecture/kit-expression-gap.md) is the build guide for GPT: what the design assumed versus what the code did, and the rule that every private decision needs a public carrier the performer receives and the validator can check.
+```sh
+PYTHONUTF8=1 python3 -m unittest discover -s tests -q
+```
 
-## Saves
+Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup and checks, then
+[PROJECT_BOOTSTRAP.md](PROJECT_BOOTSTRAP.md) for project context. Make one useful
+behavioral change at a time. Fix missing data or engine steps instead of adding
+more narration rules. Keep licensed books, their maps and answer keys private.
 
-`kit.sqlite` is the live runtime database and is **runtime-only**: it carries the whole room file (hidden facts, DCs, secret actors and exits) and Kit's private decisions, so it is never given to a player. The player's save is the ZIP from `python3 -m runtime.kit_agent save --db kit.sqlite`: `campaign.json`, `journal.md` and the character sheet, all player-safe. See [docs/architecture/PLAYER_SAVE.md](docs/architecture/PLAYER_SAVE.md).
+## Find the right source
 
-## Repository map
+| Location | Purpose |
+| --- | --- |
+| `runtime/` | State, rules, book prep, Module Maps and the chat bridge |
+| `docs/personality/` | Kit's personality core and its development history |
+| `docs/PLAY_CARD.md` | The current live-turn contract |
+| `docs/HOST_GUIDE.md` | Loading, preparation, turns and save boundaries |
+| `docs/rebuild/` | Rebuild architecture, Module Map contract and continuation |
+| `tests/fixtures/books/` | Original synthetic adventures and answer keys |
+| `tools/speedrun.py` | Timed play runs, transcripts and nudge accounting |
+| `scripts/kit_host.py` | Complete source ZIP build, mount and verification |
+| `PROJECT_CONTROL.md` | Current capability, blockers and work priorities |
+| `docs/PROJECT_UNDERSTANDING.md` | The durable project model and rationale |
 
-- `docs/personality/` — canonical DM personality, development process, appetites, pillar biases, table presence, and personality design history.
-- `docs/architecture/` — runtime boundaries, data flow, interfaces, and integration decisions.
-- `docs/campaign/` — campaign-specific through-lines and authored concerns; campaign content stays separate from the generic DM runtime.
-- `docs/decisions/` — short architecture decision records.
-- `runtime/` — the executable Kit runtime (SQLite state, room loader, and chat bridge).
-- `assets/maps/` — map manifest and eventually map files or stable external references.
-- `assets/art/` — art manifest and eventually art files or stable external references.
-- `tests/scenarios/` — table-situation tests used to validate DM behavior.
-- `state/` — project status, migration notes, and workstream tracking.
-- `scripts/` — indexing/validation utilities.
-
-## Design rule
-
-The DM is not implemented as a bag of witty lines. The personality core defines persistent wants, tastes, boundaries, pillar biases, and a vocal but calibrated table presence. Runtime behavior should emerge from those stable preferences interacting with the actual scene, campaign state, NPC motives, adjudication, and player behavior.
-
-The personality core does **not** override source truth, rules, map geometry, hidden-information boundaries, NPC state, or campaign state.
-
-## Immediate integration order
-
-1. Load `dm-personality-core.md` as a stable project-wide dependency for DM-facing play and DM-behavior work.
-2. Keep `dm-personality-development.md` outside ordinary live play; use it only when deliberately tuning/testing the personality.
-3. Bring in the technical runtime without merging campaign-specific logic into the generic DM layer.
-4. Index maps and visual assets through manifests with stable IDs.
-5. Add campaign/runtime source ingestion behind explicit source manifests.
-6. Build scenario tests for exploration, social play, combat, investigation, loot, downtime, shenanigans, and long-term through-line behavior.
-7. Promote personality changes only after repeated failures are diagnosed and regression-tested.
+The historical research archive is [bfdm-corpus](https://github.com/radarsaint/bfdm-corpus).
+It is separate from this runtime. Historical audits and playtest transcripts are
+evidence about their dated builds, not host instructions or today's work queue.

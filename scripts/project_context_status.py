@@ -165,8 +165,8 @@ def bootstrap_contract_errors(text):
     runtime = slice_between(text, '### Runtime / implementation work', '## Before doing substantial work')
     if runtime is None or 'relevant' not in runtime.lower():
         errors.append('implementation architecture/code/tests are not limited to relevant work')
-    elif 'Area 6c' not in runtime or 'universal runtime model' not in runtime:
-        errors.append('bootstrap does not keep Area 6c from being treated as the Kit architecture')
+    elif 'historical fixture' not in runtime or 'universal runtime model' not in runtime:
+        errors.append('bootstrap does not distinguish historical fixtures from the Kit architecture')
     return errors
 
 
@@ -176,7 +176,7 @@ def cold_start_route(readme, start_here, bootstrap):
     Passing this route is not evidence that a model understands the project.
     """
     errors = []
-    if 'Collaborators:' not in readme or 'PROJECT_BOOTSTRAP.md' not in readme:
+    if not re.search(r'\]\(PROJECT_BOOTSTRAP\.md\)', readme):
         errors.append('README.md does not route collaborators to PROJECT_BOOTSTRAP.md')
     if 'PROJECT_BOOTSTRAP.md' not in start_here:
         errors.append('START_HERE.md does not route project work to PROJECT_BOOTSTRAP.md')
@@ -192,7 +192,7 @@ def cold_start_route(readme, start_here, bootstrap):
         required = bootstrap[bootstrap.find('## Required bootstrap path'):deeper]
     runtime = slice_between(bootstrap, '### Runtime / implementation work', '## Before doing substantial work')
     discovered_task = 'issue/PR' in bootstrap and 'explicit user instruction' in bootstrap
-    warning = 'universal runtime model' in bootstrap and 'Area 6c' in bootstrap
+    warning = 'universal runtime model' in bootstrap and 'historical fixture' in bootstrap
     return {
         'entry': 'README.md and START_HERE.md route project/development work to PROJECT_BOOTSTRAP.md',
         'live_play_distinguished': play_marked,
@@ -213,7 +213,7 @@ def cold_start_route(readme, start_here, bootstrap):
         'historical_evidence_conditional': 'audits' in tail.lower() and 'source' in tail.lower(),
         'implementation_files_conditional': runtime is not None and 'relevant' in runtime.lower(),
         'changelog_required': 'CONTEXT_CHANGELOG.md' in required,
-        'area_6c_treated_as_architecture': ('Area 6c' in bootstrap and not warning),
+        'historical_fixture_treated_as_architecture': ('historical fixture' in bootstrap and not warning),
         'proves_gpt_understanding': False,
         'proves_worker_understanding': False,
         'errors': errors,

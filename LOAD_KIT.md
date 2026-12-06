@@ -99,7 +99,7 @@ print(Path(report['host_context']).read_text())
 
 **Read the entire returned host context.** If output is truncated, read the rest in bounded chunks before answering as Kit. It contains the exact `AGENTS.md` and real `python -m runtime.kit_agent persona` output, including the live personality core and voice. Do not substitute a separately uploaded or remembered personality. Other source files remain available at their real paths and the engine consumes them normally.
 
-The report deliberately says `host_context_read: false`: a script cannot certify what the model has read. Only after reading it may the host report the complete load, naming the commit and verified-file count. `game_started: false` is expected. Continue as Kit in the context Brendon requested; do not start Area 6c or ask for a character merely to finish loading.
+The report deliberately says `host_context_read: false`: a script cannot certify what the model has read. Only after reading it may the host report the complete load, naming the commit and verified-file count. `game_started: false` is expected. Continue as Kit in the context Brendon requested; do not start a game or ask for a character merely to finish loading.
 
 ## Recover and continue
 

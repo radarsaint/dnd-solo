@@ -55,7 +55,7 @@ plain English.
 8. **Build checklist for any loaded sheet** (a build aid, not a test task). With whatever
    sheet is loaded (`character --sheet <file>`), check that the room's claims produce:
    - A fingerprint only where the sheet's passive meets the claim's DC, and a wink tier from
-     passive Insight against that DC (for example, at the 6c disguise: "Watch his chin when
+     passive Insight against that DC (for example, at a source-grounded disguise: "Watch his chin when
      he drinks", pointing at where the tell is, never naming it).
    - An NPC lie planned as `lie` with the speaker's why, contested as flat 10 + Deception
      against the sheet's passive Insight.

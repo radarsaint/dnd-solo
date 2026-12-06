@@ -144,7 +144,7 @@ Do not treat retrieval success as semantic verification.
 
 Follow the current `dnd-solo` control state and owning issue/PR, then load the specific architecture/code/tests relevant to the change.
 
-Do not use historical Area 6c documentation as a universal runtime model.
+Do not use a historical fixture as a universal runtime model.
 
 ## Before doing substantial work
 
@@ -228,7 +228,7 @@ Do not:
 - ask Brendon to reconstruct routine project history that the project can retrieve;
 - treat the old Project KRABS v0.1 attachment as current authority;
 - treat any legacy ChatGPT Project attachment named below as current knowledge;
-- treat Area 6c as the architecture of Kit;
+- treat a historical fixture as the architecture of Kit;
 - treat BFDM searchability as verified research;
 - treat green runtime tests as proof of good play;
 - treat a landed fix as demonstrated player-facing improvement;
