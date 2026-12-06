@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 89,
+  "state_revision": 90,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "5fd2ada81065cba3e0a4a745ac5282f51a706fc0",
+    "last_semantic_commit": "086c9ae3a8e00bc21dee21d398859c7ea3447524",
     "last_reviewed_on": "2026-12-06"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "5f9f7482f9a47dbb1fd9e288b13a5b433905ade9",
+      "radarsaint/dnd-solo": "a69167cae01aefedf92d057c6836777982c6464a",
       "radarsaint/bfdm-corpus": "43fda0f8508c2f7eb177596307bc0c9b5da9da93"
     },
     "context_inbox": {
@@ -25,9 +25,9 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-06",
-    "scope": "Reviewed dnd-solo main after #236 and #237 merges (5f9f7482f9a47dbb1fd9e288b13a5b433905ade9); bfdm-corpus unchanged at 43fda0f8508c2f7eb177596307bc0c9b5da9da93; no new #115 comments beyond 6598407850. Accepted authority unification and Module Map duplicate prune.",
-    "result": "Accept: dnd-solo #236 unifies authority by domain and retires stale startup/continuity claims. dnd-solo #237 prunes duplicate Module Map validation/fixture authorities, replaces prototype projector with compatibility CLI using actual runtime. No gameplay changes. Brain header updated on main. Unresolved items unchanged. No bfdm-corpus control correction needed.",
-    "resulting_brain_commit": "5fd2ada81065cba3e0a4a745ac5282f51a706fc0",
+    "scope": "Reviewed dnd-solo main after #239 merge (a69167cae01aefedf92d057c6836777982c6464a); bfdm-corpus unchanged at 43fda0f8508c2f7eb177596307bc0c9b5da9da93; no new #115 comments beyond 6598407850. Accepted Project attachment classification and CI streamlining.",
+    "result": "Accept: dnd-solo #239 classifies eleven Project-visible legacy resources (including dated bridge-repair note) as historical in the project router without claiming detachment or destination acceptance. Runtime CI verifies exact event checkout identity and runs full discovery without duplicate module reruns. No gameplay or research changes. Brain header updated on main. Unresolved items unchanged. No bfdm-corpus control correction needed.",
+    "resulting_brain_commit": "086c9ae3a8e00bc21dee21d398859c7ea3447524",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
