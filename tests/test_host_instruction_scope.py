@@ -28,6 +28,7 @@ class HostInstructionScope(unittest.TestCase):
         retired_agents = re.compile(r'\b(?:grok|nagatha|skippy)\b', re.I)
         for name in ('PROJECT_BOOTSTRAP.md', 'COORDINATION.md',
                      'coordination/AGENTS_AND_TOOLS.md', 'coordination/control.json',
+                     'coordination/context_state.json',
                      'AGENTS.md', 'START_HERE.md', 'LOAD_KIT.md',
                      'docs/CUSTOM_GPT_SETUP.md'):
             with self.subTest(path=name):

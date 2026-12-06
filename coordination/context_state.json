@@ -34,7 +34,7 @@
   "unresolved": [
     "Issue #118 G5 is unmet.",
     "ChatGPT Project source membership remains a manual Project-UI change. G6 stays open.",
-    "Legacy paid play route removal is pending with Skippy.",
+    "Legacy paid play route remains frozen; removal is unassigned and must be scoped against current runtime.",
     "Post-#101 combat/engine items (open-ask gate at RoomAdjudicator.resolve, public_event fallback after failed narration, #122 Kit-declared combat_acts) are still pending.",
     "PR #122 Kit-declared combat_acts is draft; word-matching parser ends only after it lands. Main default path unchanged.",
     "#115 comment 6158450658 plan items beyond the two #101 fixes are not fixed on main.",
