@@ -1,5 +1,7 @@
 ﻿# World response: implementation and observed behavior
 
+**Historical implementation report — November 2026.** The base, isolated branch, observed comparisons, local receipts and limitations below belong to that checkpoint. The December rebuild is integrated; Map rooms enable world response by default. Consult [current product state](../PROJECT_CONTROL.md), [the Module Map contract](rebuild/MODULE_MAP.md), runtime and tests for current behavior. The historical statement about no merge or deployment is not live status.
+
 This work connects a host decision about existing NPCs to native runtime consequences. It does not depend on tranches or add Library ingestion.
 
 Base: origin/main 6c1aee6a116fac17407f9253133fb5d0cead130e. Isolated branch: work/kit-world-response-20261122. New behavior is enabled with `prepare --one-pass --world-response ...` or `KitChatBridge(..., world_response=True)`. Complete the returned turn through the normal `complete` command. An offer is persisted with that turn; the flag need not be supplied to complete it. Default preparation retains the old behavior for comparison.
@@ -29,7 +31,7 @@ Ten behavioral tests cover these comparisons through the public bridge. They use
 
 ## Verification
 
-Run `python -X utf8 -B tools/verify_world_response.py` from the isolated checkout. It runs selected source, scene, combat, manifest, move, agenda and timing suites in a child with a 90-second deadline, records interpreter and exact source hashes, and writes `../verification.json`. It uses the standard subprocess tool; it does not control or cancel a remote chat model. No paid API is used.
+For the original bounded regression procedure, `python -X utf8 -B tools/verify_world_response.py` was run from the isolated checkout. The wrapper remains optional for a timed receipt; normal contributions can run applicable unittest modules directly. It runs selected source, scene, combat, manifest, move, agenda and timing suites in a child with a 90-second deadline, records interpreter and exact source hashes, and writes `../verification.json`. It uses the standard subprocess tool; it does not control or cancel a remote chat model. No paid API is used.
 
 Inspect the receipt for final counts and failures. This is a selected regression run, not the complete suite or a Python 3.8 execution test. Syntax checks explicitly target Python 3.8.
 
@@ -44,6 +46,6 @@ Inspect the receipt for final counts and failures. This is a selected regression
 
 Review the code and observed behavior on those terms. The work supplies a functioning connection and exposes a previously hidden initiative-routing failure; it does not claim that Kit is finished.
 
-Final selected regression receipt: 133 tests run, 131 passed and 2 skipped, in 53.909 seconds (54.254 seconds including process overhead). The initial run recorded a Windows child-process encoding error; explicit UTF-8 propagation resolved it. Both receipts are preserved outside the checkout. See ../verification.json and ../behavior-comparison.json from the checkout root.
+Final selected regression receipt: 133 tests run, 131 passed and 2 skipped, in 53.909 seconds (54.254 seconds including process overhead). The initial run recorded a Windows child-process encoding error; explicit UTF-8 propagation resolved it. Both receipts are preserved outside the checkout. The historical receipt paths were outside the checkout and are not tracked sources. The original one-off comparison generator is preserved in [Git history](https://github.com/radarsaint/dnd-solo/blob/33c8c05fb2bfd74e34516ba762178a8d440be094/tools/demonstrate_world_response.py); current behavior is checked through the bridge regressions.
 
 Additional existing bridge suite: 66 tests passed in 14.531 seconds. Combined verification: 199 tests run, 197 passed and 2 skipped. This remains selected coverage, not the full repository suite.

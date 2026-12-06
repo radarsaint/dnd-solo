@@ -1,5 +1,7 @@
 # Kit turn contract: keep / merge / cut plan (W1-CONTRACT)
 
+The baseline measurements and proposed changes below describe the pre-rebuild development checkpoint. Section 5 records the contract that the current runtime and regressions reference; actual code, tests and [current product state](../PROJECT_CONTROL.md) establish what is implemented. Do not treat the measured old packet sizes or remaining proposal list as current evidence or a work assignment.
+
 Serves **Box 5** (a small narration job for the host). It also tightens **Box 4**: the secrecy
 validators are the backstop of the one knowledge filter. Code basis: `rebuild/integration` at v0.17.0
 (`/home/claude/kit-work/repo`). All measurements come from synthetic fixture rooms only.
