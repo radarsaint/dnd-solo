@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 84,
+  "state_revision": 85,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "caae634bd941aa7a612994f840723edd7ce9a0ee",
+    "last_semantic_commit": "1e16b95e00111df32af479500e6b639b8c3ac558",
     "last_reviewed_on": "2026-12-06"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "caae634bd941aa7a612994f840723edd7ce9a0ee",
+      "radarsaint/dnd-solo": "5bb3eff419f02fb705fea48a897bed929c7d063f",
       "radarsaint/bfdm-corpus": "f672fd8b65c64fc2c375b84af3331ee32ac5658d"
     },
     "context_inbox": {
@@ -25,9 +25,9 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-06",
-    "scope": "Reviewed dnd-solo main after #233 merge (4fc31327c9583d9e63761ff7a5680df8694c1142 then brain caae634bd941aa7a612994f840723edd7ce9a0ee); no new #115 comments beyond 6598407850. Accepted resumability simplification.",
-    "result": "Accept: #233 makes owning issue/PR the continuation record, retires mandatory handoff paperwork, establishes BFDM evidence/authority boundary, distinguishes historical runtime/ingestion notes, corrects fixture index, removes obsolete CI trigger. Preserves shared semantic cursor and Git history evidence. No gameplay changes. Brain updated on main. Unresolved items unchanged. No bfdm-corpus change.",
-    "resulting_brain_commit": "caae634bd941aa7a612994f840723edd7ce9a0ee",
+    "scope": "Reviewed dnd-solo main after #234 merge (5bb3eff419f02fb705fea48a897bed929c7d063f); no new #115 comments beyond 6598407850. Accepted documentation and authority gap resolution.",
+    "result": "Accept: #234 classifies path families, fixes broken links and stale references, aligns play-loop blocks, removes unsupported fixed latency claims, makes hash echo optional, opts out of obsolete BFDM fallback. No gameplay changes. Brain updated on main. Unresolved items unchanged. No bfdm-corpus change.",
+    "resulting_brain_commit": "1e16b95e00111df32af479500e6b639b8c3ac558",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
