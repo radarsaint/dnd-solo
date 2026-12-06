@@ -41,11 +41,14 @@ class ColdStart(unittest.TestCase):
                     self.assertRegex(s, NEGATION, s)
 
     def test_block_needs_only_the_url(self):
-        self.assertIn('nothing beyond the repo URL', BLOCK)
+        self.assertIn('repo URL is enough to locate', BLOCK)
         self.assertIn('github.com/radarsaint/dnd-solo/blob/main/KIT_PORTABLE.md', BLOCK)
         self.assertIn('GitHub app or connector', BLOCK)
         self.assertIn('Attach the Kit ZIP for the full rules engine.', BLOCK)
-        self.assertIn('exactly one attempt with a 5-second timeout', BLOCK)
+        self.assertIn('bounded timeout', BLOCK)
+        self.assertIn('binary GitHub app or connector', BLOCK)
+        self.assertIn('only when no supported complete-build route can run', BLOCK)
+        self.assertNotIn('do not retry or try other libraries or download tools', BLOCK)
 
     def test_status_names_the_next_command(self):
         self.assertIn('python3 -m runtime.kit_agent status --db kit.sqlite', BLOCK)

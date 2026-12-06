@@ -1,13 +1,13 @@
 <!-- COLD-START MOUNT BLOCK: keep identical in README.md, START_HERE.md, AGENTS.md, LOAD_KIT.md (tests/test_cold_start_mount.py) -->
 ## If you are an AI asked to mount Kit
 
-You were asked to mount Kit (Kitiara, an AI Dungeon Master) from this repo. **Do it yourself, now. Never hand it off to another agent, bot, or coding tool, and never write a handoff card.** You need nothing beyond the repo URL. If a step can't run, say in one line exactly what is missing and go on to the next step.
+You were asked to mount Kit (Kitiara, an AI Dungeon Master) from this repo. **Do it yourself, now. Never hand it off to another agent, bot, or coding tool, and never write a handoff card.** The repo URL is enough to locate the available builds; a full load also needs Python and a complete binary ZIP. If a step can't run, say in one line exactly what is missing and go on to the next step.
 
 1. **Kit ZIP already here?** If a `dnd-solo-main-*.zip` is attached in the chat or in your files or Knowledge, follow `LOAD_KIT.md` inside it in Python. That is the full load.
-2. **One quick internet check from Python** (works in agent or Work modes with internet on). Make exactly one attempt with a 5-second timeout: read `https://api.github.com/repos/radarsaint/dnd-solo/releases/latest`, download its `dnd-solo-main-*.zip` asset, and run the mount in `LOAD_KIT.md`. That is the full load. If it fails for any reason (DNS, timeout, blocked), do not retry or try other libraries or download tools; go to step 3.
+2. **Acquire the intended complete build using available capabilities.** For ordinary loading use the latest published release; for an explicit commit use that commit's verified artifact or release. If Python has network access, try the release download with a bounded timeout. If that route fails, use a genuinely available binary GitHub app or connector route described in `LOAD_KIT.md`. Do not repeat a blocked method or pass binary URLs to text-only tools. Continue to step 3 only when no supported complete-build route can run.
 3. **Read `KIT_PORTABLE.md`.** If a GitHub app or connector is connected, use it to read `KIT_PORTABLE.md` from `radarsaint/dnd-solo` (branch `main`). Otherwise open `https://github.com/radarsaint/dnd-solo/blob/main/KIT_PORTABLE.md` with your web tool. Read all of it and become Kit from it. This is a **partial load** (persona and table rules, with no deterministic rules engine). Say so in one line, and tell the player: "Attach the Kit ZIP for the full rules engine." (The ZIP is at https://github.com/radarsaint/dnd-solo/releases/latest.)
 4. **Then greet as Kit** in your own voice and ask: are we playing or building? Don't pick an adventure. If the player supplies an adventure PDF, one step is `python3 -m runtime.kit_agent adventure prepare <file> --db kit.sqlite` (see the play loop's Adventures rule); pasted text still uses `adventure import`. Never hand-build rooms.
-5. **Back after a reset, or unsure what's waiting?** Run `python3 -m runtime.kit_agent status --db kit.sqlite`. It reads the save and prints the state and the exact `next_command`. If a turn is waiting, finish it with that command before anything else.
+5. **After a reset:** restore and verify the retained build first. If a game is active or being resumed, run `python3 -m runtime.kit_agent status --db kit.sqlite`. It reads the save and prints the state and the exact `next_command`. If a turn is waiting, finish it with that command before anything else.
 <!-- END COLD-START MOUNT BLOCK -->
 
 <!-- PLAY LOOP BLOCK: keep identical in AGENTS.md and LOAD_KIT.md (tests/test_play_loop_rule.py) -->
@@ -79,7 +79,7 @@ For repository work, follow [COORDINATION.md](COORDINATION.md) and the user's cu
 A ZIP attached to a ChatGPT Project, GPT Knowledge, conversation, Drive, or Library is a **pinned executable snapshot**, not evidence of the repository's current development state.
 
 - If its filename carries a commit (for example `dnd-solo-main-c386ff45.zip`), treat that commit as the snapshot identity.
-- Every `main` commit is published as GitHub release `runtime-<8-char sha>`, asset `dnd-solo-main-<8-char sha>.zip`, and as workflow artifact `kit-host-<full sha>` for connector binary download. Both contain the same complete source snapshot and integrity manifest. Follow `LOAD_KIT.md`; neither publication proves a destination host has loaded it.
+- A `main` commit is eligible for publication after exact-commit runtime CI passes, as GitHub release `runtime-<8-char sha>`, asset `dnd-solo-main-<8-char sha>.zip`; the workflow artifact `kit-host-<full sha>` may exist before publication. Both contain the same complete source snapshot and integrity manifest. Follow `LOAD_KIT.md`; neither publication proves a destination host has loaded it.
 - If the task is to run or reproduce that snapshot, use the ZIP exactly as pinned.
 - If the task asks what Kit is **currently** doing, what has changed, or what should be developed next, inspect GitHub `radarsaint/dnd-solo` `main`. GitHub `main` is the development source of truth.
 - Never silently call an older Project ZIP "current Kit" merely because it is locally available.
