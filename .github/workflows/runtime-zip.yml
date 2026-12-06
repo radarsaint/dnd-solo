@@ -54,9 +54,38 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write
+      actions: read
     steps:
+      - name: Require successful runtime CI for this exact main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FULL: ${{ needs.build.outputs.commit }}
+        run: |
+          set -euo pipefail
+          # Runtime CI starts on every main push. A missing, pending, failed or
+          # cancelled run must never be treated as release acceptance.
+          for attempt in $(seq 1 150); do
+            result=$(gh run list --repo "$GITHUB_REPOSITORY" \
+              --workflow kit-py38-portability.yml --commit "$FULL" --event push \
+              --limit 1 --json databaseId,status,conclusion \
+              --jq '.[0] // empty | [.databaseId, .status, .conclusion] | @tsv')
+            IFS=$'\t' read -r run status conclusion <<< "$result"
+            if [ "${status:-}" = completed ]; then
+              if [ "${conclusion:-}" = success ]; then
+                echo "Runtime CI $run passed for $FULL"
+                exit 0
+              fi
+              echo "Runtime CI $run concluded ${conclusion:-unknown}; release refused" >&2
+              exit 1
+            fi
+            echo "Waiting for exact-commit runtime CI (${status:-not started})"
+            sleep 10
+          done
+          echo "Runtime CI did not pass within 25 minutes; release refused" >&2
+          exit 1
       - uses: actions/download-artifact@v8.0.2
         with:
           name: kit-host-${{ needs.build.outputs.commit }}
