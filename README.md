@@ -62,7 +62,7 @@ For play, the host reads the [play card](docs/PLAY_CARD.md). Book preparation is
 described in the [host guide](docs/HOST_GUIDE.md). The runtime returns the next
 command and private narration context; the player hears only committed output.
 
-The player-safe save is the ZIP returned by `save`. The live SQLite database
+The player-safe save is the ZIP returned by `save`. The live SQLite database is runtime-only:
 contains DM secrets and is not a player download. Book-wide Map save/resume still
 needs verification and repair.
 
