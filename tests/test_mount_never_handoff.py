@@ -10,8 +10,8 @@ class MountNeverHandoff(unittest.TestCase):
         self.assertNotIn("Repository development still follows", t)
 
     def test_routing_docs_exempt_mounting(self):
-        b = (ROOT / "PROJECT_BOOTSTRAP.md").read_text()
-        step0 = b.split("### 0. Check available capabilities", 1)[1][:600]
+        b = (ROOT / "CONTRIBUTING.md").read_text()
+        step0 = b.split("## Load deeper context only when relevant", 1)[0]
         self.assertIn("Mounting Kit is exempt", step0)
         a = (ROOT / "coordination/AGENTS_AND_TOOLS.md").read_text()
         contract = a.split("## Execution-routing contract", 1)[1][:800]

@@ -239,12 +239,12 @@ class ProjectContextStatusTests(unittest.TestCase):
                 dest = root / rel
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy(ROOT / rel, dest)
-            bootstrap = (root / 'PROJECT_BOOTSTRAP.md').read_text(encoding='utf-8')
+            bootstrap = (root / 'CONTRIBUTING.md').read_text(encoding='utf-8')
             bootstrap = bootstrap.replace(
-                '### 1. Project Brain first',
-                '### 1. Project Brain first\n\nRead `coordination/CONTEXT_CHANGELOG.md` before anything else.\n',
+                '## Start with the task',
+                '## Start with the task\n\nRead `coordination/CONTEXT_CHANGELOG.md` before anything else.\n',
                 1)
-            (root / 'PROJECT_BOOTSTRAP.md').write_text(bootstrap, encoding='utf-8')
+            (root / 'CONTRIBUTING.md').write_text(bootstrap, encoding='utf-8')
             control = json.loads((root / 'coordination' / 'control.json').read_text(encoding='utf-8'))
             control['context_changelog'] = 'coordination/CONTEXT_CHANGELOG.md'
             (root / 'coordination' / 'control.json').write_text(json.dumps(control), encoding='utf-8')
@@ -282,12 +282,14 @@ class ProjectContextStatusTests(unittest.TestCase):
         self.assertTrue(any('historical banner' in item for item in report['integrity_failures']))
 
     def test_progressive_bootstrap_contract(self):
-        text = (ROOT / 'PROJECT_BOOTSTRAP.md').read_text(encoding='utf-8')
+        text = (ROOT / 'CONTRIBUTING.md').read_text(encoding='utf-8')
         self.assertEqual(STATUS.bootstrap_contract_errors(text), [])
-        self.assertLess(text.find('### 0. Identify the worker'), text.find('### 1. Project Brain first'))
-        self.assertLess(text.find('### 1. Project Brain first'), text.find('### 2. Reconcile with live authority'))
-        self.assertLess(text.find('### 2. Reconcile with live authority'), text.find('### 3. Enter the owning task'))
-        self.assertLess(text.find('### 3. Enter the owning task'), text.find('## Load deeper context only when relevant'))
+        self.assertLess(text.index('## Start with the task'), text.index('## Load deeper context only when relevant'))
+        required = text.split('## Load deeper context only when relevant', 1)[0]
+        self.assertNotIn(STATUS.BRAIN_PATH, required)
+        self.assertNotIn('bfdm-corpus/main', required)
+        self.assertNotIn('coordination/context_state.json', required)
+        self.assertIn('CONTRIBUTING.md', (ROOT / 'PROJECT_BOOTSTRAP.md').read_text(encoding='utf-8'))
         self.assertIn('Context impact:', (ROOT / 'coordination' / 'HANDOFF_TEMPLATE.md').read_text(encoding='utf-8'))
         pull = (ROOT / '.github' / 'pull_request_template.md').read_text(encoding='utf-8')
         self.assertIn('Project-context impact', pull)
@@ -304,7 +306,7 @@ class ProjectContextStatusTests(unittest.TestCase):
         route = STATUS.cold_start_route(
             (ROOT / 'README.md').read_text(encoding='utf-8'),
             (ROOT / 'START_HERE.md').read_text(encoding='utf-8'),
-            (ROOT / 'PROJECT_BOOTSTRAP.md').read_text(encoding='utf-8'))
+            (ROOT / 'CONTRIBUTING.md').read_text(encoding='utf-8'))
         self.assertEqual(route['errors'], [])
         self.assertEqual(route['project_brain'], 'docs/PROJECT_UNDERSTANDING.md')
         self.assertIn('radarsaint/dnd-solo/main', route['live_authority'])
@@ -327,8 +329,8 @@ class ProjectContextStatusTests(unittest.TestCase):
     def test_historical_surface_guard_on_real_tree(self):
         changelog = (ROOT / 'coordination' / 'CONTEXT_CHANGELOG.md').read_text(encoding='utf-8')
         self.assertEqual(STATUS.changelog_banner_errors(changelog), [])
-        bootstrap = (ROOT / 'PROJECT_BOOTSTRAP.md').read_text(encoding='utf-8')
-        required = bootstrap[bootstrap.find('## Required bootstrap path'):bootstrap.find('## Load deeper context only when relevant')]
+        bootstrap = (ROOT / 'CONTRIBUTING.md').read_text(encoding='utf-8')
+        required = bootstrap[bootstrap.find('## Start with the task'):bootstrap.find('## Load deeper context only when relevant')]
         self.assertNotIn('CONTEXT_CHANGELOG.md', required)
         for rel in ('coordination/control.json',):
             self.assertNotIn('context_changelog', json.loads((ROOT / rel).read_text(encoding='utf-8')))
@@ -480,14 +482,14 @@ class GhApiFallbackTests(unittest.TestCase):
 
 class CapabilityBootstrapTests(unittest.TestCase):
     def bootstrap(self):
-        return (ROOT / 'PROJECT_BOOTSTRAP.md').read_text(encoding='utf-8')
+        return (ROOT / 'CONTRIBUTING.md').read_text(encoding='utf-8')
 
     def test_real_bootstrap_has_a_capability_based_route(self):
         self.assertEqual(STATUS.bootstrap_contract_errors(self.bootstrap()), [])
 
     def test_missing_capability_check_is_reported(self):
-        text = self.bootstrap().replace('### 0. Check available capabilities', '### Note')
-        self.assertIn('capability check is not before Project Brain', STATUS.bootstrap_contract_errors(text))
+        text = self.bootstrap().replace('## Start with the task', '## Note')
+        self.assertIn('task-first development route is missing', STATUS.bootstrap_contract_errors(text))
 
     def test_direct_execution_cannot_be_removed(self):
         text = self.bootstrap().replace('If capable, do the authorized work directly.', '')
