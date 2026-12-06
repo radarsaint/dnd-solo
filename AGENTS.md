@@ -88,6 +88,8 @@ A ZIP attached to a ChatGPT Project, GPT Knowledge, conversation, Drive, or Libr
 
 ## Rules
 
+The `kit.sqlite` examples below and in the play loop are placeholders for the one persistent database path selected for this game. Use the same absolute path outside the versioned source root, including after a remount; recover any existing save before starting a new one. See LOAD_KIT.md.
+
 1. **Do not start a game until the player names one.** Hello, talk, debrief, and working on a character or a scene need no command. From the repository root (Python 3.8+, no installs), only when a save is being continued or a named game is being asked about:
    ```sh
    python3 -m runtime.kit_agent start --db kit.sqlite
