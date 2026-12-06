@@ -17,9 +17,9 @@ This is a navigation index, not a new authority or work queue. Start at [README]
 | docs/personality/ and docs/voice/ | dm-personality-core, kit-taste and live voice Markdown are runtime inputs; Mad Mage addendum is campaign-specific; other personality documents are research/development/history. |
 | docs/rebuild/ | MODULE_MAP is the design contract; its compatibility checker calls the actual runtime validator and uses the tested examples under tests/fixtures/module_map; HANDOFF and GITHUB_RECOVERY are historical evidence. |
 | docs/campaign/ | Campaign-specific design/reference, DM-only; not generic runtime requirements. |
-| docs/audits/, docs/history/, docs/playtests/, docs/collab/, docs/data/ | Historical evidence, superseded instructions and archived provenance; not live queues. |
+| docs/audits/, docs/history/, docs/playtests/, docs/collab/, docs/data/ | Historical evidence, superseded instructions and archived provenance; not live queues. Discord collection/setup experiment retired to Git history; current archive research lives in BFDM. |
 | docs/latency/, docs/testing/ | Engineering procedures and measurement references. |
-| scripts/ | Engineering tooling; kit_host is also used for distribution. cold_start_block and play_loop_block are canonical mirror sources; generated portable file is checked by build_kit_portable. |
+| scripts/ | Engineering tooling; see [script usage](../scripts/README_FOR_GPT.md). kit_host is also used for distribution. cold_start_block and play_loop_block are canonical mirror sources; generated portable file is checked by build_kit_portable. |
 | tools/ | Engineering harnesses, generators and demonstrations; verify current interfaces before using. |
 | tests/ | Tests, fixtures, test scenarios and historical playtest evidence. Runtime fixture exceptions are identified in START_HERE. Original synthetic books/keys are test data, not private licensed books. |
 | state/ | Historical/reference material; not live mutable runtime state or a second task queue. |

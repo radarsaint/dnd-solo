@@ -38,3 +38,25 @@ tests/fixtures/declared/snaps/
 # Local Python environments.
 .venv/
 venv/
+
+# Local/private distribution, source books, answer keys and credentials.
+# Only these original synthetic test assets are allowed by default.
+*.[pP][dD][fF]
+!/tests/fixtures/books/book_a_millrace_hollow.pdf
+!/tests/fixtures/books/book_b_starglass_of_hollin_spur.pdf
+!/tests/fixtures/books/book_c_tithe_for_the_grey_lady.pdf
+*.key.json
+!/tests/fixtures/books/book_a_millrace_hollow.key.json
+!/tests/fixtures/books/book_b_starglass_of_hollin_spur.key.json
+!/tests/fixtures/books/book_c_tithe_for_the_grey_lady.key.json
+!/tests/fixtures/speedrun/vault.key.json
+*.zip
+*.bundle
+*.db
+*.db-*
+*.sqlite3
+*.sqlite3-*
+*.pem
+*.key
+*.p12
+*.pfx
