@@ -4,9 +4,9 @@
 
 Append-only historical log. Add dated entries only when preserving history that does not belong in a live issue/PR.
 
-## Settled rules — don't re-ask
+## Historical decisions recorded in October 2026
 
-Brendon has already decided these. Apply them; never raise them as open decisions. Add to this list (dated) when he settles another one.
+The following records, including imperative language and assignments, are historical evidence only. Current requirements and authorization must be checked against live main, PROJECT_BOOTSTRAP.md, COORDINATION.md and the user's task. Do not use this log to assign work or gate integration.
 
 - **Unnamed DCs (settled more than once, recorded 2026-10-02):** when the source names no DC, Kit sets it at DM discretion. The baseline the runtime uses is 10 + floor(dungeon floor level / 3) (`kit_claims.default_dc`; the area's `floor_level`, else 1). An NPC who actively hides something brings a flat 10 + their skill instead. Example: the ring appraisal is not an open question.
 - **Numbers stay in the ledger (table call 4, 2026-10-02):** public text never shows a DC, a roll total, a modifier, or die math. A roll request names the skill only; a success is told as what the character notices. The numbers stay in event evidence and traces.

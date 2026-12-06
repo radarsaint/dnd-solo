@@ -39,9 +39,9 @@ Verification:
 
 Downstream consumption:
 - actual consumer of this output
-- trigger / responsible dispatcher that invokes the consumer
+- trigger or direct action that invokes the consumer
 - evidence that output reached and was used by the consumer; if not, say NOT YET CONSUMED
-- observed acceptance result or remaining BLOCKED state and next owner
+- observed acceptance result or remaining BLOCKED state
 
 Cross-repo impact:
 - none, or exact dependency/implication
@@ -54,8 +54,8 @@ Do not redo:
 
 Next action:
 - concrete action
-Next owner:
-- person/agent/workstream
+Next capability or existing explicitly assigned contributor (if any):
+- no default external executor
 
 Context impact:
 - NONE | CONTROL | UNDERSTANDING | AGENTS_TOOLS | AUTHORITY
@@ -72,6 +72,6 @@ END HANDOFF
 
 If the task creates or changes a PR, put the durable handoff in the PR description or a top-level PR comment as appropriate.
 
-If durable project understanding changed, do not rely on chat history as the only copy. Recording a semantic delta is NOT evidence that a Gardener has been invoked or that the Project Brain is reconciled; name the actual pending Gardener owner and keep the loop open until durable reconciliation and consumer verification.
+If durable project understanding changed, do not rely on chat history as the only copy. Recording a semantic delta is NOT evidence that a Gardener has been invoked or that the Project Brain is reconciled; perform the reconciliation directly when in scope and capable, or record the exact remaining blocker. No named Gardener owner is required.
 
-If a required operation exceeded the worker's local tools, the handoff must name the executor it was routed to or state BLOCKED with the exact missing capability. Do not convert a tool limitation into a weaker acceptance condition or manual Brendon task.
+If a required operation exceeded the worker's local tools, record the exact missing capability and any actual, explicitly authorized transfer. Do not invent an executor. Do not convert a tool limitation into a weaker acceptance condition or manual Brendon task.

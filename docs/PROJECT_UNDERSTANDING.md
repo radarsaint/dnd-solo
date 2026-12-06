@@ -17,6 +17,8 @@ deployment is implied by restoring runtime development to GitHub. This restore d
 
 **6 December 2026 capability bootstrap:** Merged PR #225 (85fb738cf0b7114ff05ccae5104e546e94457e14) removes legacy named-agent ownership and routing from PROJECT_BOOTSTRAP, COORDINATION, the agent map and control. Startup and execution are now capability-based: a capable agent executes the authorized current task directly; a missing capability is a concrete blocker rather than an invented handoff to a named external executor. Historical playtest attribution remains evidence, not ownership. No gameplay mechanics changed. Full CI gated the release.
 
+**Repository usability clarification (6 December 2026):** The director distinguishes repository usability from gameplay readiness. Humans and agents should be able to use GitHub, locate authority, resume work and contribute even while runtime defects remain. No provider or named agent owns routine execution. Historical handoffs and issue titles are not operative assignments. This is a development-process clarification, not a change to Kit's North Star or gameplay acceptance.
+
 **Purpose:** living semantic Project Brain for humans and AI collaborators  
 **Status:** canonical on `dnd-solo/main` after Brendon-approved merges of #113 and #117 on 2026-10-08. It is no longer a proposed side-branch draft.  
 **Canonical location:** `radarsaint/dnd-solo/docs/PROJECT_UNDERSTANDING.md`  

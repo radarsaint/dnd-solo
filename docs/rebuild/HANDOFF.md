@@ -1,4 +1,4 @@
-# Kit Rebuild — Handoff (for Codex and any reviewing agent)
+# December rebuild — historical checkpoint and evidence
 
 > **6 December recovery update:** the original rebuild history is now on GitHub
 > at `rebuild/integration`, PR #223. See [GitHub recovery](GITHUB_RECOVERY.md) for
@@ -13,11 +13,10 @@
 > For current work and user authority use PROJECT_CONTROL.md and AGENTS.md;
 > December 5 workspace/branch descriptions below are historical checkpoints.
 
-Owner: Brendon. Written by Claude (PM of the rebuild). Living document: update the "Status" and "Open tasks"
-sections whenever work lands. Plain-English work log with every decision and result: Google Doc
+Historical record written by Claude during the December 4–5 rebuild. The sections below describe that checkpoint, not current instructions or assignments. For all present work use [PROJECT_CONTROL.md](../../PROJECT_CONTROL.md), [CONTRIBUTING.md](../../CONTRIBUTING.md) and live issues/PRs. Plain-English work log with every decision and result: Google Doc
 "Kit Rebuild — Work Log" in Drive › Dm kit › Kit Rebuild — Claude.
 
-## 1. What this is and where the code lives
+## 1. Historical recovery location (superseded by GitHub main)
 
 - Base: radarsaint/dnd-solo `main` at `ef88afd` (v0.17.0 + a gardener commit; same code as Drive ZIP
   dnd-solo-main-0a00f41a.zip).
@@ -79,7 +78,7 @@ engine, move reader, PDF reader, personality core.
   are allowed in the repo.
 - No budgeting that lowers quality (all agents on the strongest model); pausing for usage limits is acceptable.
 
-## 6. How to run
+## 6. Commands and limitations recorded at the December 5 checkpoint
 
 - Full suite (Python 3.8-compatible code; verified here on 3.13 only): `python3 -m unittest discover -s tests -q`.
   Known: 11 failures in `test_project_context_status` come from a shallow clone's missing history (bookkeeping,
@@ -89,7 +88,7 @@ engine, move reader, PDF reader, personality core.
 - Module Map contract: `docs/rebuild/MODULE_MAP.md`, schema `docs/rebuild/module_map.schema.json`, checker
   `docs/rebuild/module_map_check.py`, worked example (original) `docs/rebuild/module_map.example.json`.
 
-## 7. Status and known issues (update as runs land)
+## 7. Recorded defects at the December 5 checkpoint
 
 - Example book (The Millrace Toll, 4 places): played to its ending through the CLI (W2-WORLD).
 - First honest speedruns of the three synthetic books from their PDFs (W3-RUN-A/B/C, host = Claude Opus): **none
@@ -108,7 +107,7 @@ engine, move reader, PDF reader, personality core.
 - Still open after the fix wave: NPC cross-room movement (E4); saves keeping book-wide Map state; Kit-judgment
   endings; Python 3.8 run of the suite (only 3.13 here).
 
-## 8. Open tasks (bounded; one useful behavioral outcome per change)
+## 8. Historical proposed next tasks (verify live status first)
 
 1. **Review** each merge in §4 against its report: correctness, Python 3.8 compatibility (run the suite under a
    real 3.8 — now verified during recovery), secrecy/agency regressions. Report findings; don't refactor.
@@ -116,6 +115,6 @@ engine, move reader, PDF reader, personality core.
    `kit_save`/`kit_resume`.
 3. **Cross-room NPC movement (E4)** per `docs/rebuild/MODULE_MAP.md` §B.5.
 
-Rules for any agent: read `/docs/rebuild/HANDOFF.md` (this file) first; no published book text, names or page refs
+Historical implementation constraints recorded at the checkpoint: no published book text, names or page refs
 in code/tests/logs/repo; fix missing data or missing engine steps, never by adding validators or play-card rules;
 Python 3.8 compatible; plain-English reports; integrate and verify according to the user's current authorization.
