@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 90,
+  "state_revision": 91,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "086c9ae3a8e00bc21dee21d398859c7ea3447524",
+    "last_semantic_commit": "8bfe7e662c991ee96d22ef588174016017bd0f6f",
     "last_reviewed_on": "2026-12-06"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "a69167cae01aefedf92d057c6836777982c6464a",
+      "radarsaint/dnd-solo": "8c1ae8bdd8d6f7f9cb90600ddc95a3d461bc7cf7",
       "radarsaint/bfdm-corpus": "43fda0f8508c2f7eb177596307bc0c9b5da9da93"
     },
     "context_inbox": {
@@ -25,9 +25,9 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-06",
-    "scope": "Reviewed dnd-solo main after #239 merge (a69167cae01aefedf92d057c6836777982c6464a); bfdm-corpus unchanged at 43fda0f8508c2f7eb177596307bc0c9b5da9da93; no new #115 comments beyond 6598407850. Accepted Project attachment classification and CI streamlining.",
-    "result": "Accept: dnd-solo #239 classifies eleven Project-visible legacy resources (including dated bridge-repair note) as historical in the project router without claiming detachment or destination acceptance. Runtime CI verifies exact event checkout identity and runs full discovery without duplicate module reruns. No gameplay or research changes. Brain header updated on main. Unresolved items unchanged. No bfdm-corpus control correction needed.",
-    "resulting_brain_commit": "086c9ae3a8e00bc21dee21d398859c7ea3447524",
+    "scope": "Reviewed dnd-solo main after #240 merge (8c1ae8bdd8d6f7f9cb90600ddc95a3d461bc7cf7); bfdm-corpus unchanged at 43fda0f8508c2f7eb177596307bc0c9b5da9da93; no new #115 comments beyond 6598407850. Accepted hosting handoff cleanup.",
+    "result": "Accept: dnd-solo #240 retires the stale claims/agenda handoff from live host instructions. docs/GPT_HANDOFF_CLAIMS.md is now a compatibility pointer to the accepted claims design and current implementation/tests. Historical original preserved at pinned commit. World-response experiment marked historical; unreferenced comparison script retired. No gameplay, pricing, or product requirement change. Brain header updated on main. Unresolved items unchanged. No bfdm-corpus control correction needed.",
+    "resulting_brain_commit": "8bfe7e662c991ee96d22ef588174016017bd0f6f",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
