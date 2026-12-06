@@ -39,7 +39,7 @@ Read and run in this order:
    - Play or build: `python3 -m runtime.kit_agent start --db kit.sqlite --intent play|build` (see below). Do not assume an adventure.
    - Resume a saved game they want to continue: `python3 -m runtime.kit_agent start --save <their save ZIP>` (add `--room <file>` if its room is not attached). `stage` will be `resumed_from_save`; the room restarts with their record applied. A live `kit.sqlite` already in the sandbox continues as `stage: resume`. Do not open a second room.
    - Save: `python3 -m runtime.kit_agent save --db kit.sqlite` on "save", on stop and at each room exit. Offer the ZIP it names. `kit.sqlite` is runtime-only (it holds hidden room state): never offer it or show it.
-   - Every in-fiction turn: `python3 -m runtime.kit_agent prepare --one-pass --db kit.sqlite --action-file <file>`, write one `{"decision", "performance"}` that follows the packet, then `python3 -m runtime.kit_agent complete --db kit.sqlite --turn-id <id> --input-file <file>`.
+   - Every in-fiction turn: `python3 -m runtime.kit_agent prepare --one-pass --db kit.sqlite --action-file <file>`, write one `{"decision", "performance", "manifest"}` that follows the packet, then `python3 -m runtime.kit_agent complete --db kit.sqlite --turn-id <id> --input-file <file>`.
    - Lost the manifest copy: `python3 -m runtime.kit_agent rehydrate --db kit.sqlite --turn-id <id>`.
    - Out-of-character talk during a scene: `python3 -m runtime.kit_agent prepare --table-talk --one-pass --db kit.sqlite --action-file <file>`, then `complete`.
    - Player feedback: `python3 -m runtime.kit_agent feedback --db kit.sqlite --text "<their words>"`.
@@ -86,9 +86,9 @@ Open these only when `AGENTS.md`, the GPT instructions, a runtime message, or th
 - `LOAD_KIT.md`: complete-build transfer, verification, and reset recovery
 - `scripts/kit_host.py`: stdlib build/mount/verify command used by that procedure
 - `docs/CUSTOM_GPT_SETUP.md`: GPT setup and the paste-ready instructions
-- `docs/HOST_GUIDE.md`: bridge procedure, commands, and retries. Its examples come from one early test room. The procedure applies to every room.
+- `docs/HOST_GUIDE.md`: current whole-book preparation, bridge commands, and retries.
 - `docs/architecture/MANIFESTS.md`: session and room manifests, hash echo, `rehydrate`
-- `docs/architecture/ROOM_LOADER.md`: how room files mount and chain
+- `docs/architecture/ROOM_LOADER.md`: legacy room-loading reference
 - `docs/architecture/HOST_TIMING.md`: turn timing stamps
 - `docs/architecture/kit-claims-knowers.md` and `docs/GPT_HANDOFF_CLAIMS.md`: who knows what
 - `docs/architecture/kit-agendas.md` and `docs/GPT_HANDOFF_AGENDAS.md`: what NPCs want and when they act
@@ -105,7 +105,7 @@ The old in-repo BFDM mirror is not in this branch. Canonical BFDM research is th
 <!-- dev-only:begin -->
 - `docs/campaign/`: campaign DM layers for every level. Spoilers.
 - `tests/` (except the runtime fixtures above): unit tests, `tests/playtests/` records, `tests/scenarios/` scripts
-- `docs/collab/`: the agent collaboration protocol and `docs/collab/BOARD.md`
+- `docs/collab/`: historical collaboration evidence and `docs/collab/BOARD.md` (current procedure: COORDINATION.md)
 - `docs/architecture/` (except the reference files above): design specs and plans
 - `scripts/` (except `scripts/kit_host.py` above): dev and test tools (batch runner, probes, replays, asset import)
 - `docs/decisions/`: architecture decision records

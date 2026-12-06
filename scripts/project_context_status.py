@@ -64,7 +64,7 @@ CHANGELOG_BANNER = (
 )
 CONTEXT_CLASSES = ('NONE', 'CONTROL', 'UNDERSTANDING', 'AGENTS_TOOLS', 'AUTHORITY')
 SHA_RE = re.compile(r'^[0-9a-f]{40}$')
-DEFAULT_BFDM_FALLBACK_REF = 'docs/cross-repo-coordination-2026-10-07'
+DEFAULT_BFDM_FALLBACK_REF = ''  # historical refs require explicit opt-in
 ROOT = Path(__file__).resolve().parents[1]
 
 

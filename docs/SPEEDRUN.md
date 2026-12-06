@@ -17,7 +17,7 @@ command with the real paths filled in (`commands`), so copy them from there.
   wall clock. Record as soon as you have the line the player would see. Do nothing else in between.
 - Never edit `kit.sqlite`, the runtime or the key during a run. If you cannot go on without help, nudge.
 - Run directories hold private book text (setup packets, transcript). Keep them outside the repo
-  (for example `/home/claude/kit-work/runs/<name>`). Never commit a run directory.
+  (for example `a private workspace outside the repository, runs/<name>`). Never commit a run directory.
 
 ## 1. Setup
 

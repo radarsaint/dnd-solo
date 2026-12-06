@@ -20,7 +20,7 @@ The following records, including imperative language and assignments, are histor
 
 ### Ask
 
-- **GPT (owner):** distill Brendon's writing into [`docs/voice/brendon-dm-voice.md`](../voice/brendon-dm-voice.md): how he describes, jokes, paces, does NPCs, and reacts to players, with short paired examples of bland versus Brendon.
+- **GPT (owner):** distill Brendon's writing into `docs/voice/brendon-dm-voice.md` (historical proposed path; current voice files are indexed in [docs/voice/README.md](../voice/README.md)): how he describes, jokes, paces, does NPCs, and reacts to players, with short paired examples of bland versus Brendon.
 - **GPT (owner):** author area 6c's agenda in the order and boundaries in [`docs/GPT_HANDOFF_AGENDAS.md`](../GPT_HANDOFF_AGENDAS.md), putting the hidden key claim first.
 - **GPT (owner):** commit new playtest data under `tests/playtests/` and add a short note about it to this board.
 - **Skippy (owner):** build a private running plan Kit carries from turn to turn, so Kit reasons ahead rather than only reacting.

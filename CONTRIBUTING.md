@@ -4,6 +4,8 @@ Start with [current work](PROJECT_CONTROL.md), then [PROJECT_BOOTSTRAP.md](PROJE
 for context. The [rebuild handoff](docs/rebuild/HANDOFF.md) records historical evidence, not active assignments.
 Inspect live main and existing branches before starting a repair.
 
+See the [repository map](docs/REPOSITORY_MAP.md) to locate the owner of a file or instruction.
+
 ## Choose the development route
 
 Repository development does not require loading Kit or starting a game. Read [COORDINATION.md](COORDINATION.md) for authority and scope. Both routes below use the same GitHub issues, branches, PRs and verification requirements.
