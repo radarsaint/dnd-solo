@@ -8,15 +8,7 @@ Do not treat this file's age as current project state.
 
 ## Where authority is
 
-1. Live `radarsaint/dnd-solo/main` is runtime authority.
-2. Current `docs/architecture/KRABS.md` on that main is the canonical long-term Kit Reference Architecture & Behavioral Specification. At the 2026-10-08 preservation check, that file is **KRABS v0.2.2**. Re-read the live file. An older attachment's version line does not replace it.
-3. Live `radarsaint/bfdm-corpus/main` is merged corpus and research authority.
-4. Start development with the task in CONTRIBUTING.md. Read docs/PROJECT_UNDERSTANDING.md only when the task needs product rationale or semantic reconciliation; it does not replace live implementation or research evidence.
-5. Open PRs are proposed state.
-6. Load deeper evidence only when the task needs it.
-7. A ChatGPT Project attachment does not outrank live repository authority, even if it is still mounted and even if it calls itself canonical.
-8. KRABS v0.1 being superseded does not mean KRABS was abandoned. KRABS remains the canonical long-term architecture. Do not describe KRABS as historical or old-era.
-9. Kit is the product. Actual experienced play is the final acceptance layer.
+Use live Dnd Solo [COORDINATION.md](../COORDINATION.md#authority-by-domain) for the single authority model. KRABS and Kit's personality remain accepted product requirements; repository main is integrated implementation, not proof of satisfying play. Old Project attachments cannot replace current authority; a deliberately pinned build describes its own source version. Development follows CONTRIBUTING; mounting follows LOAD_KIT; research consults BFDM only as relevant.
 
 ## Legacy Project filenames that are not active sources
 
