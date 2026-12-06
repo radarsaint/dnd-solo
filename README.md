@@ -57,6 +57,8 @@ See [current status](PROJECT_CONTROL.md) and the [rebuild handoff](docs/rebuild/
 For a complete load, follow [LOAD_KIT.md](LOAD_KIT.md). It downloads or uses an
 attached commit-stamped ZIP, verifies the source, and produces the host context.
 Loading does not start a game or choose an adventure.
+The host uses the turn bridge only when a game turn is in play; ordinary
+conversation and creative work do not require a live game.
 
 For play, the host reads the [play card](docs/PLAY_CARD.md). Book preparation is
 described in the [host guide](docs/HOST_GUIDE.md). The runtime returns the next
@@ -65,6 +67,10 @@ command and private narration context; the player hears only committed output.
 The player-safe save is the ZIP returned by `save`. The live SQLite database is runtime-only:
 contains DM secrets and is not a player download. Book-wide Map save/resume still
 needs verification and repair.
+
+```sh
+python -m runtime.kit_agent save --db kit.sqlite
+```
 
 ## Work on Kit
 
