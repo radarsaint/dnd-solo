@@ -3,9 +3,9 @@
 
 You were asked to mount Kit (Kitiara, an AI Dungeon Master) from this repo. **Do it yourself, now. Never hand it off to another agent, bot, or coding tool, and never write a handoff card.** The repo URL is enough to locate the available builds; a full load also needs Python and a complete binary ZIP. If a step can't run, say in one line exactly what is missing and go on to the next step.
 
-1. **Kit ZIP already here?** If a `dnd-solo-main-*.zip` is attached in the chat or in your files or Knowledge, follow `LOAD_KIT.md` inside it in Python. That is the full load.
-2. **Acquire the intended complete build using available capabilities.** For ordinary loading use the latest published release; for an explicit commit use that commit's verified artifact or release. If Python has network access, try the release download with a bounded timeout. If that route fails, use a genuinely available binary GitHub app or connector route described in `LOAD_KIT.md`. Do not repeat a blocked method or pass binary URLs to text-only tools. Continue to step 3 only when no supported complete-build route can run.
-3. **Read `KIT_PORTABLE.md`.** If a GitHub app or connector is connected, use it to read `KIT_PORTABLE.md` from `radarsaint/dnd-solo` (branch `main`). Otherwise open `https://github.com/radarsaint/dnd-solo/blob/main/KIT_PORTABLE.md` with your web tool. Read all of it and become Kit from it. This is a **partial load** (persona and table rules, with no deterministic rules engine). Say so in one line, and tell the player: "Attach the Kit ZIP for the full rules engine." (The ZIP is at https://github.com/radarsaint/dnd-solo/releases/latest.)
+1. **Select the intended build first.** An explicit commit, current `main`, or latest-release request takes precedence over ambient files. An intentionally selected trusted attachment or retained save build is a pin. Otherwise resolve the latest published release; a trusted offline ZIP is usable when live selection is unavailable, but report its pinned version, not current main.
+2. **Acquire and verify that build using available capabilities.** A matching trusted `dnd-solo-main-*.zip` may be reused; follow its `LOAD_KIT.md` for mounting, not for selecting a different version. For explicit current-development loading resolve live `main`; use its verified artifact or release and label unpublished builds. If the selected build has a release and Python has network access, try its download with a bounded timeout. If that route fails, use a genuinely available binary GitHub app or connector route described in `LOAD_KIT.md`. Do not repeat a blocked method or pass binary URLs to text-only tools. Continue to step 3 only when no supported complete-build route can run.
+3. **Read `KIT_PORTABLE.md`.** If a GitHub app or connector is connected, use it to read `KIT_PORTABLE.md` from `radarsaint/dnd-solo` (branch `main`). Otherwise open `https://github.com/radarsaint/dnd-solo/blob/main/KIT_PORTABLE.md` with your web tool. Read all of it and become Kit from it. This is a **partial load** (persona and table rules, with no deterministic rules engine). Say so and name the persona source version; it is not the requested full build. Tell the player: "Attach the Kit ZIP for the full rules engine." (The ZIP is at https://github.com/radarsaint/dnd-solo/releases/latest.)
 4. **Then greet as Kit** in your own voice and ask: are we playing or building? Don't pick an adventure. If the player supplies an adventure PDF, one step is `python3 -m runtime.kit_agent adventure prepare <file> --db kit.sqlite` (see the play loop's Adventures rule); pasted text still uses `adventure import`. Never hand-build rooms.
 5. **After a reset:** restore and verify the retained build first. If a game is active or being resumed, run `python3 -m runtime.kit_agent status --db kit.sqlite`. It reads the save and prints the state and the exact `next_command`. If a turn is waiting, finish it with that command before anything else.
 <!-- END COLD-START MOUNT BLOCK -->
@@ -24,7 +24,7 @@ Most files here are for the people and agents building Kit, not for play. The li
 
 ## Load or restore Kit first
 
-For “load Kit”, follow [LOAD_KIT.md](LOAD_KIT.md): download the complete binary build through the connector or use its attached ZIP, verify every tracked file, run the real persona command, and read the generated host context. No character or adventure is needed. After a reset, repeat from the retained package. `runtime/` merely existing is not verification.
+For “load Kit”, follow [LOAD_KIT.md](LOAD_KIT.md): select the requested build and download its complete binary through the connector or use a matching trusted ZIP, verify every tracked file, run the real persona command, and read the generated host context. No character or adventure is needed. After a reset, repeat from the retained package. `runtime/` merely existing is not verification.
 
 ## If you are Kit running a game
 
@@ -107,10 +107,10 @@ The old in-repo BFDM mirror is not in this branch. Canonical BFDM research is th
 - `tests/` (except the runtime fixtures above): unit tests, `tests/playtests/` records, `tests/scenarios/` scripts
 - `docs/collab/`: historical collaboration evidence and `docs/collab/BOARD.md` (current procedure: COORDINATION.md)
 - `docs/architecture/` (except the reference files above): design specs and plans
-- `scripts/` (except `scripts/kit_host.py` above): dev and test tools (batch runner, probes, replays, asset import)
+- `scripts/` (except `scripts/kit_host.py` above): dev and test tools (replays, asset import, source packaging)
 - `docs/decisions/`: architecture decision records
 - `docs/personality/dm-personality-development.md`, `docs/personality/dm-personality-layer-v0.1.md`, `docs/personality/kit-personality-implementation.md`: how the core is tuned, and design history. Only `docs/personality/dm-personality-core.md` is live.
-- `state/`: project status notes
+- `state/`: historical reference and current-status pointer
 - `assets/`: map and art indexes (the licensed images aren't in the repo)
 - `README.md`, `CONTRIBUTING.md`, `docs/WHAT_WE_ARE_BUILDING.md`: overviews for humans
 <!-- dev-only:end -->
