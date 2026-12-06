@@ -1,5 +1,7 @@
 # Four-audit synthesis — 2026-10-07
 
+> **Historical audit, October 2026.** Its named-agent assignments, priorities and approval procedures are superseded by current [COORDINATION.md](../../COORDINATION.md), [PROJECT_CONTROL.md](../../PROJECT_CONTROL.md) and user authorization. Preserve the evidence and dated recommendations, not the old execution model.
+
 This synthesis reconciles four independent audits:
 
 1. executable runtime ground truth;

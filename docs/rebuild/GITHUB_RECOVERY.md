@@ -19,19 +19,16 @@ private book material, or treating failed checks as passing. Future work should
 apply the authorization actually given for that task rather than requiring a
 second approval merely because an older handoff says to stop.
 
-## Continuing development
+## Recovery evidence and continuation
 
-Read `HANDOFF.md` for the five-box architecture and remaining gameplay defects.
-The restored bundle does not contain Claude's then-in-progress `fix-turn` and
-`fix-world` branches. Obtain and compare any newer export before duplicating those
-repairs. Save/resume of book-wide Map state and cross-room NPC movement are open.
+This is a dated recovery record, not a current work queue. Use [PROJECT_CONTROL.md](../../PROJECT_CONTROL.md) and live issues/PRs for current work. `HANDOFF.md` preserves the five-box architecture and recorded gameplay defects. The restored bundle did not contain the then-in-progress `fix-turn` and `fix-world` branches. Compare a later export if available, but its absence does not block independent authorized work. Save/resume of book-wide Map state and cross-room NPC movement are open.
 Do not call this a completed DM or version 1.0 on the basis of repository recovery.
 
 ## Existing PR inventory
 
 | PR | Work | Recovery disposition |
 | --- | --- | --- |
-| #223 | Whole-book rebuild | Current integration lane; preserve original history and verify Python 3.8 plus packaging. |
+| #223 | Whole-book rebuild | Integrated on main; original history retained. |
 | #222 | Source authority and actor identity | Separate security/correctness proposal; previously failed full CI. Reconcile its requirements with the rebuild before porting changes. |
 | #219 | Preparation cache isolation | Separate repair, not in the rebuild. Inspect against changed prep/cache code before integrating. |
 | #212 | Remove SRD-only character restriction | Separate product change, not in the rebuild. Preserve for independent integration and validation. |

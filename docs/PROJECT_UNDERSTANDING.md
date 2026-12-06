@@ -23,6 +23,8 @@ deployment is implied by restoring runtime development to GitHub. This restore d
 
 **6 December 2026 authority scope:** Merged PR #229 (db413a4ecc4ac6fa5f769721d4efb9a90142905c) scopes contributor authority, retires remaining routing instructions, separates the repository developer from the Kit host persona, explicitly marks two dated design records historical, removes model-specific claims-reference assignment, and expands the instruction regression guard. No gameplay Python changes. Further inventory of secondary surfaces remains open.
 
+**6 December 2026 repository authority:** The director authorized direct decisions and verified integration for the operational-authority refactor (#228). PRs #227 and #229 integrated capability-based collaboration and scoped Kit persona to hosting. COORDINATION.md governs current repository procedure; dated role assignments and approval procedures are not operational mandates. Existing product architecture, privacy boundaries, actual GitHub permissions and evidence requirements remain intact. This is repository governance, not a change to gameplay readiness or a permanent authorization for unrelated tasks.
+
 **Purpose:** living semantic Project Brain for humans and AI collaborators  
 **Status:** canonical on `dnd-solo/main` after Brendon-approved merges of #113 and #117 on 2026-10-08. It is no longer a proposed side-branch draft.  
 **Canonical location:** `radarsaint/dnd-solo/docs/PROJECT_UNDERSTANDING.md`  

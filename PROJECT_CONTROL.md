@@ -56,7 +56,7 @@ PR #222 is a separate failing source-authority proposal; reconcile its requireme
 with the rebuilt runtime. PR #219 cache isolation, #212 character creation and
 #203 Android host remain preserved proposals. The older CLI stack is deferred.
 The [recovery record](docs/rebuild/GITHUB_RECOVERY.md) gives their dispositions.
-Open does not mean active, tested or accepted. PR #226 is a separate host/onboarding documentation proposal; check its live diff before editing overlapping files. Older issue titles containing named agents are historical attribution, not ownership; current authorization and live issue state govern.
+Open does not mean active, tested or accepted. PRs #226, #227 and #229 integrated hosting and repository-authority documentation repairs. The repository-operability refactor is tracked in [#228](https://github.com/radarsaint/dnd-solo/issues/228). Current procedural authority is [COORDINATION.md](COORDINATION.md); historical attribution is not ownership. All eight preserved development PRs have current dispositions in GitHub. None is a mandatory dependency for unrelated work.
 
 No Samsung deployment, paid-model integration, Candy C completion or BFDM research
 promotion is implied. Runtime engineering truth lives here; historical source truth
