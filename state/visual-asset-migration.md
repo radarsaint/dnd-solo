@@ -37,9 +37,9 @@ The repository is public, so the licensed source binaries are intentionally not 
 
 Levels 20–23 currently have canonical map entries but no level-specific scene-art entries. This remains intentional until additional art is supplied.
 
-## Next implementation task
+## Proposed next implementation at the September 2026 checkpoint
 
-Build the player-facing reveal/render pipeline:
+The proposed player-facing reveal/render pipeline was to:
 
 - derive visible topology from player knowledge;
 - mask/crop player maps instead of exposing full undiscovered layouts;
