@@ -86,7 +86,7 @@ determines whether the result is worth playing; passing tests alone cannot do th
 
 - [Current work and known defects](PROJECT_CONTROL.md)
 - [Developer setup and checks](CONTRIBUTING.md)
-- [Rebuild implementation and unfinished work](docs/rebuild/HANDOFF.md)
+- [Historical rebuild evidence and recorded defects](docs/rebuild/HANDOFF.md)
 
 The core runtime uses Python's standard library. Optional PDF and typo-reading
 helpers are listed in `requirements.txt`. Development checks cover Python 3.8
@@ -107,5 +107,5 @@ Public releases wait for the exact main commit's runtime CI to pass.
 | `scripts/kit_host.py` | Build, load and verify a complete source package |
 
 Historical research lives in [bfdm-corpus](https://github.com/radarsaint/bfdm-corpus).
-Historical audits and transcripts describe their dated builds. Current work starts
+Development can be done through a local checkout or GitHub's browser and repository tools; no Kit mount is required. Historical audits and transcripts describe their dated builds. Current work starts
 from [PROJECT_BOOTSTRAP.md](PROJECT_BOOTSTRAP.md), not an old agent roster or playtest.
