@@ -95,16 +95,28 @@ Public releases wait for the exact main commit's runtime CI to pass.
 
 ## Repository guide
 
-| Location | What it contains |
+Use the current task, not a folder's name or a dated record, to choose the relevant source.
+
+| Location | Responsibility |
 | --- | --- |
-| `runtime/` | Rules, saved world state, adventure preparation and the chat interface |
-| `docs/personality/` | Kit's personality core and its development history |
-| `docs/PLAY_CARD.md` | The AI's current instructions for each game turn |
-| `docs/HOST_GUIDE.md` | Technical loading, preparation and save procedures |
-| `docs/rebuild/` | The current rebuild's design and continuation details |
-| `tests/fixtures/books/` | Original test adventures and independent answer keys |
-| `tools/speedrun.py` | Timed play runs and failure records |
-| `scripts/kit_host.py` | Build, load and verify a complete source package |
+| `PROJECT_BOOTSTRAP.md`, `COORDINATION.md`, `CONTRIBUTING.md` | Development entry, procedural authority and contribution workflow |
+| `PROJECT_CONTROL.md`, `docs/PROJECT_UNDERSTANDING.md` | Current work and durable project understanding |
+| `README.md`, `START_HERE.md`, `AGENTS.md`, `LOAD_KIT.md`, `docs/CUSTOM_GPT_SETUP.md` | Orientation and scoped host/setup instructions |
+| `docs/HOST_GUIDE.md`, `docs/PLAY_CARD.md`, `docs/LANDING_CARD.md` | Host procedure; the runtime packet governs the actual turn |
+| `runtime/`, `rooms/` | Executable rules, schemas, data and explicitly selected room fixtures |
+| `docs/personality/dm-personality-core.md`, `docs/personality/kit-taste.json`, `docs/voice/` | Canonical persona and voice material; dated personality design notes are references |
+| `docs/architecture/KRABS.md`, `docs/decisions/`, `docs/rebuild/MODULE_MAP.md` | Architectural requirements and current Map design contract |
+| Other `docs/architecture/` and top-level `docs/` | Technical references, dated designs, repair records and experimental plans; verify against code |
+| `docs/campaign/`, `assets/` | Campaign design/spoilers and asset indexes; not a generic adventure dependency; licensed binaries are external |
+| `docs/history/`, `docs/audits/`, `docs/playtests/`, `docs/collab/`, `docs/data/`, `state/`, `CHANGELOG.md` | Historical evidence and dated notes, not active assignments |
+| `docs/rebuild/` other than current Map contract | Recovery evidence, examples, schema and validation tools |
+| `coordination/` | Machine-readable authority pointers, semantic review cursor and optional continuation template; changelog is historical |
+| `tests/` | Engineering tests, synthetic fixtures, evaluation records and provisional research inputs; only the runtime fixture exceptions in START_HERE are host-loadable |
+| `scripts/`, `tools/`, `docs/testing/`, `docs/latency/`, `docs/SPEEDRUN.md` | Build, delivery, validation, research and evaluation tools/references; not normal turn instructions |
+| `KIT_PORTABLE.md`, `scripts/cold_start_block.md`, `scripts/play_loop_block.md` | Generated portable fallback and canonical mirrored instruction blocks |
+| `.github/`, root configuration files, `VERSION`, `requirements.txt` | CI, repository settings, version and optional dependencies |
+
+Current code, tests and live task state settle implementation questions; dated references do not establish completion. Keep private inputs outside the tracked tree. The build contains every tracked file.
 
 Historical research lives in [bfdm-corpus](https://github.com/radarsaint/bfdm-corpus).
 Development can be done through a local checkout or GitHub's browser and repository tools; no Kit mount is required. Historical audits and transcripts describe their dated builds. Current work starts

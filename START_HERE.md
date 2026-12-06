@@ -20,7 +20,7 @@ When the user asks to load, mount or play Kit, do it directly with the available
 
 This is the `dnd-solo` repository: the runtime, docs, and test material for Kit (Kitiara), an AI Dungeon Master for solo D&D.
 Kit runs a game by calling a Python engine in this folder (`runtime/`). The engine owns rules, state, and hidden facts. Kit owns judgment and voice.
-Most files here are for the people and agents building Kit, not for play. The lists below say which is which. Don't move or rename anything: the engine finds files by path.
+Most files here are for the people and agents building Kit, not for play. The lists below say which is which. During hosting, preserve the mounted file paths: the engine finds files by path. Developers may change paths only with the corresponding references, tests and package contracts.
 
 ## Load or restore Kit first
 
@@ -86,7 +86,7 @@ Open these only when `AGENTS.md`, the GPT instructions, a runtime message, or th
 - `LOAD_KIT.md`: complete-build transfer, verification, and reset recovery
 - `scripts/kit_host.py`: stdlib build/mount/verify command used by that procedure
 - `docs/CUSTOM_GPT_SETUP.md`: GPT setup and the paste-ready instructions
-- `docs/HOST_GUIDE.md`: bridge procedure, commands, and retries. Its examples come from one early test room. The procedure applies to every room.
+- `docs/HOST_GUIDE.md`: bridge procedure, commands, and retries. Use the current whole-book preparation and turn procedure; verify implementation through the runtime.
 - `docs/architecture/MANIFESTS.md`: session and room manifests, hash echo, `rehydrate`
 - `docs/architecture/ROOM_LOADER.md`: how room files mount and chain
 - `docs/architecture/HOST_TIMING.md`: turn timing stamps
@@ -105,7 +105,7 @@ The old in-repo BFDM mirror is not in this branch. Canonical BFDM research is th
 <!-- dev-only:begin -->
 - `docs/campaign/`: campaign DM layers for every level. Spoilers.
 - `tests/` (except the runtime fixtures above): unit tests, `tests/playtests/` records, `tests/scenarios/` scripts
-- `docs/collab/`: the agent collaboration protocol and `docs/collab/BOARD.md`
+- `docs/collab/`: historical collaboration records and `docs/collab/BOARD.md`, not current assignments
 - `docs/architecture/` (except the reference files above): design specs and plans
 - `scripts/` (except `scripts/kit_host.py` above): dev and test tools (batch runner, probes, replays, asset import)
 - `docs/decisions/`: architecture decision records

@@ -8,7 +8,7 @@ Use PROJECT_CONTROL.md and docs/HOST_GUIDE.md for current work.
 **Who this is for:** GPT, building and hosting Kit in ChatGPT through `KitChatBridge`. This is the
 short, current version. The history (the Nik playtest analysis, per-PR changelogs, and old context
 budgets) lives in git history; the guard retirement plan is in
-[guard-consolidation-plan.md](guard-consolidation-plan.md).
+[guard-consolidation-plan.md](../../architecture/guard-consolidation-plan.md).
 
 **Source of truth for Kit's voice: Brendon's spec (2026-09-28), verbatim.** It supersedes this guide, the personality core, and every other repo document wherever they conflict. Section (h) builds it with the carrier pattern.
 
@@ -124,7 +124,7 @@ The player may give their own roll ("I rolled 14 + 3 = 17").
 - The checks make the assistant default harder, not impossible. Read the spoken turn: could it be pasted
   unchanged into another scene? If so, it failed.
 - Detail detection and the style guards are lexical. The plan to replace them with structure and
-  knowledge checks is [guard-consolidation-plan.md](guard-consolidation-plan.md).
+  knowledge checks is [guard-consolidation-plan.md](../../architecture/guard-consolidation-plan.md).
 - Palettes are written around secrets. Init checks the leak sets, but a human review of each palette is
   still the real check.
 - `reacts_to` proves Kit points at something real, not that the aside fits it.
