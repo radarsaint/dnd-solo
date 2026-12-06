@@ -8,8 +8,10 @@ This is the durable product rationale, not mandatory startup reading. Current de
 **Status:** canonical on `dnd-solo/main` after Brendon-approved merges of #113 and #117 on 2026-10-08. It is no longer a proposed side-branch draft.  
 **Canonical location:** `radarsaint/dnd-solo/docs/PROJECT_UNDERSTANDING.md`  
 **Sibling repository:** `radarsaint/bfdm-corpus`  
-**Last substantive refresh:** 2026-12-06 (Project attachment reconciliation via dnd-solo #239 / a69167cae01aefedf92d057c6836777982c6464a; prior authority unification #236 and Module Map prune #237)
-**Context reviewed against:** `dnd-solo/main @ a69167cae01aefedf92d057c6836777982c6464a`; `bfdm-corpus/main @ 43fda0f8508c2f7eb177596307bc0c9b5da9da93`
+**Last substantive refresh:** 2026-12-06 (hosting handoff cleanup via dnd-solo #240 / 8c1ae8bdd8d6f7f9cb90600ddc95a3d461bc7cf7; prior Project attachment reconciliation via #239)
+**Context reviewed against:** `dnd-solo/main @ 8c1ae8bdd8d6f7f9cb90600ddc95a3d461bc7cf7`; `bfdm-corpus/main @ 43fda0f8508c2f7eb177596307bc0c9b5da9da93`
+
+**2026-12-06 hosting cleanup:** dnd-solo #240 retired the stale claims/agenda handoff from live host instructions. docs/GPT_HANDOFF_CLAIMS.md is now a compatibility pointer to the accepted claims design in docs/architecture/kit-claims-knowers.md and current implementation. The original historical handoff is preserved at a pinned commit. No gameplay, pricing, or product requirement change. World-response experiment marked historical; its unreferenced comparison script retired.
 
 **2026-10-21 evidence:** Brendon's mount-to-North-Star developmental handoff is preserved as a dated product decision and its historical execution attribution, not a current assignment.
 
