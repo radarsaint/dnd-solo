@@ -19,7 +19,7 @@ python3 -m unittest tests.test_kit_fuzz    # the suite wrapper (pytest collects 
   (answers a called check), ruling (Kit rules: feature_act / physical_act), clarify (engine asks
   who or what), deferred, refused. Real playtest lines are tagged with their log; the rest are
   paraphrases on SRD-generic objects.
-- **Rooms** `tests/fixtures/fuzz/vault.json`, `library.json`, plus `tests/fixtures/rooms/crypt.json`:
+- **Rooms** `tests/fixtures/fuzz/vault.json`, `library.json`, plus `tests/fixtures/rooms/bunkroom.json` and `crypt.json`:
   hidden facts with DCs, visible and hidden magic objects, doors, traps (hidden claims), a hidden
   actor.
 - **Stub Kit**: `RecordingModel`'s decision plus a neutral two-segment narration. If the engine

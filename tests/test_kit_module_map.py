@@ -7,6 +7,8 @@ import copy
 import io
 import json
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -130,6 +132,19 @@ class Overlay(Book):
         self.assertEqual(stamped['actors'], self.room('2')['actors'])
         self.assertEqual(stamped['triggers'], self.room('2')['triggers'])
         self.assertEqual(stamped['_opening_place'], 'yard')
+
+
+class CompatibilityChecker(unittest.TestCase):
+    def test_checks_the_actual_runtime_and_projects_the_fixture(self):
+        cmd = [sys.executable, str(ROOT / 'docs/rebuild/module_map_check.py'),
+               str(MAP), str(FIXTURE / 'millrace.source.txt')]
+        checked = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(checked.returncode, 0, checked.stderr + checked.stdout)
+        self.assertEqual(json.loads(checked.stdout)['status'], 'valid')
+        projected = subprocess.run(cmd + ['--project', str(ROOT)], cwd=ROOT,
+                                   capture_output=True, text=True)
+        self.assertEqual(projected.returncode, 0, projected.stderr + projected.stdout)
+        self.assertEqual(json.loads(projected.stdout)['locations'], ['1', '2', '3', '4'])
 
 
 class WorldAcrossRooms(Book):
