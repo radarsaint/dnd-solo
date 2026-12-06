@@ -117,10 +117,9 @@ class ResubmitSameDecision(Stalls):
         plan.pop('observed_event', None)
         plan.pop('detail', None)  # what a host leaves out; the engine fills both in
         sent = copy.deepcopy(plan)
-        long = ' '.join(['No roll needed: you hear him humming plainly from right here.'] * 8)
-        with self.assertRaises(InvalidChange):
-            self.bridge.complete('r', {'decision': plan, 'performance': {'segments': [
-                {'speaker': 'Kit', 'text': long, 'reacts_to': 'Can I make a check'}]}})
+        from kit_policy import RULES_MISS
+        with self.assertRaises(InvalidChange):  # a mechanics miss: the decision is saved, the narration is not
+            self.bridge.complete('r', {'decision': plan, 'performance': RULES_MISS})
         stored = self.runtime.pending_kit_turn('r')['plan']
         self.assertNotEqual(encode(stored), encode(sent))  # the engine filled things in
         result = self.bridge.complete('r', {'decision': copy.deepcopy(sent), 'performance': {'segments': [
@@ -128,21 +127,20 @@ class ResubmitSameDecision(Stalls):
              'reacts_to': 'Can I make a check'}]}})
         self.assertTrue(result['spoken'])
 
-    def test_a_changed_decision_is_still_refused(self):
+    def test_a_changed_engine_facing_key_is_kept_as_first_accepted(self):
         from runtime.state_context import InvalidChange
+        from kit_policy import RULES_MISS
         packet = self.bridge.prepare('Can I make a check?', 'c', one_pass=True)
         plan = self.plan_for(packet, move='ruling', table_presence='brief')
         plan['public_brief'].update(reply_to='Can I make a check', scope='call')
-        long = ' '.join(['No roll needed: you hear him humming plainly from right here.'] * 8)
         with self.assertRaises(InvalidChange):
-            self.bridge.complete('c', {'decision': dict(plan), 'performance': {'segments': [
-                {'speaker': 'Kit', 'text': long, 'reacts_to': 'Can I make a check'}]}})
+            self.bridge.complete('c', {'decision': dict(plan), 'performance': RULES_MISS})
         # Presentation keys may be corrected after a rejection (#129, REPLACEABLE_PLAN_KEYS); what
-        # the engine acts on may not.
-        other = next(mode for mode in kit_agent.kit_voice.TURN_MODES if mode != plan['turn_mode'])
-        with self.assertRaisesRegex(InvalidChange, 'already fixed'):
-            self.bridge.complete('c', {'decision': {**plan, 'turn_mode': other}, 'performance': {
-                'segments': [{'speaker': 'Kit', 'text': 'No roll needed.', 'reacts_to': 'Can I make a check'}]}})
+        # the engine acts on is kept as first accepted, with a note (never a second rejection).
+        result = self.bridge.complete('c', {'decision': {**plan, 'claims': [{'about': 'x'}]}, 'performance': {
+            'segments': [{'speaker': 'Kit', 'text': 'No roll needed.', 'reacts_to': 'Can I make a check'}]}})
+        self.assertIn('Kept as first accepted', ' '.join(result.get('notes') or []))
+        self.assertNotIn('claims', self.runtime.committed_kit_turn('c')['trace'])
 
 
 if __name__ == '__main__':

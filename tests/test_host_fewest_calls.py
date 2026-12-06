@@ -45,25 +45,19 @@ class FewestCalls(unittest.TestCase):
         self.bridge = KitChatBridge(self.runtime, RoomAdjudicator(roll=lambda: 10, npc_roll=lambda: 10),
                                     manifests=True)
 
-    def test_opening_packet_carries_shapes_and_the_per_turn_sheet(self):
+    def test_opening_packet_carries_the_play_card_and_no_bookkeeping_shapes(self):
         packet = self.started['prepared']
-        self.assertIn('one prepare + one complete', packet['per_turn'])
         card = (ROOT / 'docs' / 'PLAY_CARD.md').read_text(encoding='utf-8')
         self.assertEqual(packet['play_card'], card)
-        self.assertIn('Read this once at mount', card)
+        self.assertIn('Read once at mount', card)
         self.assertIn('Fix:', card)
-        self.assertIn('Do not reread docs', packet['per_turn'])
-        self.assertIn('roll_call', packet['per_turn'])
-        shapes = packet['shapes']
-        self.assertEqual(shapes['public_brief.mirror'], kit_voice.MIRROR_EXAMPLE)
-        self.assertIn(':', shapes['public_brief.mirror'])
-        self.assertEqual(set(shapes['manifest']), {'session', 'room'})
-        self.assertEqual(shapes['player_note']['replaces'], 'none')
-        self.assertEqual(shapes['player_mood'], {'read': 'neutral', 'cue': 'none'})
-        self.assertIn(kit_voice.MIRROR_EXAMPLE, packet['shapes']['public_brief.mirror'])
-        self.assertIn('one prepare', packet['per_turn'])
+        self.assertIn('prepare --one-pass', card)  # the per-turn loop lives in the card's Turns
+        self.assertIn('roll_call', card)
+        # docs/TURN_CONTRACT.md: no bookkeeping shapes, no per-turn boilerplate.
+        self.assertNotIn('shapes', packet)
+        self.assertNotIn('per_turn', packet)
 
-    def test_a_bad_manifest_is_rejected_with_a_pasteable_fix(self):
+    def test_a_bad_manifest_is_a_note_not_a_rejection(self):
         if not self.started.get('committed'):
             self.bridge.prepare('Yes.', one_pass=True)
         packet = self.bridge.prepare('I look around the landing.', 't1', one_pass=True)
@@ -77,14 +71,10 @@ class FewestCalls(unittest.TestCase):
             {'speaker': 'Narrator', 'text': 'The landing stays wet.'},
             {'speaker': 'Kit', 'text': 'Where next?'}]},
             'manifest': packet['room_manifest']}
-        with self.assertRaises(InvalidChange) as caught:
-            self.bridge.complete('t1', out)
-        self.assertIn('Expected shape', str(caught.exception))
-        self.assertEqual(caught.exception.fix['manifest'], {
-            'session': packet['session_manifest']['hash'],
-            'room': packet['room_manifest']['hash']})
-        # The same bad echo is still refused. The fix is not accepted as the body.
-        self.assertNotEqual(out['manifest'], caught.exception.fix['manifest'])
+        # The echo is optional (docs/TURN_CONTRACT.md): a bad one is ignored with a note.
+        result = self.bridge.complete('t1', out)
+        self.assertTrue(result['spoken'])
+        self.assertIn('manifest is optional', ' '.join(result.get('notes') or []))
 
     def test_a_mirror_without_how_is_still_refused_and_names_the_paste(self):
         with self.assertRaises(InvalidChange) as caught:

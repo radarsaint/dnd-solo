@@ -267,9 +267,9 @@ class BridgeAgendaTests(unittest.TestCase):
              'living to make before the next traveler wanders through.'},
             {'speaker': 'Kit', 'text': 'The jeweler has finished. The bouncer gets a turn.',
              'reacts_to': 'keep your hands above the table'}]}
-        with self.assertRaisesRegex(InvalidChange, 'This scene has an agenda'):
-            bridge.complete(packet['turn_id'], {'decision': plan, 'performance': speech})
-        plan['agenda'] = block([advance('uktarl', 'probe', roots=['uktarl'])])
+        # The agenda is optional (docs/TURN_CONTRACT.md): left out, the engine holds the focus agent
+        # as engaged, which meets must_advance; an agenda the host sends is still checked.
+        plan.pop('agenda', None)
         bridge.complete(packet['turn_id'], {'decision': plan, 'performance': speech})
         mem = self.runtime.load()[1]['agenda']
         self.assertEqual((mem['turn'], mem['last_acted'], mem['last_advance']), (1, {'uktarl': 1}, 1))
@@ -390,15 +390,17 @@ class PcStateBySituationTests(unittest.TestCase):
         # The odd-trigger move fires only when the oddity is recorded, and it must reach the brief.
         with self.assertRaisesRegex(InvalidChange, 'record it in pc_oddity'):
             self.bridge.complete(packet['turn_id'], {'decision': plan, 'performance': speech})
-        plan['pc_oddity'] = self.ODD
-        with self.assertRaisesRegex(InvalidChange, 'npc_notice'):
-            self.bridge.complete(packet['turn_id'], {'decision': plan, 'performance': speech})
+        plan['pc_oddity'] = self.ODD  # its npc_notice carrier is filled by the engine when left out
+        plan['public_brief']['npc_notice'] = 'none'
         with self.assertRaisesRegex(InvalidChange, 'present in this area'):
-            kit_agenda.check_pc_oddity({**self.ODD, 'noticed_by': ['harria']}, plan, self.runtime.load()[1])
-        plan['public_brief']['npc_notice'] = self.NOTICE
+            kit_agenda.check_pc_oddity({**self.ODD, 'noticed_by': ['harria']},
+                                       {**plan, 'public_brief': {**plan['public_brief'], 'npc_notice': self.NOTICE}},
+                                       self.runtime.load()[1])
         # The reaction alone is the dealer's advance: no declared move is needed.
         plan['agenda'] = block()
         self.bridge.complete(packet['turn_id'], {'decision': plan, 'performance': speech})
+        trace = self.runtime.recent_kit_turns()[-1]['trace']
+        self.assertTrue(trace['public_brief']['npc_notice'].startswith('gear: '))
         state = self.runtime.load()[1]
         self.assertEqual(state['player_sheet']['held'], ['Sentinel Shield'])
         self.assertEqual(pc_sheet.passive(state['player_sheet'], 'perception'), 19)
@@ -433,9 +435,8 @@ class PcStateBySituationTests(unittest.TestCase):
         with self.assertRaisesRegex(InvalidChange, 'commits nothing mechanical; drop roll_call'):
             self.bridge.complete(packet['turn_id'], {'decision': self.ask_plan(packet, roll_call=roll), 'performance': ask})
         plan = self.ask_plan(packet)
-        with self.assertRaisesRegex(InvalidChange, 'in those words'):
-            self.bridge.complete(packet['turn_id'], {'decision': plan, 'performance': {'segments': [
-                {'speaker': 'Kit', 'text': 'Coin?', 'reacts_to': 'I look around the room'}]}})
+        with self.assertRaisesRegex(InvalidChange, 'in those words'):  # advice on the bridge: a note
+            kit_agenda.check_ask_spoken([{'speaker': 'Kit', 'text': 'Coin?'}], self.ASK)
         result = self.bridge.complete(packet['turn_id'], {'decision': plan, 'performance': ask})
         self.assertTrue(result['asked'])
         self.assertIn('prepare their original action again', result['next_step'])

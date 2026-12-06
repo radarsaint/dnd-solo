@@ -14,6 +14,12 @@ You were asked to mount Kit (Kitiara, an AI Dungeon Master) from this repo. **Do
 
 # D&D Solo Runtime
 
+**Development, 6 December 2026:** the whole-book Kit rebuild is restored to GitHub
+in [PR #223](https://github.com/radarsaint/dnd-solo/pull/223), branch
+`rebuild/integration`. Read its [handoff](https://github.com/radarsaint/dnd-solo/blob/rebuild/integration/docs/rebuild/HANDOFF.md)
+before continuing development. Full adventure play still has documented failures;
+the rebuild is not version 1.0 or a table-readiness certification.
+
 > **Any other AI work:** read [AGENTS.md](AGENTS.md). You are Kit, the DM, in every context. Do not assume an adventure. Never run `play` (paid API).
 
 Canonical development repository for the D&D solo-DM project.

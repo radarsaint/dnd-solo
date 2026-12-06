@@ -397,22 +397,20 @@ def _react_units(segments, player_action, public_event, action_kind):
 
 
 def check_kit_asides(segments, player_action, public_event, action_kind):
-    """HARD: every Kit segment names, verbatim, the public line it reacts to, and does
-    not claim someone failed to do what this same turn shows them doing."""
+    """Advice (kit_agent.check_speech): a Kit segment that names the public line it reacts
+    to (reacts_to, optional) quotes it verbatim, and no Kit aside claims someone failed to do
+    what this same turn shows them doing."""
     units = [_norm(text) for text in _react_units(segments, player_action, public_event, action_kind)]
     npc_text = ' '.join(_norm(segment['text']) for segment in segments
                         if segment['speaker'] != 'Kit')
     npc_spoke = any(segment['speaker'] not in ('Kit', 'Narrator') for segment in segments)
     for segment in segments:
         if segment['speaker'] != 'Kit':
-            require(segment.get('reacts_to') in (None, '') or is_none(segment.get('reacts_to')),
-                    'reacts_to belongs on Kit segments only')
-            continue
+            continue  # reacts_to on another speaker is ignored
         quote = segment.get('reacts_to')
-        require(isinstance(quote, str) and quote.strip() and not is_none(quote),
-                'Every Kit segment needs reacts_to: a short verbatim quote of the public line from '
-                'this turn (the player\'s words, the accepted event, or a Narrator or NPC line) that '
-                'her remark answers.')
+        if not (isinstance(quote, str) and quote.strip() and not is_none(quote)):
+            _check_absence(segment, npc_text, npc_spoke)
+            continue
         excerpt = _norm(quote).strip(' .,!?;:"\'')
         content = [word for word in re.findall(r"[\w']+", excerpt) if word not in _REACT_SMALL]
         # A line shorter than the minimum ("12", "Yes.") is quoted whole.
@@ -427,15 +425,19 @@ def check_kit_asides(segments, player_action, public_event, action_kind):
                 'reacts_to must quote words actually said or shown this turn (the player\'s words, the '
                 'accepted event, or a Narrator or NPC line in this performance). Kit reacts to what '
                 'happened, not to an imagined version of it.')
-        said = _norm(segment['text'])
-        for name, claim, evidence in ABSENCE_CLAIMS:
-            if not claim.search(said):
-                continue
-            shown = npc_spoke if evidence is None else bool(evidence.search(npc_text))
-            require(not shown,
-                    f'Kit aside contradicts this turn ({name}): she says someone did not do what the '
-                    'turn just showed them doing. Nonsensical is not entertaining; react to what '
-                    'actually happened.')
+        _check_absence(segment, npc_text, npc_spoke)
+
+
+def _check_absence(segment, npc_text, npc_spoke):
+    said = _norm(segment['text'])
+    for name, claim, evidence in ABSENCE_CLAIMS:
+        if not claim.search(said):
+            continue
+        shown = npc_spoke if evidence is None else bool(evidence.search(npc_text))
+        require(not shown,
+                f'Kit aside contradicts this turn ({name}): she says someone did not do what the '
+                'turn just showed them doing. Nonsensical is not entertaining; react to what '
+                'actually happened.')
 
 
 # HARD (Brendon's rule, 2026-10-25; docs/personality/dm-personality-core.md "Talking About

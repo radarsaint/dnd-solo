@@ -548,9 +548,9 @@ class KitRaisedInterstitials(ShortBeat):
                                  'kick the iron door')])
 
     @rejections_raise  # validator probe (tests/kit_policy.py)
-    def test_a_risk_confirm_must_ask(self):
-        with self.assertRaisesRegex(InvalidChange, 'question'):
-            self.warn('w3', [kit('Whoever is humming in there will hear that door hit the wall.', 'kick the iron door')])
+    def test_a_risk_confirm_that_does_not_ask_gets_a_note(self):
+        result = self.warn('w3', [kit('Whoever is humming in there will hear that door hit the wall.', 'kick the iron door')])
+        self.assertIn('question', ' '.join(result.get('notes') or []))
 
     def test_a_substantive_turn_says_so(self):
         self.assertEqual(kit_interstitial.describe({'public_brief': {'scope': 'feature'}}, 't'),

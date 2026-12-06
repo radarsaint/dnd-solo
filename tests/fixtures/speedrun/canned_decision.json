@@ -1,0 +1,91 @@
+{
+  "_note": "Canned host output for the speedrun self-test (no model). The test fills the $ tokens from each prepare packet: $EVENT accepted_public_event, $REPLY_TO the player's words (none on the opening), $SCOPE feature on the opening else exchange, $QUOTE the first words of $EVENT, $SESSION and $ROOM the manifest hashes. when_offered is added to the decision for each act the packet offers (input.private.acts). retry_performance is the one retry after a rejection, as a host would.",
+  "decision": {
+    "observed_event": "$EVENT",
+    "goal": "roleplay",
+    "appraisal": {
+      "label": "interest",
+      "intensity": 1,
+      "cause": "Something happened in the vault.",
+      "goal_effect": "advances",
+      "target": "player"
+    },
+    "memory_refs": [],
+    "improv_read": {
+      "player_bid": "The player acts in the vault.",
+      "story_anchor": "scene",
+      "story_basis": "scene_state",
+      "actor_ref": "none",
+      "actor_basis": "none",
+      "connection": "The vault is the beat.",
+      "kit_choice": "Let the room answer."
+    },
+    "move": "world_description",
+    "public_brief": {
+      "tactic": "Let the cold blue flame carry the beat.",
+      "reply_to": "$REPLY_TO",
+      "scope": "$SCOPE",
+      "kit_focus": "Hold the brazier and the rubble; do not invent who is here.",
+      "callback": "none",
+      "mirror": "steady energy, standard, dry humor: meet the even pace and let the answer land.",
+      "npc_notice": "none"
+    },
+    "focus_actor": "none",
+    "table_presence": "brief",
+    "tone": "quiet",
+    "turn_mode": "description",
+    "player_note": {
+      "note": "none",
+      "evidence_turns": [],
+      "replaces": "none"
+    },
+    "player_mood": {
+      "read": "neutral",
+      "cue": "none"
+    }
+  },
+  "performance": {
+    "segments": [
+      {
+        "speaker": "Narrator",
+        "text": "$EVENT The iron brazier burns with its cold blue flame in the middle of the floor, and its thin light lies steady over the broken masonry heaped in the south corner.",
+        "reacts_to": "none"
+      },
+      {
+        "speaker": "Narrator",
+        "text": "The moth-eaten tapestry of a stag hunt hangs on the east wall, its hounds faded almost to nothing. Dust hangs in the blue light, and the swollen oak door sits crooked in the north wall.",
+        "reacts_to": "none"
+      },
+      {
+        "speaker": "Kit",
+        "text": "What now?",
+        "reacts_to": "$QUOTE"
+      }
+    ]
+  },
+  "manifest": {
+    "session": "$SESSION",
+    "room": "$ROOM"
+  },
+  "when_offered": {
+    "handles": {
+      "target": "none",
+      "act": "none",
+      "reason": "not_the_feature"
+    }
+  },
+  "retry_performance": {
+    "segments": [
+      {
+        "speaker": "Narrator",
+        "text": "$EVENT",
+        "reacts_to": "none"
+      },
+      {
+        "speaker": "Kit",
+        "text": "What now?",
+        "reacts_to": "$QUOTE"
+      }
+    ]
+  }
+}

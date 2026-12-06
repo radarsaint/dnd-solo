@@ -5,12 +5,14 @@
 commit may be just a fitting check call. The engine holds the description for the roll and
 the next turn delivers it, scaled to the result. Kit still calls the check; it is never
 used while one is pending or when a due hook must land; and the reaction is Kit's own
-judgment, never canned filler or a line she already used. Watchroom fixture; no model."""
+judgment, never canned filler or a line she already used. Since the slim turn contract
+(docs/TURN_CONTRACT.md) the reaction and delivery rules are advice: a miss commits with a note.
+Rolls stay hard: no second check while one is held. Watchroom fixture; no model."""
 import unittest
 
 from runtime.state_context import InvalidChange
 from test_kit_watchroom_stalls import Stalls, landing
-from kit_policy import rejections_raise
+from kit_policy import assert_advised, rejections_raise
 
 PERCEPTION = {'skill': 'perception', 'mode': 'normal', 'target': 'none',
               'cause': {'kind': 'position', 'ref': 'none', 'roots': []}}
@@ -47,36 +49,31 @@ class ReactionAndNarrowingQuestion(ShortBeat):
         result = self.narrow('w', [kit('Whoever is humming in there will hear that door hit the wall. Are you sure?', 'kick the iron door')])
         self.assertTrue(result['spoken'])
 
-    @rejections_raise  # validator probe (tests/kit_policy.py)
-    def test_a_short_beat_still_asks(self):
-        with self.assertRaises(InvalidChange):
-            self.narrow('q', [kit('Whoever is humming in there will hear that door hit the wall.', 'kick the iron door')])
+    def test_a_short_beat_that_does_not_ask_gets_a_note(self):
+        assert_advised(self, 'end on the question|must actually ask', self.narrow(
+            'q', [kit('Whoever is humming in there will hear that door hit the wall.', 'kick the iron door')]))
 
 
 class CannedFillerIsNotAReaction(ShortBeat):
-    @rejections_raise  # validator probe (tests/kit_policy.py)
-    def test_a_canned_reaction_is_refused(self):
-        for filler in ('Ooh, bold!', 'Oh ho, interesting.', 'Love it. Classic.', 'Well, well, well.'):
-            with self.subTest(filler), self.assertRaisesRegex(InvalidChange, 'canned'):
-                self.narrow('c', [kit(filler + ' How do you want to do that?', 'kick the iron door')])
-            self.bridge.abandon('c')
+    def test_a_canned_reaction_gets_a_note(self):
+        for n, filler in enumerate(('Ooh, bold!', 'Oh ho, interesting.', 'Love it. Classic.', 'Well, well, well.')):
+            with self.subTest(filler):
+                self.setUp()
+                assert_advised(self, 'canned', self.narrow(f'c{n}', [kit(filler + ' How do you want to do that?',
+                                                                        'kick the iron door')]))
 
     def test_a_laugh_or_a_gasp_before_a_real_question_passes(self):
         for line in ('Ha! Are you sure?', 'Wow. How do you want to do that?'):
             with self.subTest(line):
                 self.assertTrue(self.narrow('l' + line[:2], [kit(line, 'kick the iron door')])['spoken'])
 
-    @rejections_raise  # validator probe (tests/kit_policy.py)
     def test_a_laugh_with_no_question_is_still_canned(self):
-        with self.assertRaisesRegex(InvalidChange, 'canned|ask'):
-            self.narrow('h', [kit('Ha!', 'kick the iron door')])
+        assert_advised(self, 'canned|ask', self.narrow('h', [kit('Ha!', 'kick the iron door')]))
 
-    @rejections_raise  # validator probe (tests/kit_policy.py)
-    def test_a_reaction_kit_already_used_is_refused(self):
+    def test_a_reaction_kit_already_used_gets_a_note(self):
         line = 'Whoever is humming in there will hear that door hit the wall.'
         self.narrow('a', [kit(line + ' Are you sure?', 'kick the iron door')])
-        with self.assertRaisesRegex(InvalidChange, 'recycles'):
-            self.narrow('b', [kit(line + ' Is that the plan?', 'kick the iron door')])
+        assert_advised(self, 'recycles', self.narrow('b', [kit(line + ' Is that the plan?', 'kick the iron door')]))
 
 
 class StallCheckOnAHeavyTurn(ShortBeat):
@@ -98,16 +95,15 @@ class StallCheckOnAHeavyTurn(ShortBeat):
         self.assertTrue(rolled['input']['private']['story_brief'])  # the description's material is there
         plan = self.plan_for(rolled)
         plan['public_brief'].update(reply_to='Perception check', scope='call')
-        with self.assertRaisesRegex(InvalidChange, 'held'):  # the description is due now, in full
-            self.bridge.complete('r', {'decision': plan, 'performance': {'segments': [
-                {'speaker': 'Narrator', 'text': 'You see the door.'}]}})
-        plan['public_brief'].update(scope='feature')
+        # The description is due now, in full: the engine sets feature scope itself.
         self.assertTrue(self.bridge.complete('r', {'decision': plan, 'performance': landing()})['spoken'])
+        self.assertEqual(self.runtime.committed_kit_turn('r')['trace']['public_brief']['scope'], 'feature')
         self.assertNotIn('pending_check', self.runtime.load()[1])
 
-    def test_a_stall_must_call_the_check(self):
-        with self.assertRaises(InvalidChange):
-            self.stall()
+    def test_a_stall_with_no_check_gets_a_note(self):
+        _, result = self.stall()
+        assert_advised(self, 'Room entry needs feature scope', result)
+        self.assertNotIn('pending_check', self.runtime.load()[1])
 
     def test_no_stall_on_an_ordinary_turn_s_floor(self):
         """An ordinary social bid keeps its exchange; only heavy turns may open on a check."""
@@ -115,9 +111,10 @@ class StallCheckOnAHeavyTurn(ShortBeat):
         packet = self.bridge.prepare('"Evening. Quiet night?"', 's', one_pass=True)
         plan = self.plan_for(packet, move='ruling', table_presence='brief', roll_call=PERCEPTION)
         plan['public_brief'].update(reply_to='Quiet night', scope='call')
-        with self.assertRaises(InvalidChange):
-            self.bridge.complete('s', {'decision': plan, 'performance': {'segments': [
-                {'speaker': 'Narrator', 'text': 'Roll Perception.'}]}})
+        result = self.bridge.complete('s', {'decision': plan, 'performance': {'segments': [
+            {'speaker': 'Narrator', 'text': 'Roll Perception.'}]}})
+        assert_advised(self, 'not a ruling|Call scope on a social turn', result)
+        self.assertFalse((self.runtime.load()[1].get('pending_check') or {}).get('held'))  # no stall
 
     def test_no_second_stall_while_one_is_held(self):
         self.stall(roll_call=PERCEPTION)
@@ -170,8 +167,7 @@ class HeldDescriptionIsAnObligation(ShortBeat):
         packet = self.bridge.prepare('I look around.', 'w', one_pass=True)
         self.assertNotIn('held_description', packet['input']['private'])
 
-    @rejections_raise  # validator probe (tests/kit_policy.py)
-    def test_the_resolution_turn_must_describe_the_held_place(self):
+    def test_the_resolution_turn_that_skips_the_held_place_gets_a_note(self):
         self.stall(roll_call=PERCEPTION)
         rolled = self.bridge.prepare('Perception check: 1d20 (13) + 2 = 15', 'd', one_pass=True)
         self.assertIn('door', rolled['input']['private']['held_description']['cues'])
@@ -180,12 +176,10 @@ class HeldDescriptionIsAnObligation(ShortBeat):
         elsewhere = ('You take a slow breath and weigh what you know so far, turning the question of the night '
                      'over in your mind while your pulse settles and your thoughts run on ahead of you, patient '
                      'and careful and wholly your own, until you are ready to decide what comes next.')
-        with self.assertRaisesRegex(InvalidChange, 'held'):
-            self.bridge.complete('d', {'decision': plan, 'performance': {'segments': [
-                {'speaker': 'Narrator', 'text': elsewhere}, {'speaker': 'Narrator', 'text': (
-                    'Whatever you choose, it will be yours to choose, and the choosing will not wait '
-                    'forever, so you gather yourself and get ready, slowly and deliberately, to decide at last.')}]}})
-        self.assertTrue(self.bridge.complete('d', {'decision': plan, 'performance': landing()})['spoken'])
+        assert_advised(self, 'held', self.bridge.complete('d', {'decision': plan, 'performance': {'segments': [
+            {'speaker': 'Narrator', 'text': elsewhere}, {'speaker': 'Narrator', 'text': (
+                'Whatever you choose, it will be yours to choose, and the choosing will not wait '
+                'forever, so you gather yourself and get ready, slowly and deliberately, to decide at last.')}]}}))
 
 
 class CheckRequestIsThePlayerAsking(unittest.TestCase):

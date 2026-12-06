@@ -96,12 +96,12 @@ class NoHandsNoOfferTests(unittest.TestCase):
 class NoneNeedsAReasonTests(unittest.TestCase):
     """P1-B'."""
 
-    def test_a_bare_none_on_a_hands_on_turn_is_rejected(self):
-        for line, text in (('I push the lid aside.', 'Nothing happens.'), ('I push it.', 'You push. Stone scrapes.')):
+    def test_a_bare_none_is_the_hosts_call_and_fires_nothing(self):
+        # docs/TURN_CONTRACT.md 5.1: the reason enum is bookkeeping; a bare none is filled in.
+        for line, text in (('I push the lid aside.', 'It will not budge.'), ('I push it.', 'You push. Nothing gives.')):
             with self.subTest(line=line):
                 room = Room(self)
-                with self.assertRaisesRegex(InvalidChange, 'needs a reason'):
-                    bridge_turn(room, line, {'target': 'none', 'act': 'none'}, text=text)
+                bridge_turn(room, line, {'target': 'none', 'act': 'none'}, text=text)
                 self.assertFalse(room.state.get('triggers_fired'))
 
     def test_an_unknown_reason_is_rejected(self):

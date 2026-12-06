@@ -72,6 +72,16 @@ Record those facts with `python3 -m runtime.kit_canon` (`record`, `adopt` or `pr
 
 ## Project snapshot and version rule
 
+### Apply current user authority
+
+For the 6 December 2026 GitHub recovery, Brendon authorized Codex to exercise
+common-sense authority and merge verified changes when appropriate. Do not stop
+at an unused PR or require another approval solely because an older handoff says
+"stop before merge". Complete authorized integration and verify its actual result.
+Preserve unpublished work, reject force-pushes and private-source publication,
+and report failed checks honestly. This authorization applies to the recovery;
+future tasks use the user's instructions and their actual scope.
+
 A ZIP attached to a ChatGPT Project, GPT Knowledge, conversation, Drive, or Library is a **pinned executable snapshot**, not evidence of the repository's current development state.
 
 - If its filename carries a commit (for example `dnd-solo-main-c386ff45.zip`), treat that commit as the snapshot identity.

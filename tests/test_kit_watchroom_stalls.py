@@ -131,12 +131,12 @@ class S3OpeningCommitsFirstTry(Stalls):
         read = self.runtime.committed_kit_turn(packet['turn_id'])['trace']['improv_read']
         self.assertEqual((read['story_anchor'], read['story_basis']), ('scene', 'scene_state'))
 
-    def test_a_real_actor_reference_is_still_checked(self):
+    def test_a_made_up_actor_reference_is_set_by_the_engine(self):
         packet = self.opening()
         plan = self.plan_for(packet)
         plan['improv_read'].update(actor_ref='ghost', actor_basis='motive')
-        with self.assertRaises(InvalidChange):
-            self.bridge.complete(packet['turn_id'], {'decision': plan, 'performance': landing()})
+        self.assertIn('spoken', self.bridge.complete(packet['turn_id'], {'decision': plan, 'performance': landing()}))
+        self.assertEqual(self.runtime.committed_kit_turn(packet['turn_id'])['trace']['improv_read']['actor_ref'], 'none')
 
 
 PEEKS = ('Nik creeps to the hinge side of the gap and puts one eye to the opening without touching the door.',
@@ -328,9 +328,12 @@ class S9OpenThreads(Stalls):
         self.turn('c', 'I keep listening.', {'pay': ['below']}, more=PAID)
         self.assertNotIn('below', self.runtime.load()[1].get('open_threads') or {})
 
-    def test_paying_an_unknown_thread_is_refused(self):
-        with self.assertRaises(InvalidChange):
-            self.turn('a', 'I wait on the landing.', {'pay': ['nothing_like_it']})
+    def test_paying_an_unknown_thread_is_dropped_with_a_note(self):
+        packet = self.bridge.prepare('I wait on the landing.', 'a', one_pass=True)
+        plan = self.plan_for(packet, open_threads={'pay': ['nothing_like_it']})
+        result = self.bridge.complete('a', {'decision': plan, 'performance': landing()})
+        self.assertRegex(' '.join(result.get('notes') or []), 'decision.open_threads was not used')
+        self.assertFalse(self.runtime.load()[1].get('open_threads'))
 
     def test_threads_are_due_before_the_scene_ends(self):
         self.turn('a', 'I wait on the landing.', {'plant': [{'id': 'below', 'hint': 'Something below stops moving.'}]})
@@ -352,16 +355,16 @@ class FirstTryHeader(Stalls):
         packet = self.bridge.prepare(opening=True, one_pass=True)
         self.assertEqual(next(iter(packet)), 'first_try')
         lines = '\n'.join(packet['first_try'])
-        self.assertIn('reply_to is none', lines)
-        self.assertIn('scene: scene_state, tease', lines)
-        self.assertIn('anger', lines)
+        # Turn facts only (docs/TURN_CONTRACT.md 5.4): no bookkeeping enums or tags.
         self.assertIn('heard only, not here: Watch warden', lines)
-        self.assertLess(len(json.dumps(packet['first_try'])), 1500)
+        for gone in ('reply_to', 'story_anchor', 'appraisal', 'reacts_to'):
+            self.assertNotIn(gone, lines)
+        self.assertLess(len(json.dumps(packet['first_try'])), 500)
 
-    def test_a_terse_actor_is_named(self):
+    def test_who_may_speak_names_the_actor_here(self):
         self.go_in()
         packet = self.bridge.prepare('I nod to him.', 'n', one_pass=True)
-        self.assertTrue(any(line.startswith('Terse is fine for Watch warden') for line in packet['first_try']))
+        self.assertIn('Watch warden', packet['first_try'][0])
 
 
 if __name__ == '__main__':

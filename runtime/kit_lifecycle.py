@@ -132,6 +132,9 @@ def status(db):
     else:
         nxt = f'python3 -m runtime.kit_agent prepare --one-pass --db {q} --action-file a.txt'
     out = {'stage': 'status', **found, 'next_command': nxt}
+    module = _module_status(path)
+    if module:
+        out['module'] = module  # a Module Map book: in progress, or complete with its ending (E3)
     from . import kit_adventure
     ready = kit_adventure.readiness(db, mounted_room_id(db))
     if ready['adventure_readiness'] != 'none':
@@ -142,6 +145,24 @@ def status(db):
         elif state == 'unmounted' and ready.get('adventure_next'):
             out['next_command'] = ready['adventure_next']
     return out
+
+
+def _module_status(path):
+    """The Module Map book's status from the latest snapshot, or None (read-only)."""
+    if not path.is_file() or path.stat().st_size == 0:
+        return None
+    con = sqlite3.connect(f'file:{path}?mode=ro', uri=True)
+    try:
+        row = con.execute('SELECT body FROM snapshots ORDER BY revision DESC LIMIT 1').fetchone()
+        state = json.loads(row[0]) if row else None
+    except (sqlite3.Error, ValueError):
+        return None
+    finally:
+        con.close()
+    if not isinstance(state, dict) or not isinstance(state.get('book'), dict):
+        return None
+    from . import kit_module_map
+    return kit_module_map.status_view(state)
 
 
 def mounted_room_id(db):

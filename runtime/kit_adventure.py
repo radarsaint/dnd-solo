@@ -1937,6 +1937,12 @@ def compile_location(db, key, draft=None, neighbours=True, span=None, source_sha
     problems = validate(room, sidecar, index, text, db=db, span=span)
     if problems:
         raise IngestError(problems)
+    # I1: an attached Module Map is projected onto the validated room (runtime/kit_module_map.py).
+    from . import kit_module_map
+    try:
+        room = kit_module_map.overlay(db, key, room, sidecar, index, text)
+    except kit_module_map.MapError as exc:
+        raise IngestError(exc.problems)
     path = room_file(db, key, index['sha256'])
     path.parent.mkdir(parents=True, exist_ok=True)
     _write_json(path, room)
@@ -2154,6 +2160,8 @@ def ingest_adventure(db, text=None, pdf=None, title=None, reader='auto'):
         'same_exchange': ['ingest', 'index', 'skim'] if pdf else ['ingest', 'skim'],
         'opening_after': 'Yes.',
         'then_line': kit_skim.READY_LINE,
+        # The setup half of the old play card (docs/LANDING_CARD.md): read once, here, not in play.
+        'card': landing_card_text(),
     }
     index_command = (f'python3 -m runtime.kit_agent adventure index --db {q} --reader {how}'
                      if pdf else None)
@@ -2193,6 +2201,12 @@ def ingest_adventure(db, text=None, pdf=None, title=None, reader='auto'):
         'places': places,
         **readiness(db),
     }
+
+
+def landing_card_text():
+    """docs/LANDING_CARD.md verbatim: the landing and skim instructions, sent with the prepare result."""
+    path = Path(__file__).resolve().parents[1] / 'docs' / 'LANDING_CARD.md'
+    return path.read_text(encoding='utf-8') if path.is_file() else ''
 
 
 def deepen_index(db, reader='auto'):
@@ -2259,8 +2273,48 @@ def choose_start(db, token=None):
         raise
 
 
+def _choose_map_start(db, want):
+    """A book with a Module Map starts at a Map place, named by its Map id, its index pick or
+    key, or its name. Anything else (front matter, a cover-art or contents link, a rules
+    heading) gets the Map's start as the picker."""
+    from . import kit_module_map
+    from .kit_skim import map_place, refused_start
+    index, _text = _load(db)
+    doc = kit_module_map.load_for(db, index.get('sha256')) or {}
+    key = map_place(db, want)
+    if not key:
+        folded = want.casefold()
+        for item in index.get('starts') or []:
+            if folded in (str(item.get('pick') or '').casefold(), str(item.get('id') or '').casefold()):
+                key = item.get('id')
+                break
+    if key not in (doc.get('locations') or {}):
+        return refused_start(db)
+    return _compile_start(db, index, key)
+
+
+def _compile_start(db, index, key):
+    starts = index.get('starts') or []
+    compiled = compile_location(db, key, neighbours=False)
+    try:
+        room = json.loads(Path(compiled['room']).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        room = {}
+    from .kit_skim import opening_screen, refused_start
+    if opening_screen(db, room, honor_burst=False):
+        return refused_start(db)
+    compiled['pick'] = next((item.get('pick') for item in starts if item.get('id') == key), None)
+    compiled['line'] = next((item.get('line') for item in starts if item.get('id') == key), None)
+    compiled['starts'] = starts
+    return compiled
+
+
 def _choose_start(db, token=None):
     want = (token or '').strip()
+    if want:
+        from .kit_skim import map_start
+        if map_start(db):
+            return _choose_map_start(db, want)
     if want:
         from .kit_skim import open_title, refused_start, _read, _procedural_title
         if _procedural_title(want):
@@ -2309,18 +2363,7 @@ def _choose_start(db, token=None):
         key = found['id']
     if not key:
         raise IngestError(['this book has no start'])
-    compiled = compile_location(db, key, neighbours=False)
-    try:
-        room = json.loads(Path(compiled['room']).read_text(encoding='utf-8'))
-    except (OSError, ValueError):
-        room = {}
-    from .kit_skim import opening_screen, refused_start
-    if opening_screen(db, room, honor_burst=False):
-        return refused_start(db)
-    compiled['pick'] = next((item.get('pick') for item in starts if item.get('id') == key), None)
-    compiled['line'] = next((item.get('line') for item in starts if item.get('id') == key), None)
-    compiled['starts'] = starts
-    return compiled
+    return _compile_start(db, index, key)
 
 
 def resolved_arrival(link,source):
@@ -2407,10 +2450,28 @@ def readiness(db, mounted_id=None):
 
 # ---------------------------------------------------------------- CLI
 
+def _attach_map(db, path):
+    """Attach a Module Map to the prepared book (runtime/kit_module_map.py), and keep it with a
+    cached preparation so the same book prepares with its Map next time."""
+    from . import kit_module_map
+    try:
+        report = kit_module_map.install(db, path)
+    except kit_module_map.MapError as exc:
+        raise IngestError(['module map: ' + p for p in exc.problems])
+    meta = folder_for(db) / 'prep_cache.json'
+    if meta.is_file():
+        from . import kit_prep
+        try:
+            kit_prep.save(db, _read_json(meta).get('stage') or 'indexed')
+        except (OSError, ValueError):
+            pass
+    return report
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='kit_agent adventure', description=__doc__.split('\n\n')[0])
     parser.add_argument('action', choices=['import', 'compile', 'status', 'ingest', 'label', 'skim', 'index',
-                                           'prepare'])
+                                           'prepare', 'map', 'map-plan', 'map-submit', 'map-status'])
     parser.add_argument('--cache', help='prepare: the per-book preparation cache (default ~/.cache/kit-prep)')
     parser.add_argument('--file', help='label: the host reply JSON (section, opening, labels)')
     parser.add_argument('path', nargs='?', help='ingest: the adventure PDF (or pass --pdf)')
@@ -2424,9 +2485,20 @@ def main(argv=None):
     parser.add_argument('--title')
     parser.add_argument('--location', help='compile: the location key, e.g. 1 or A2')
     parser.add_argument('--draft-file', help='compile: a host-model draft {"room", "provenance"} to validate')
+    parser.add_argument('--module-map', dest='module_map',
+                        help='map (and import/ingest/prepare/compile): a Module Map JSON for this book '
+                             '(docs/rebuild/MODULE_MAP.md). Checked against the prepared source, kept as '
+                             '<db>.adventure/module_map.json, and projected onto every room compiled')
     parser.add_argument('--pretty', action='store_true',
                         help='indent the JSON (same as kit_agent --pretty; a no-op for the ingest itself)')
+    parser.add_argument('--batch', help='map-plan/map-submit: a batch id from map-plan (e.g. open, b001)')
+    parser.add_argument('--input-file', dest='input_file', help='map-submit: the host\'s Map fragment JSON')
+    parser.add_argument('--rebuild', action='store_true', help='map-plan: cut the book into batches again')
     args = parser.parse_args(argv)
+    if args.action in ('map-plan', 'map-submit', 'map-status'):
+        # Module Map prep (runtime/kit_map_prep.py): batches the host reads, fragments Python checks.
+        from . import kit_map_prep
+        return kit_map_prep.cli(args.action, args)
     try:
         if args.action == 'import':
             text = Path(args.text_file).read_text(encoding='utf-8') if args.text_file else None
@@ -2465,11 +2537,20 @@ def main(argv=None):
         elif args.action == 'compile':
             if not args.location:
                 raise IngestError(['compile needs --location'])
+            if args.module_map:
+                _attach_map(args.db, args.module_map)
             draft = _read_json(args.draft_file) if args.draft_file else None
             result = compile_location(args.db, args.location, draft=draft)
+        elif args.action == 'map':
+            if not args.module_map:
+                raise IngestError(['map needs --module-map <map.json>'])
+            result = _attach_map(args.db, args.module_map)
         else:
             from . import kit_lifecycle
             result = {'stage': 'adventure_status', **readiness(args.db, kit_lifecycle.mounted_room_id(args.db))}
+        if args.module_map and args.action in ('import', 'ingest', 'prepare'):
+            # After the book is prepared (the Map is pinned to its full source text).
+            result = dict(result, module_map=_attach_map(args.db, args.module_map))
     except IngestError as exc:
         print(json.dumps({'stage': 'rejected', 'committed': False, 'problems': exc.problems},
                          ensure_ascii=False), file=sys.stderr)
