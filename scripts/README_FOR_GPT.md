@@ -1,4 +1,4 @@
-# scripts/ — development tooling
+# scripts/ — development tooling (not for play)
 
 These scripts are engineering tools, not instructions for a live play turn.
 Development starts at [CONTRIBUTING](../CONTRIBUTING.md).
