@@ -2,6 +2,10 @@
 
 Updated 6 December 2026. Current product orientation, not a second operational authority. Start with the task and live main; [COORDINATION.md](COORDINATION.md) defines authority. Git history preserves prior checkpoints.
 
+## Current working arrangement (6 December 2026)
+
+Claude and Codex are handling Python engineering; GPT handles research, design, documentation, independent review, project understanding and repository maintenance. Grok and Nagatha are inactive. This is a current allocation, not a standing provider dependency or an approval gate. Use actual authorization and available capabilities; coordinate overlapping Python work through its owning issue/PR and preserve unpublished work. Retain the independent blind-play methodology, not a dependency on its historical executor.
+
 ## Development baseline
 
 The December whole-book rebuild is integrated on main through
@@ -46,7 +50,7 @@ unsatisfying run does not meet the project's purpose.
 
 ## Evidence and useful development proposals
 
-The December recovery passed 2,314 tests on actual Python 3.8 (7 skips), targeted source/secrecy/save checks and offline mounting. Later #234 passed 2,319 tests (7 skips) on Python 3.8 and 3.15; #235 separated task-first development from host context. #236 consolidated authority by domain; #237 removed duplicate Map implementation/fixtures and retained the executable contract. Exact-main `33c8c05fb2bfd74e34516ba762178a8d440be094` passed all three applicable CI workflows, and release `runtime-33c8c05f` matches it (dated evidence, not an assertion that later main or real play is verified).
+The December recovery passed 2,314 tests on actual Python 3.8 (7 skips), targeted source/secrecy/save checks and offline mounting. Later #234 passed 2,319 tests (7 skips) on Python 3.8 and 3.15; #235 separated task-first development from host context. #236 consolidated authority by domain; #237 removed duplicate Map implementation/fixtures and retained the executable contract. The later maintenance refactor through #244 passed full Python 3.8 and 3.15 suites, Windows host checks, context checks and cold mounting on exact main `0564d2f45a40195ac57930bf2319a603c2c1e8fd`; [release runtime-0564d2f4](https://github.com/radarsaint/dnd-solo/releases/tag/runtime-0564d2f4) matches the verified archive. This is development/distribution evidence, not real-play acceptance. All refactor implementation PRs through #244 are merged; #228 retains unverified independent-contributor acceptance, not a gate on product work.
 
 Current product tasks and proposals live in GitHub; these are useful next actions, not a second queue:
 
