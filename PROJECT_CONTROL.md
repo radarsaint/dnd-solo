@@ -1,5 +1,28 @@
 # Project Control — DM Kit runtime
 
+## Current development — 6 December 2026
+
+The December 4–5 rebuild is restored with original Git history on
+`rebuild/integration`, [PR #223](https://github.com/radarsaint/dnd-solo/pull/223).
+Its base is `ef88afd`; recovered head is `fb72a8e`. Use
+[the rebuild handoff](docs/rebuild/HANDOFF.md) for implementation and known defects,
+and [the recovery record](docs/rebuild/GITHUB_RECOVERY.md) for the open-PR inventory
+and current authorization. The older runtime audit below is historical.
+
+The rebuild supplies book-wide Module Maps to existing world engines, enables
+world response for Map rooms, adds batched book prep and synthetic speedruns,
+and reduces the host turn contract. First full adventure runs still failed.
+Unpublished fix-turn/fix-world work was not in the recovered bundle. Save/resume
+of Map state, cross-room NPC movement and whole-adventure acceptance remain open.
+
+Do not merge old PR #222 as a prerequisite: it is a separate failing authority
+repair whose requirements must be reconciled with this changed runtime. Cache
+isolation (#219), character creation (#212), Android host (#203) and the October
+CLI stack remain separate preserved proposals, not completed integrations.
+
+Repository recovery is not gameplay acceptance. Engineering checks, installed
+host behavior and satisfying complete play are distinct evidence.
+
 **Updated:** 2026-10-21 (bounded North Star/personality update; runtime audit below unchanged)  
 **Last runtime truth audit:** `main @ e3a5e9908357441051df24dac8086d8d4c7f26f5`  
 **Sibling repo:** `radarsaint/bfdm-corpus`

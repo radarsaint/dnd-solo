@@ -1,5 +1,18 @@
 # Project Understanding — DM Kit / BFDM
 
+**6 December 2026 development update:** Claude's December 4–5 rebuild is restored
+to GitHub at `rebuild/integration` in PR #223, retaining all 59 original commits
+from base `ef88afd` through `fb72a8e`. Its five-box design connects host-authored
+whole-book Module Maps to existing world engines, carries book state between
+rooms, and reduces the host narration contract. This addresses missing world
+data and excessive host work rather than adding more narration validators.
+First whole-adventure speedruns still failed; maps and passing unit tests do not
+establish DM quality. `docs/rebuild/HANDOFF.md` names the remaining defects and
+unpublished worker branches. `PROJECT_CONTROL.md` and the recovery record identify
+the current integration lane. The November main checkpoint below remains a dated
+baseline, not a description of the December rebuild. No BFDM research or device
+deployment is implied by restoring runtime development to GitHub.
+
 **Purpose:** living semantic Project Brain for humans and AI collaborators  
 **Status:** canonical on `dnd-solo/main` after Brendon-approved merges of #113 and #117 on 2026-10-08. It is no longer a proposed side-branch draft.  
 **Canonical location:** `radarsaint/dnd-solo/docs/PROJECT_UNDERSTANDING.md`  
