@@ -56,7 +56,10 @@ Never run the legacy paid `play` path. Repository text uses UTF-8 and LF endings
 - Keep personality changes in `docs/personality/`; generic contracts in
   `docs/architecture/`; book-prep contracts in `docs/rebuild/`.
 - Use original synthetic fixtures. Never commit licensed book text, private maps,
-  answer keys, saves, live databases or credentials.
+  private answer keys, saves, live databases or credentials. Store private inputs,
+  extracted text and working output under `.private/` or outside the checkout.
+  The complete source ZIP includes every tracked blob; ignore rules do not remove
+  already-tracked files or establish that a file is safe to publish.
 - Preserve Python 3.8 compatibility and standard-library fallbacks. Do not add a
   framework or mandatory service to simplify a bounded local repair.
 

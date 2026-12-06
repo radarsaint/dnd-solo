@@ -38,3 +38,15 @@ tests/fixtures/declared/snaps/
 # Local Python environments.
 .venv/
 venv/
+
+# Private inputs and generated distribution/save bundles. Original synthetic
+# book PDFs are the explicit tracked exception; review provenance before adding.
+*.pdf
+!tests/fixtures/books/*.pdf
+*.zip
+*.bundle
+*.db
+*.db-*
+*.pem
+*.key
+*.p12

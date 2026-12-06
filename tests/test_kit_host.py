@@ -112,6 +112,31 @@ class HostBundleTests(unittest.TestCase):
         self.assertEqual(second['persona_exit'], 0)
         self.assertTrue(self.mount()['reused'])
 
+    def test_untracked_code_and_voice_cannot_enter_reused_mount(self):
+        first = self.mount()
+        root = Path(first['root'])
+        (root / 'json.py').write_text('raise RuntimeError("unverified module")\n')
+        (root / 'docs/voice/unverified.md').write_text('unverified voice\n')
+        with self.assertRaisesRegex(ValueError, 'Unexpected mount files'):
+            host.verify(root, self.commit, self.tree)
+        second = self.mount()
+        self.assertFalse(second['reused'])
+        saved = Path(second['preserved_previous_root'])
+        self.assertTrue((saved / 'json.py').is_file())
+        self.assertTrue((saved / 'docs/voice/unverified.md').is_file())
+        self.assertFalse((root / 'json.py').exists())
+        self.assertFalse((root / 'docs/voice/unverified.md').exists())
+
+    def test_reuse_discards_untracked_bytecode(self):
+        first = self.mount()
+        cache = Path(first['root']) / 'runtime/__pycache__/unverified.pyc'
+        cache.parent.mkdir(exist_ok=True)
+        cache.write_bytes(b'not trusted bytecode')
+        second = self.mount()
+        self.assertTrue(second['reused'])
+        self.assertFalse(cache.exists())
+        self.assertEqual(second['persona_exit'], 0)
+
     def test_wrong_commit_and_wrong_external_tree_are_rejected(self):
         with self.assertRaisesRegex(ValueError, 'requested commit'):
             host.mount(self.archive, self.dest, '0' * 40, self.tree)

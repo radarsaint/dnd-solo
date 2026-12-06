@@ -33,7 +33,7 @@ Read and run in this order:
 1. `AGENTS.md`: who you are and the bridge rules. Follow it.
 2. `docs/personality/dm-personality-core.md`: who Kit is in every context. Read it before the first turn.
 3. `docs/voice/`: Brendon's table voice. The engine loads these files into every turn for you, so you don't need to open them mid-game.
-4. Run the engine from the repository root (Python 3.8+, no installs). These are the commands from `docs/CUSTOM_GPT_SETUP.md`:
+4. Run the engine from the repository root (Python 3.8+, no installs). Treat `kit.sqlite` and temporary action/decision filenames in examples as placeholders for absolute paths in a separate writable session directory, outside the verified source root. These are the commands from `docs/CUSTOM_GPT_SETUP.md`:
    - Greeting, talk, debrief, or working on a character or a scene: no command. Do not assume an adventure.
    - They asked for Dungeon of the Mad Mage: `python3 -m runtime.kit_agent start --db kit.sqlite --campaign dotmm`. Say `table_line`. Do not pass `--room` or `--regression`.
    - Play or build: `python3 -m runtime.kit_agent start --db kit.sqlite --intent play|build` (see below). Do not assume an adventure.
