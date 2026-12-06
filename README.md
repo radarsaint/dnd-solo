@@ -4,6 +4,8 @@ An AI Dungeon Master and creative partner, backed by a local Python rules engine
 and a persistent world. Whole-book preparation and complete-adventure play are
 the current development focus.
 
+**Development build:** full-adventure play and complete save/resume are unfinished.
+
 [Get the build](https://github.com/radarsaint/dnd-solo/releases/latest)
 · [Try Kit](#try-kit) · [Develop Kit](CONTRIBUTING.md)
 · [Current work](PROJECT_CONTROL.md)
@@ -35,7 +37,7 @@ Kit supplies the personality, instructions and rules engine. Kit itself does not
 call a paid model API.
 
 1. Open [the latest build](https://github.com/radarsaint/dnd-solo/releases/latest).
-   Under **Assets**, download the file named `dnd-solo-main-<version>.zip`.
+   Under **Assets**, download the file named `dnd-solo-main-<code>.zip`.
    The automatically generated **Source code** downloads are not the prepared Kit package.
 2. Attach that ZIP to an AI chat with file access and Python execution.
 3. Ask: **“Load Kit from the attached ZIP, following LOAD_KIT.md inside it.”**
