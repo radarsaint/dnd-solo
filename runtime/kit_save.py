@@ -28,6 +28,7 @@ import json
 import os
 import re
 import sqlite3
+import uuid
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -511,7 +512,7 @@ def save(db, out=None, player=None, campaign=None, journal_mode=None, recap=None
     private_checkpoint = None
     if checkpoint_id:
         try:
-            private_checkpoint = kit_checkpoint.create(db, checkpoint_id, sha(files['campaign.json']), revision, hashes)
+            private_checkpoint = kit_checkpoint.create(db, checkpoint_id, sha(files['campaign.json']), revision, hashes, sheet)
         except (kit_checkpoint.CheckpointError, sqlite3.Error) as exc:
             raise SaveError(str(exc)) from exc
 
@@ -524,7 +525,7 @@ def save(db, out=None, player=None, campaign=None, journal_mode=None, recap=None
         target.write_text(text, encoding='utf-8')
     archive = Path(out).resolve() if out else folder / f'kit-save-{campaign_id}-{pc_id}.zip'
     archive.parent.mkdir(parents=True, exist_ok=True)
-    pending_archive = archive.with_name('.' + archive.name + '.tmp')
+    pending_archive = archive.with_name('.' + archive.name + '.' + uuid.uuid4().hex + '.tmp')
     try:
         with zipfile.ZipFile(pending_archive, 'w', zipfile.ZIP_DEFLATED) as z:
             for name in sorted(files):

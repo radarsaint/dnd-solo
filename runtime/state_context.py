@@ -622,8 +622,8 @@ class Runtime:
             raise HostSequenceError(
                 f'No pending Kit turn with that ID: {turn_id!r} was never prepared, or was abandoned. '
                 'Call prepare first and use the turn_id it returns.', 'prepare')
-        return {'revision': row[0], 'body': json.loads(row[1]),
-                'plan': json.loads(row[2]) if row[2] is not None else None}
+        return self._file_paths({'revision': row[0], 'body': json.loads(row[1]),
+                'plan': json.loads(row[2]) if row[2] is not None else None})
 
     def save_kit_packet(self, turn_id, packet):
         """Keep the full packet just issued for a pending turn, replacing an earlier one."""
@@ -636,7 +636,7 @@ class Runtime:
         """The full packet last issued for a turn that is still pending, else None."""
         row = self.db.execute('SELECT p.body FROM kit_packets p JOIN kit_pending k USING (turn_id) '
                               'WHERE p.turn_id=?', (turn_id,)).fetchone()
-        return json.loads(row[0]) if row else None
+        return self._file_paths(json.loads(row[0])) if row else None
 
     def discard_pending_kit_turn(self, turn_id):
         """Drop an uncommitted staged turn (nothing in the world or ledger changes)."""

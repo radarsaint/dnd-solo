@@ -13,6 +13,7 @@ import re
 import shutil
 import sqlite3
 import tempfile
+import time
 import uuid
 import zipfile
 
@@ -65,7 +66,7 @@ def _adventure(db, runtime):
     raise CheckpointError('The private adventure matching this game is missing; full continuation was not saved.')
 
 
-def create(db, checkpoint_id, public_sha, expected_revision, public_files=None):
+def create(db, checkpoint_id, public_sha, expected_revision, public_files=None, player_sheet=None):
     from .state_context import Runtime
     runtime = Runtime(str(db))
     root = Path(db).resolve().parent / '.kit-dm-checkpoints'
@@ -81,6 +82,18 @@ def create(db, checkpoint_id, public_sha, expected_revision, public_files=None):
                 revision = dest.execute('SELECT MAX(revision) FROM snapshots').fetchone()[0]
                 if revision != expected_revision:
                     raise CheckpointError('The game advanced while saving; retry save at the current revision.')
+            # Player-owned edits accepted by save must also reach the private copy.
+            if player_sheet is not None:
+                staged = Runtime(str(snapshot))
+                try:
+                    from . import pc_sheet
+                    if pc_sheet.with_real_name(player_sheet) != staged.load()[1].get('player_sheet'):
+                        if staged.db.execute('SELECT 1 FROM kit_pending').fetchone():
+                            raise CheckpointError('Finish or abandon the pending turn before saving an edited sheet.')
+                        staged.set_player_sheet(player_sheet)
+                        revision = staged.load()[0]
+                finally:
+                    staged.close()
             paths = [('runtime.sqlite', snapshot)]
             for path in sorted(folder.rglob('*')):
                 if path.is_symlink():
@@ -201,7 +214,14 @@ def restore(db, checkpoint, checkpoint_id, public_text, public_files=None):
             if fixed != data:
                 path.write_text(json.dumps(fixed, ensure_ascii=False, indent=1), encoding='utf-8')
         # The DB is the activation marker. A failed activation removes only our new tree.
-        os.rename(str(source), str(folder))
+        for attempt in range(5):
+            try:
+                os.rename(str(source), str(folder))
+                break
+            except PermissionError:
+                if attempt == 4 or folder.exists():
+                    raise
+                time.sleep(0.05 * (attempt + 1))
         try:
             # Same-volume hard link publishes atomically and refuses an existing DB.
             os.link(str(staged_db), str(db))

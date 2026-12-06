@@ -39,8 +39,11 @@ class MapSaveResume(Book):
                                               'trapdoor_to_cellar', 'test'))
         self.commit(ev('move', exit='way_4'))
 
-    def transported(self):
+    def transported(self, pending=False):
         self.advance()
+        if pending:
+            from runtime.kit_agent import KitChatBridge, RoomAdjudicator
+            KitChatBridge(self.runtime, RoomAdjudicator(roll=lambda: 10, npc_roll=lambda: 10)).prepare('I look around.', one_pass=True)
         before = copy.deepcopy(self.runtime.load())
         ledger = self.runtime.db.execute('SELECT * FROM ledger ORDER BY seq').fetchall()
         result = kit_save.save(str(self.db))
@@ -167,9 +170,24 @@ class MapSaveResume(Book):
             kit_resume.resume(str(db), str(changed), private_checkpoint=str(private))
         self.assertFalse(db.exists())
 
+    def test_sheet_edit_accepted_at_save_reaches_private_continuation(self):
+        self.advance()
+        first = kit_save.save(str(self.db))
+        sheet_path = next(Path(first['folder']).glob('characters/*/sheet.json'))
+        sheet = json.loads(sheet_path.read_text(encoding='utf-8'))
+        sheet['gold_gp'] = 4321
+        sheet_path.write_text(json.dumps(sheet), encoding='utf-8')
+        saved = kit_save.save(str(self.db))
+        db = Path(self.transport.name) / 'edited.sqlite'
+        kit_resume.resume(str(db), saved['zip'], private_checkpoint=saved['private_checkpoint'])
+        restored = Runtime(str(db))
+        try:
+            self.assertEqual(restored.load()[1]['player_sheet']['gold_gp'], 4321)
+        finally:
+            restored.close()
+
     def test_pending_turn_survives_transport_and_cli_resume(self):
-        self.runtime.stage_kit_turn('unfinished', self.runtime.load()[0], {'events': [], 'marker': 'pending'})
-        db, player, private, _, _ = self.transported()
+        db, player, private, _, _ = self.transported(pending=True)
         process = subprocess.run([sys.executable, '-m', 'runtime.kit_agent', 'start',
                                   '--db', str(db), '--save', str(player),
                                   '--dm-checkpoint', str(private)], capture_output=True, text=True)
@@ -177,7 +195,10 @@ class MapSaveResume(Book):
         self.assertEqual(json.loads(process.stdout)['continuity'], 'full_private_checkpoint')
         restored = Runtime(str(db))
         try:
-            self.assertEqual(restored.pending_kit_turn('unfinished')['body']['marker'], 'pending')
+            pending = restored.db.execute('SELECT turn_id, revision FROM kit_pending').fetchone()
+            self.assertIsNotNone(pending)
+            self.assertEqual(pending[1], restored.load()[0])
+            self.assertIsNotNone(restored.kit_packet(pending[0]))
         finally:
             restored.close()
 
