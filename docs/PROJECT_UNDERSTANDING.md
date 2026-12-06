@@ -21,6 +21,8 @@ deployment is implied by restoring runtime development to GitHub. This restore d
 
 **Repository usability clarification (6 December 2026):** The director distinguishes repository usability from gameplay readiness. Humans and agents should be able to use GitHub, locate authority, resume work and contribute even while runtime defects remain. No provider or named agent owns routine execution. Historical handoffs and issue titles are not operative assignments. This is a development-process clarification, not a change to Kit's North Star or gameplay acceptance.
 
+**6 December 2026 repository authority:** The director authorized direct decisions and verified integration for the operational-authority refactor (#228). PRs #227 and #229 integrated capability-based collaboration and scoped Kit persona to hosting. COORDINATION.md governs current repository procedure; dated role assignments and approval procedures are not operational mandates. Existing product architecture, privacy boundaries, actual GitHub permissions and evidence requirements remain intact. This is repository governance, not a change to gameplay readiness or a permanent authorization for unrelated tasks.
+
 **Purpose:** living semantic Project Brain for humans and AI collaborators  
 **Status:** canonical on `dnd-solo/main` after Brendon-approved merges of #113 and #117 on 2026-10-08. It is no longer a proposed side-branch draft.  
 **Canonical location:** `radarsaint/dnd-solo/docs/PROJECT_UNDERSTANDING.md`  

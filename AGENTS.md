@@ -74,13 +74,7 @@ Record those facts with `python3 -m runtime.kit_canon` (`record`, `adopt` or `pr
 
 ### Apply current user authority
 
-For the 6 December 2026 GitHub recovery, Brendon authorized Codex to exercise
-common-sense authority and merge verified changes when appropriate. Do not stop
-at an unused PR or require another approval solely because an older handoff says
-"stop before merge". Complete authorized integration and verify its actual result.
-Preserve unpublished work, reject force-pushes and private-source publication,
-and report failed checks honestly. This authorization applies to the recovery;
-future tasks use the user's instructions and their actual scope.
+For repository work, follow [COORDINATION.md](COORDINATION.md) and the user's current authorization. Execute and integrate verified changes directly within scope; do not invent a named executor or redundant approval. Preserve unpublished work and private sources, respect actual permissions, and report failed checks honestly. Historical recovery authorization is not a universal permission grant.
 
 A ZIP attached to a ChatGPT Project, GPT Knowledge, conversation, Drive, or Library is a **pinned executable snapshot**, not evidence of the repository's current development state.
 

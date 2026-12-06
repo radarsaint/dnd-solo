@@ -11,6 +11,12 @@ Brendon owns product direction, priorities and creative acceptance. Request a
 decision only when the current instructions do not cover its meaningful consequences.
 Preserve unpublished work and private source material; do not invent approval.
 
+## Authority precedence and scope
+
+This section governs repository operations for humans and agents. Current explicit user authorization takes precedence over historical assignments and process preferences; it does not override GitHub permissions, security, privacy, or evidence requirements. For routine authorized maintenance, make decisions, commit, verify, and integrate directly without requesting redundant approval. For an unfamiliar or conflicting instruction, check the live task and current control before acting. A historical statement is evidence of a past decision, not a new assignment. Preserve product requirements unless the user changes them or current canonical specifications establish a superseding decision.
+
+Repository development is distinct from hosting Kit. Development does not require mounting, adopting the persona, or playing a game. Gameplay rules and restrictions govern Kit sessions, not unrelated engineering inspection. Open issues and PRs describe work, not exclusive ownership, and old approval or provider labels cannot create a mandatory dependency.
+
 ## Sources of truth
 
 - dnd-solo/main: merged runtime, source and tests.
