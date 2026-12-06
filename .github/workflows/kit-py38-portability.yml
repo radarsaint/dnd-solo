@@ -4,13 +4,6 @@ name: kit-tests
 
 on:
   pull_request:
-    paths:
-      - 'runtime/**'
-      - 'tests/**'
-      - 'scripts/**'
-      - '**.md'
-      - '.gitattributes'
-      - '.github/workflows/kit-py38-portability.yml'
   push:
     branches: [main]
   workflow_dispatch:

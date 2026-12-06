@@ -112,6 +112,30 @@ class HostBundleTests(unittest.TestCase):
         self.assertEqual(second['persona_exit'], 0)
         self.assertTrue(self.mount()['reused'])
 
+    def test_untracked_inputs_are_preserved_but_not_executed_or_loaded(self):
+        first = self.mount()
+        root = Path(first['root'])
+        (root / 'runtime/extra.py').write_text('raise RuntimeError("untrusted")\n')
+        (root / 'docs/voice/extra.md').write_text('untracked voice\n')
+        with self.assertRaisesRegex(ValueError, 'Unexpected untracked'):
+            host.verify(root, self.commit, self.tree)
+        second = self.mount()
+        self.assertFalse(second['reused'])
+        saved = Path(second['preserved_previous_root'])
+        self.assertTrue((saved / 'runtime/extra.py').exists())
+        self.assertFalse((Path(second['root']) / 'docs/voice/extra.md').exists())
+
+    def test_reuse_regenerates_bytecode(self):
+        first = self.mount()
+        root = Path(first['root'])
+        cache = root / 'runtime/__pycache__'
+        cache.mkdir(exist_ok=True)
+        rogue = cache / 'untracked.pyc'
+        rogue.write_bytes(b'not trusted bytecode')
+        second = self.mount()
+        self.assertTrue(second['reused'])
+        self.assertFalse(rogue.exists())
+
     def test_wrong_commit_and_wrong_external_tree_are_rejected(self):
         with self.assertRaisesRegex(ValueError, 'requested commit'):
             host.mount(self.archive, self.dest, '0' * 40, self.tree)

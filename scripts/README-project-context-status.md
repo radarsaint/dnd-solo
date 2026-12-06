@@ -13,7 +13,7 @@ python3 scripts/project_context_status.py
 python3 scripts/project_context_status.py --json
 ```
 
-Online mode reads live `main` SHAs for `radarsaint/dnd-solo` and `radarsaint/bfdm-corpus`, reads dnd-solo issue #115, and reads BFDM `coordination/control.json`. It tries `main` first. If that file is not on `main` yet, it tries `BFDM_CONTROL_FALLBACK_REF` (default `docs/cross-repo-coordination-2026-10-07`) and labels that source as not live main.
+Online mode reads live `main` SHAs for `radarsaint/dnd-solo` and `radarsaint/bfdm-corpus`, reads dnd-solo issue #115, and reads BFDM `coordination/control.json`. Live `main` is the default and authoritative source. A historical fallback is available only when explicitly supplied through `BFDM_CONTROL_FALLBACK_REF`; the checker labels it as not live main. If live authority is unavailable, report the limitation, not a substituted claim.
 
 Offline mode injects those inputs and does not use the network:
 

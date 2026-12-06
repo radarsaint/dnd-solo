@@ -17,8 +17,7 @@ after that. `h` is the first 16 hex characters of the SHA-256 of the canonical J
 
 ## The host's side
 
-* Echo both hashes with the output: `{"decision": ..., "performance": ..., "manifest": {"session": h1, "room": h2}}`.
-  A missing or wrong echo is refused (`ManifestMismatch`), and the refusal says to rehydrate.
+* Current bridge (`KitChatBridge.complete`): submit `{"decision": ..., "performance": ...}`. The historical `manifest` hash echo is optional; if supplied but wrong it is ignored with a note. Missing cached packet context still calls for `rehydrate`. The strict `check_echo` helper is not a mandatory live submission gate.
   **What the echo does not prove (Nagatha's #94 review).** A cached layer carries its own hash
   (`{"hash": h, "cached": true}`), so the host can copy h back without holding the body at all. The echo
   only catches a host replying to a different turn or session, or one that dropped the field. It cannot

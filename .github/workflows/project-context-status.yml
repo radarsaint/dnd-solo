@@ -62,7 +62,6 @@ jobs:
         id: status
         env:
           GH_TOKEN: ${{ github.token }}
-          BFDM_CONTROL_FALLBACK_REF: docs/cross-repo-coordination-2026-10-07
         run: |
           set -o pipefail
           set +e

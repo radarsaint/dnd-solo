@@ -1,6 +1,6 @@
 # Play card
 
-Read once at mount; never reread docs in play. Book landing: `docs/LANDING_CARD.md`. Rules: the packet's `instructions`.
+Read once at mount; never reread docs in play. Book prep: `docs/HOST_GUIDE.md`. Rules: the packet's `instructions`.
 
 ## Checks
 
