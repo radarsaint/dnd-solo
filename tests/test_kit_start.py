@@ -1,4 +1,4 @@
-"""The one bootstrap command any AI host runs first (AGENTS.md): start."""
+"""The one bootstrap command any AI host runs first (HOST_INSTRUCTIONS.md): start."""
 
 import contextlib
 import io

@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class LobbyQuestionDocsTests(unittest.TestCase):
     def test_documented(self):
-        for doc in ('AGENTS.md', 'docs/CUSTOM_GPT_SETUP.md', 'docs/architecture/LOBBY_QUESTIONS.md'):
+        for doc in ('HOST_INSTRUCTIONS.md', 'docs/CUSTOM_GPT_SETUP.md', 'docs/architecture/LOBBY_QUESTIONS.md'):
             body = (ROOT / doc).read_text(encoding='utf-8')
             self.assertIn('lobby_question', body, doc)
             self.assertIn('--question-delivered', body, doc)

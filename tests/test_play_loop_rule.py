@@ -10,14 +10,15 @@ def gpt_instructions():
 
 class PlayLoopRule(unittest.TestCase):
     def test_block_near_top_of_host_docs(self):
-        for f in ('AGENTS.md', 'LOAD_KIT.md'):
+        for f in ('HOST_INSTRUCTIONS.md', 'LOAD_KIT.md'):
             t = (ROOT / f).read_text()
             i = t.index(BLOCK)
             self.assertLess(i, t.index('<!-- END COLD-START MOUNT BLOCK -->') + 100, f)
 
-    def test_host_context_carries_agents(self):
+    def test_host_context_carries_host_instructions(self):
         src = (ROOT / 'scripts/kit_host.py').read_text()
-        self.assertIn("(root / 'AGENTS.md').read_text", src)
+        self.assertIn("(root / 'HOST_INSTRUCTIONS.md').read_text", src)
+        self.assertNotIn("(root / 'AGENTS.md').read_text", src)
 
     def test_gpt_instructions(self):
         t = gpt_instructions()
