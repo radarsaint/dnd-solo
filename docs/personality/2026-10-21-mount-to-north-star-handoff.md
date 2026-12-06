@@ -1,5 +1,7 @@
 # DM Kit: From Runtime Mount to the North Star
 
+> **Historical record — not current execution instructions.** This dated document preserves product judgment and evidence. Named roles, assignments, approval gates, branch state and implementation status below describe the original checkpoint only. Current development uses [PROJECT_BOOTSTRAP.md](../../PROJECT_BOOTSTRAP.md), [PROJECT_CONTROL.md](../../PROJECT_CONTROL.md) and live GitHub state. The product requirements themselves remain subject to current canonical architecture and the user's direction.
+
 ## Full conversation handoff and developmental assessment
 
 **Date:** 21 October 2026  

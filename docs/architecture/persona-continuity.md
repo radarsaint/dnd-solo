@@ -1,5 +1,7 @@
 # Kit persona continuity: audit and fix plan
 
+> **Historical record — not current execution instructions.** This dated document preserves product judgment and evidence. Named roles, assignments, approval gates, branch state and implementation status below describe the original checkpoint only. Current development uses [PROJECT_BOOTSTRAP.md](../../PROJECT_BOOTSTRAP.md), [PROJECT_CONTROL.md](../../PROJECT_CONTROL.md) and live GitHub state. The product requirements themselves remain subject to current canonical architecture and the user's direction.
+
 **Status:** Audit and proposal, 2026-10-03 PT, by Nagatha (PM). Docs only. No engine code changes here.
 **Requirement (Brendon, verbatim):** "Kit is a persistent persona whose principal vocation is being a Dungeon Master. The runtime gives her authority over game state; it does not create her or define when she exists." The rule is **same identity, different authority.**
 **Already on main (`8f2ad2e`):** `docs/personality/dm-personality-core.md` (Persona Continuity Across Contexts), `docs/WHAT_WE_ARE_BUILDING.md`, KRABS §1, §4.13, §19, and §28, and the 2026-10-03 GPT BOARD entry.
