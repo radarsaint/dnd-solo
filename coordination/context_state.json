@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 80,
+  "state_revision": 81,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "861e31715d700063c4a2f0c1ddbe6482c60b217f",
+    "last_semantic_commit": "54287b0fde4ae99695e00d76e0daa530b4e01c54",
     "last_reviewed_on": "2026-12-06"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "59c41b2c15463303700f7a92a832ff03b58800f9",
+      "radarsaint/dnd-solo": "54287b0fde4ae99695e00d76e0daa530b4e01c54",
       "radarsaint/bfdm-corpus": "f672fd8b65c64fc2c375b84af3331ee32ac5658d"
     },
     "context_inbox": {
@@ -25,9 +25,9 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-06",
-    "scope": "Reviewed dnd-solo main after #227 merge (59c41b2c15463303700f7a92a832ff03b58800f9 then brain 861e31715d700063c4a2f0c1ddbe6482c60b217f); no new #115 comments beyond 6598407850. Accepted repository collaboration capability-based throughout.",
-    "result": "Accept: #227 retires conflicting collaboration instructions, makes the rebuild handoff explicitly historical, clarifies missing unpublished branches do not block independent work, and records the director repository/product distinction. No gameplay mechanics changed. Brain header updated on main. Unresolved items unchanged. No bfdm-corpus change.",
-    "resulting_brain_commit": "861e31715d700063c4a2f0c1ddbe6482c60b217f",
+    "scope": "Reviewed dnd-solo main after #229 merge (9f5d13c72909deca93a4b00f6971398d1b3345b5 then brain 54287b0fde4ae99695e00d76e0daa530b4e01c54); no new #115 comments beyond 6598407850. Accepted contributor authority scope and routing retirement.",
+    "result": "Accept: #229 scopes contributor authority, retires remaining routing instructions, separates repository developer from Kit host persona, marks two dated design records historical, removes model-specific claims-reference assignment, and expands the instruction regression guard. No gameplay Python changes. Brain header updated on main. Unresolved items unchanged. No bfdm-corpus change.",
+    "resulting_brain_commit": "54287b0fde4ae99695e00d76e0daa530b4e01c54",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
