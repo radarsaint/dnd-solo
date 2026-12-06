@@ -80,6 +80,8 @@ engine, move reader, PDF reader, personality core.
 
 ## 6. Commands and limitations recorded at the December 5 checkpoint
 
+The old duplicate Map schema/example paths in this section describe that checkpoint. The live schema is `runtime/data/module_map.schema.json`; tested source and example are in `tests/fixtures/module_map/`. The [current Map contract](MODULE_MAP.md) links to their actual consumer.
+
 - Full suite (Python 3.8-compatible code; verified here on 3.13 only): `python3 -m unittest discover -s tests -q`.
   Known: 11 failures in `test_project_context_status` come from a shallow clone's missing history (bookkeeping,
   not gameplay); on a full clone they may pass.

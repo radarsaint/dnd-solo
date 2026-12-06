@@ -44,16 +44,21 @@ Version 1.0 requires all three synthetic books and the private benchmark's first
 level played start to finish with zero nudges, plus a mountable build. A fast but
 unsatisfying run does not meet the project's purpose.
 
-## Evidence and remaining proposals
+## Evidence and useful development proposals
 
-The December recovery passed 2,314 tests on actual Python 3.8 (7 skips), targeted source/secrecy/save checks and offline mounting. Later repository refactor #234 passed 2,319 tests (7 skips) on Python 3.8 and 3.15; #235 passed all three exact-head CI workflows and its verified 548-file artifact mounted with the dedicated host context. These are dated verification results, not a claim of current whole-adventure play or of the full suite on Windows. Check the exact live commit's CI and release separately.
+The December recovery passed 2,314 tests on actual Python 3.8 (7 skips), targeted source/secrecy/save checks and offline mounting. Later #234 passed 2,319 tests (7 skips) on Python 3.8 and 3.15; #235 separated task-first development from host context. #236 consolidated authority by domain; #237 removed duplicate Map implementation/fixtures and retained the executable contract. Exact-main `33c8c05fb2bfd74e34516ba762178a8d440be094` passed all three applicable CI workflows, and release `runtime-33c8c05f` matches it (dated evidence, not an assertion that later main or real play is verified).
 
-PR #222 is a separate failing source-authority proposal; reconcile its requirements
-with the rebuilt runtime. PR #219 cache isolation, #212 character creation and
-#203 Android host remain preserved proposals. The older CLI stack is deferred.
-The [recovery record](docs/rebuild/GITHUB_RECOVERY.md) gives their dispositions.
-Open does not mean active, tested or accepted. PRs #226, #227 and #229–235 integrated repository and hosting repairs. #235 made CONTRIBUTING task-first and separated HOST_INSTRUCTIONS from the contributor router. BFDM #63 retired the sibling's obsolete provider-bound coordination. The repository-operability refactor is tracked in [#228](https://github.com/radarsaint/dnd-solo/issues/228). Current procedural authority is [COORDINATION.md](COORDINATION.md); historical attribution is not ownership. All eight preserved development PRs have preliminary dispositions in GitHub; compare their actual changes and tests against live main before reuse. None is a mandatory dependency for unrelated work.
+Current product tasks and proposals live in GitHub; these are useful next actions, not a second queue:
 
-No Samsung deployment, paid-model integration, Candy C completion or BFDM research
-promotion is implied. Runtime engineering truth lives here; historical source truth
-lives in `radarsaint/bfdm-corpus`; actual play determines product quality.
+- [#219 — preparation cache isolation](https://github.com/radarsaint/dnd-solo/pull/219): mutable JSON hard-link aliasing reproduced against current `kit_prep`; reader selection also needs a distinct cache key. Recover the focused fix and validate two-save Map preparation.
+- [#222 — interpretation authority](https://github.com/radarsaint/dnd-solo/pull/222): reproduce visibility/identity failures on the current Map and applicable legacy paths; the older failed CI patch is not an automatic merge.
+- [#156 — host command refusals](https://github.com/radarsaint/dnd-solo/pull/156): current CLI still has missing-field argparse errors. Recover structured refusal tests without reviving the historical split.
+- [#212 — character source boundary](https://github.com/radarsaint/dnd-solo/pull/212): distinct product decision; compare current accepted source rules and tests before change.
+- [#203 — Android host experiment](https://github.com/radarsaint/dnd-solo/pull/203): deferred; actual device/model/data flow and play unverified.
+- [#151](https://github.com/radarsaint/dnd-solo/pull/151) / [#152](https://github.com/radarsaint/dnd-solo/pull/152): deferred historical CLI tests/split; recover only useful missing tests or justified maintenance. #154 is superseded by the existing lazy-regex implementation. No stack is a mandatory dependency.
+- [#146](https://github.com/radarsaint/dnd-solo/issues/146)–[#149](https://github.com/radarsaint/dnd-solo/issues/149): requested public-safe combat, social, trap and companion scenarios. Extend current owning tests and evaluate actual host behavior; no scenario quality acceptance implied.
+- #27/#28/#45/#46 retain product evaluation and dated regression evidence. #29's manual 6c agenda route is superseded; current preparation is whole-book.
+
+The repository-operability refactor remains tracked in [#228](https://github.com/radarsaint/dnd-solo/issues/228). Current procedural authority is [COORDINATION.md](COORDINATION.md). The older recovery record describes its own checkpoint; follow each live issue/PR for current disposition. Ordinary authorized product development need not wait for the repository refactor or BFDM research.
+
+No Samsung deployment, paid-model integration, Candy C completion or BFDM research promotion is implied. Runtime engineering truth lives here; historical source truth lives in `radarsaint/bfdm-corpus`; actual play determines product quality.

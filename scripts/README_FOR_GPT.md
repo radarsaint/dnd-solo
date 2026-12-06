@@ -1,6 +1,12 @@
-# scripts/: DEV ONLY, not for play
+# scripts/ — development tooling
 
-Dev and test tools: the batch runner and grader, engine probe, replays, manifest validator, asset import, and the project-context status checker.
-Not for play turns. `scripts/kit_host.py` is also used during host setup and verification; engineering contributors may inspect and run these tools as needed. See `START_HERE.md` at the repository root.
-The context checker is documented in `scripts/README-project-context-status.md`. It does not change runtime behavior.
+These scripts are engineering tools, not instructions for a live play turn.
+Development starts at [CONTRIBUTING](../CONTRIBUTING.md).
 
+- `kit_host.py`: build, verify and mount the committed source tree; also used for host setup.
+- `build_kit_portable.py`, `_foundry_publish.py`, `cold_start_block.md` and `play_loop_block.md`: generated persona publication and instruction mirror sources.
+- `project_context_status.py`: optional semantic checkpoint check; see [its usage](README-project-context-status.md). No runtime change or automatic semantic judgment.
+- `import_visual_assets.py` and `validate_manifests.py`: local asset indexing and validation.
+- `blind_performance_review.py`, `combat_acts_main_golden.py`, `handoff_trace.py`, `room_chain_walkthrough.py`, `watchroom_replay.py`: focused engineering/evaluation and regression evidence. Review the current interfaces before running.
+
+Harnesses and generation tools live in [tools](../tools/). The old Discord archive setup/export and the retired batch runner/probe are historical, not runtime prerequisites.
