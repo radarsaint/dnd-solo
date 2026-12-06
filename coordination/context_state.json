@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 75,
+  "state_revision": 76,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "0c634f9396c7d56ffd78f9cbf30a14909640c9e1",
-    "last_reviewed_on": "2026-11-23"
+    "last_semantic_commit": "06939ed71c95bc4fd74dc42269d2bc880d8857e1",
+    "last_reviewed_on": "2026-12-06"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "0c634f9396c7d56ffd78f9cbf30a14909640c9e1",
+      "radarsaint/dnd-solo": "06939ed71c95bc4fd74dc42269d2bc880d8857e1",
       "radarsaint/bfdm-corpus": "f672fd8b65c64fc2c375b84af3331ee32ac5658d"
     },
     "context_inbox": {
@@ -24,10 +24,10 @@
   },
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
-    "completed_on": "2026-11-23",
-    "scope": "Reviewed dnd-solo main after #221 merge (0a00f41a / 836c09a8); no new #115 comments beyond 6598407850. Restored full Project Brain and recorded v0.17.0 source-grounded encounter continuity.",
-    "result": "Accept: v0.17.0 integrates source-backed encounter interpretation with native runtime state, shares actor/statistics handling, preserves source offsets, secrecy, and manifest invalidation. Later-room interpretation remains opt-in via --world-response. Brain restored from prior full version and updated on main. No bfdm-corpus control edit required. Unresolved items unchanged.",
-    "resulting_brain_commit": "0c634f9396c7d56ffd78f9cbf30a14909640c9e1",
+    "completed_on": "2026-12-06",
+    "scope": "Reviewed dnd-solo main after #223 merge (b5533ace66a5cbd560cfb8063d20d87f80136a48); no new #115 comments beyond 6598407850. Accepted restored December rebuild on main; recorded open Map state and cross-room NPC movement items. No bfdm-corpus change.",
+    "result": "Accept: #223 restores the December rebuild to main as the current integration lane. Whole-book Module Maps, world engines, chapter-batched prep and slim turns are present. First speedruns failed; save/resume of book-wide Map state and cross-room NPC movement remain open. Does not certify table readiness or v1.0. Brain header and Dec 6 paragraph updated on main. Unresolved items unchanged.",
+    "resulting_brain_commit": "06939ed71c95bc4fd74dc42269d2bc880d8857e1",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
@@ -41,7 +41,8 @@
     "Legitimate Mad Mage opening remains blocked on missing room files. Adventure ingestion first slice is live for supplied text, but Mad Mage rooms unauthored and room-format expressiveness open.",
     "#115 comment 6266120288 (2026-10-19 DM Kit rulings on spell slots, equipment misuse, unsourced proficiencies) is PENDING REVIEW; draft PR in progress, nothing merged. Not reconciled as live truth.",
     "Ordinary-GPT complete load and reset recovery via LOAD_KIT.md remains unproved. Work-host and CI checks do not certify the destination host.",
-    "Goldscale vs older in-play pricing formula discrepancy (rounding, weapon bonus, inputs, charges) is open for Brendon; in-play shop left unchanged."
+    "Goldscale vs older in-play pricing formula discrepancy (rounding, weapon bonus, inputs, charges) is open for Brendon; in-play shop left unchanged.",
+    "Save/resume of book-wide Map state and cross-room NPC movement remain open after #223."
   ],
   "needs_review": [],
   "checkpoint_rules": {
