@@ -21,14 +21,16 @@ deployment is implied by restoring runtime development to GitHub. This restore d
 
 **Repository usability clarification (6 December 2026):** The director distinguishes repository usability from gameplay readiness. Humans and agents should be able to use GitHub, locate authority, resume work and contribute even while runtime defects remain. No provider or named agent owns routine execution. Historical handoffs and issue titles are not operative assignments. This is a development-process clarification, not a change to Kit's North Star or gameplay acceptance.
 
+**6 December 2026 authority scope:** Merged PR #229 (db413a4ecc4ac6fa5f769721d4efb9a90142905c) scopes contributor authority, retires remaining routing instructions, separates the repository developer from the Kit host persona, explicitly marks two dated design records historical, removes model-specific claims-reference assignment, and expands the instruction regression guard. No gameplay Python changes. Further inventory of secondary surfaces remains open.
+
 **6 December 2026 repository authority:** The director authorized direct decisions and verified integration for the operational-authority refactor (#228). PRs #227 and #229 integrated capability-based collaboration and scoped Kit persona to hosting. COORDINATION.md governs current repository procedure; dated role assignments and approval procedures are not operational mandates. Existing product architecture, privacy boundaries, actual GitHub permissions and evidence requirements remain intact. This is repository governance, not a change to gameplay readiness or a permanent authorization for unrelated tasks.
 
 **Purpose:** living semantic Project Brain for humans and AI collaborators  
 **Status:** canonical on `dnd-solo/main` after Brendon-approved merges of #113 and #117 on 2026-10-08. It is no longer a proposed side-branch draft.  
 **Canonical location:** `radarsaint/dnd-solo/docs/PROJECT_UNDERSTANDING.md`  
 **Sibling repository:** `radarsaint/bfdm-corpus`  
-**Last substantive refresh:** 2026-12-06 (repository collaboration capability-based via #227 / 59c41b2c15463303700f7a92a832ff03b58800f9 after #226 human entry cohesion; prior #225 capability bootstrap)
-**Context reviewed against:** `dnd-solo/main @ 59c41b2c15463303700f7a92a832ff03b58800f9`; `bfdm-corpus/main @ f672fd8b65c64fc2c375b84af3331ee32ac5658d`
+**Last substantive refresh:** 2026-12-06 (contributor authority scope and routing retirement via #229 / db413a4ecc4ac6fa5f769721d4efb9a90142905c after #227 capability-based collaboration; prior #226 human entry cohesion)
+**Context reviewed against:** `dnd-solo/main @ 9f5d13c72909deca93a4b00f6971398d1b3345b5`; `bfdm-corpus/main @ f672fd8b65c64fc2c375b84af3331ee32ac5658d`
 
 **2026-10-21 bounded update:** Brendon's mount-to-North-Star developmental handoff and explicit assignment of its repository integration to ChatGPT Work. Runtime/corpus audits retain the boundaries recorded below; this update does not re-certify them.
 
