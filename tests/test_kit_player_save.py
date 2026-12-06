@@ -300,7 +300,7 @@ class HostDocsTests(unittest.TestCase):
         self.assertNotIn('offer REPO/kit.sqlite', block)
 
     def test_readme_agents_start_here_mark_sqlite_runtime_only(self):
-        for name in ('README.md', 'AGENTS.md', 'START_HERE.md'):
+        for name in ('README.md', 'HOST_INSTRUCTIONS.md', 'START_HERE.md'):
             text = (ROOT / name).read_text(encoding='utf-8')
             self.assertIn('runtime-only', text, name)
             self.assertIn('kit_agent save', text, name)

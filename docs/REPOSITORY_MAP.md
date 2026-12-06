@@ -1,12 +1,12 @@
 # Repository map
 
-This is a navigation index, not a new authority or work queue. Start at [README](../README.md). For development use [PROJECT_BOOTSTRAP](../PROJECT_BOOTSTRAP.md), [CONTRIBUTING](../CONTRIBUTING.md), [COORDINATION](../COORDINATION.md) and [PROJECT_CONTROL](../PROJECT_CONTROL.md); for hosting use [LOAD_KIT](../LOAD_KIT.md) and [HOST_GUIDE](HOST_GUIDE.md). Live code, tests and source evidence establish implemented behavior. KRABS and accepted decisions establish product requirements.
+This is a navigation index, not a new authority or work queue. Start at [README](../README.md). For development use [CONTRIBUTING](../CONTRIBUTING.md), [COORDINATION](../COORDINATION.md) and [PROJECT_CONTROL](../PROJECT_CONTROL.md); for hosting use [LOAD_KIT](../LOAD_KIT.md) and [HOST_GUIDE](HOST_GUIDE.md). Live code, tests and source evidence establish implemented behavior. KRABS and accepted decisions establish product requirements.
 
 ## Tracked-file responsibility
 
 | Location | Classification and purpose |
 | --- | --- |
-| Root guides, .editorconfig, .gitattributes, .gitignore, VERSION, requirements.txt | Active entry points, repository configuration, version and optional dependency declarations. CHANGELOG is dated history; KIT_PORTABLE is generated. |
+| Root guides (AGENTS routes tasks; HOST_INSTRUCTIONS is host-only), .editorconfig, .gitattributes, .gitignore, VERSION, requirements.txt | Active entry points, repository configuration, version and optional dependency declarations. PROJECT_BOOTSTRAP is a compatibility pointer to CONTRIBUTING. CHANGELOG is dated history; KIT_PORTABLE is generated. |
 | .github/ | Active PR template and CI/publication configuration. |
 | coordination/ | Active capability/authority and semantic cursor; CONTEXT_CHANGELOG is historical; HANDOFF_TEMPLATE is optional continuation reference. |
 | runtime/ | Active executable implementation and data; validate claims against actual code/tests. |

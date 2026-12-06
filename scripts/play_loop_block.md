@@ -1,4 +1,4 @@
-<!-- PLAY LOOP BLOCK: keep identical in AGENTS.md and LOAD_KIT.md (tests/test_play_loop_rule.py) -->
+<!-- PLAY LOOP BLOCK: keep identical in HOST_INSTRUCTIONS.md and LOAD_KIT.md (tests/test_play_loop_rule.py) -->
 ## During play: run the commands, never read the runtime (hard rule)
 
 - **Per-turn contract: `docs/PLAY_CARD.md`.** Read it once at mount (it is also `play_card` on the opening packet). Do not reread repo docs, the runtime, or a log during play. One player message is one prepare and one complete. A rejection's `Fix:` line is the only edit; complete that same `turn_id` once. A committed roll_call, clarify, risk_confirm, or reaction is a complete turn: show `spoken` and stop.

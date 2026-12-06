@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 ENTRY_POINTS = (
-    'README.md', 'START_HERE.md', 'AGENTS.md', 'LOAD_KIT.md',
+    'README.md', 'START_HERE.md', 'AGENTS.md', 'HOST_INSTRUCTIONS.md', 'LOAD_KIT.md',
     'PROJECT_BOOTSTRAP.md', 'PROJECT_CONTROL.md', 'CONTRIBUTING.md',
     'KIT_PORTABLE.md', 'docs/CUSTOM_GPT_SETUP.md', 'docs/HOST_GUIDE.md',
     'docs/PLAY_CARD.md', 'docs/LANDING_CARD.md', 'docs/WHAT_WE_ARE_BUILDING.md',
@@ -25,7 +25,7 @@ RETIRED = re.compile(r'\b6c\b|06c|uktarl', re.I)
 
 class HostInstructionScope(unittest.TestCase):
     def test_host_entry_points_agree_on_book_preparation(self):
-        for name in ('AGENTS.md', 'LOAD_KIT.md', 'scripts/play_loop_block.md',
+        for name in ('HOST_INSTRUCTIONS.md', 'LOAD_KIT.md', 'scripts/play_loop_block.md',
                      'docs/LANDING_CARD.md', 'docs/CUSTOM_GPT_SETUP.md',
                      'docs/HOST_GUIDE.md'):
             text = (ROOT / name).read_text(encoding='utf-8')
@@ -39,7 +39,7 @@ class HostInstructionScope(unittest.TestCase):
         for name in ('PROJECT_BOOTSTRAP.md', 'COORDINATION.md',
                      'coordination/AGENTS_AND_TOOLS.md', 'coordination/control.json',
                      'coordination/context_state.json',
-                     'AGENTS.md', 'START_HERE.md', 'LOAD_KIT.md',
+                     'AGENTS.md', 'HOST_INSTRUCTIONS.md', 'START_HERE.md', 'LOAD_KIT.md',
                      'docs/CUSTOM_GPT_SETUP.md', 'docs/collab/README.md',
                      'docs/collab/README_FOR_GPT.md', 'coordination/HANDOFF_TEMPLATE.md',
                      'scripts/README-project-context-status.md', 'CONTRIBUTING.md'):
@@ -48,7 +48,12 @@ class HostInstructionScope(unittest.TestCase):
 
     def test_development_does_not_require_mounting_or_persona(self):
         text = (ROOT / 'AGENTS.md').read_text(encoding='utf-8')
-        self.assertIn('PROJECT_BOOTSTRAP.md', text)
+        self.assertIn('CONTRIBUTING.md', text)
+        self.assertIn('HOST_INSTRUCTIONS.md', text)
+        self.assertLess(text.index('Development or review'), text.index('Loading, playing'))
+        self.assertNotIn('PLAY LOOP BLOCK', text)
+        self.assertNotIn('COLD-START MOUNT BLOCK', text)
+        self.assertNotIn('prepare --one-pass', text)
         self.assertIn('a contributor need not mount Kit', text)
         self.assertNotIn('You are Kit (Kitiara) in every context.', text)
 

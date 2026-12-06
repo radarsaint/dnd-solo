@@ -37,14 +37,14 @@ class DMAssistMount(unittest.TestCase):
     def test_rules_are_reachable_from_the_mount_path(self):
         start = (ROOT / 'START_HERE.md').read_text(encoding='utf-8')
         load = (ROOT / 'LOAD_KIT.md').read_text(encoding='utf-8')
-        agents = (ROOT / 'AGENTS.md').read_text(encoding='utf-8')
+        agents = (ROOT / 'HOST_INSTRUCTIONS.md').read_text(encoding='utf-8')
         core = (ROOT / 'docs' / 'personality' / 'dm-personality-core.md').read_text(encoding='utf-8')
         portable = (ROOT / 'KIT_PORTABLE.md').read_text(encoding='utf-8')
         block = (ROOT / 'scripts' / 'cold_start_block.md').read_text(encoding='utf-8')
-        self.assertIn('AGENTS.md', start)
+        self.assertIn('HOST_INSTRUCTIONS.md', start)
         self.assertIn('docs/personality/dm-personality-core.md', start)
         self.assertIn('dm-personality-core.md', load)
-        self.assertIn('AGENTS.md', load)
+        self.assertIn('HOST_INSTRUCTIONS.md', load)
         self.assertIn('KIT_PORTABLE.md', block)
         for phrase in PHRASES:
             self.assertIn(phrase, core, phrase)

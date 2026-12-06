@@ -65,14 +65,15 @@ class StartHereTests(unittest.TestCase):
         for path in paths('runtime-fixtures'):
             self.assertIn(path[len('tests/'):] if path.startswith('tests/') else path, note, path)
 
-    def test_agents_and_readme_point_here_first(self):
-        for doc in ('AGENTS.md', 'README.md'):
-            text = (ROOT / doc).read_text(encoding='utf-8')
-            text = text.split('<!-- END COLD-START MOUNT BLOCK -->', 1)[-1]
-            text = text.split('<!-- END PLAY LOOP BLOCK -->', 1)[-1]
-            text = text.replace('</details>', '', 1)
-            first = text.strip().splitlines()[0]
-            self.assertIn('(START_HERE.md)', first, doc)
+    def test_host_and_development_entrypoints_are_distinct(self):
+        agents = (ROOT / 'AGENTS.md').read_text(encoding='utf-8')
+        self.assertIn('(CONTRIBUTING.md#start-with-the-task)', agents)
+        self.assertIn('(START_HERE.md)', agents)
+        self.assertIn('(HOST_INSTRUCTIONS.md)', agents)
+        self.assertLess(agents.index('Development or review'), agents.index('Loading, playing'))
+        readme = (ROOT / 'README.md').read_text(encoding='utf-8')
+        self.assertIn('(START_HERE.md)', readme)
+        self.assertIn('(CONTRIBUTING.md)', readme)
 
 
 if __name__ == '__main__':

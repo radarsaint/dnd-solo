@@ -13,7 +13,7 @@ the current development focus.
 <details>
 <summary>AI hosts: loading Kit from this repository</summary>
 
-<!-- COLD-START MOUNT BLOCK: keep identical in README.md, START_HERE.md, AGENTS.md, LOAD_KIT.md (tests/test_cold_start_mount.py) -->
+<!-- COLD-START MOUNT BLOCK: keep identical in README.md, START_HERE.md, HOST_INSTRUCTIONS.md, LOAD_KIT.md (tests/test_cold_start_mount.py) -->
 ## If you are an AI asked to mount Kit
 
 You were asked to mount Kit (Kitiara, an AI Dungeon Master) from this repo. **Do it yourself, now. Never hand it off to another agent, bot, or coding tool, and never write a handoff card.** The repo URL is enough to locate the available builds; a full load also needs Python and a complete binary ZIP. If a step can't run, say in one line exactly what is missing and go on to the next step.
@@ -101,11 +101,11 @@ Public releases wait for the exact main commit's runtime CI to pass.
 | `docs/personality/` | Kit's personality core and its development history |
 | `docs/PLAY_CARD.md` | The AI's current instructions for each game turn |
 | `docs/HOST_GUIDE.md` | Technical loading, preparation and save procedures |
-| `docs/rebuild/` | The current rebuild's design and continuation details |
+| `docs/rebuild/` | Module Map contract and historical rebuild evidence |
 | `tests/fixtures/books/` | Original test adventures and independent answer keys |
 | `tools/speedrun.py` | Timed play runs and failure records |
 | `scripts/kit_host.py` | Build, load and verify a complete source package |
 
 Historical research lives in [bfdm-corpus](https://github.com/radarsaint/bfdm-corpus).
 Development can be done through a local checkout or GitHub's browser and repository tools; no Kit mount is required. Historical audits and transcripts describe their dated builds. Current work starts
-from [PROJECT_BOOTSTRAP.md](PROJECT_BOOTSTRAP.md), not an old agent roster or playtest.
+from [CONTRIBUTING.md](CONTRIBUTING.md#start-with-the-task), not an old agent roster or playtest.

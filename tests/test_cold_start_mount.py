@@ -3,7 +3,7 @@ import re, subprocess, sys, unittest
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BLOCK = (ROOT / 'scripts/cold_start_block.md').read_text()
-FILES = ['README.md', 'START_HERE.md', 'AGENTS.md', 'LOAD_KIT.md']
+FILES = ['README.md', 'START_HERE.md', 'HOST_INSTRUCTIONS.md', 'LOAD_KIT.md']
 AGENT_TERMS = re.compile(r'grok build|nagatha|skippy|coding agent|coding tool|handoff|hand (it )?off|hand mounting|another agent|execution packet|escalat|route (it|this|mounting) to|delegat', re.I)
 NEGATION = re.compile(r"\b(never|no|not|don't|do not|without|nothing)\b", re.I)
 CAMPAIGN = re.compile(r'mad mage|dotmm|halaster|\b6c\b|undermountain', re.I)

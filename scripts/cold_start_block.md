@@ -1,4 +1,4 @@
-<!-- COLD-START MOUNT BLOCK: keep identical in README.md, START_HERE.md, AGENTS.md, LOAD_KIT.md (tests/test_cold_start_mount.py) -->
+<!-- COLD-START MOUNT BLOCK: keep identical in README.md, START_HERE.md, HOST_INSTRUCTIONS.md, LOAD_KIT.md (tests/test_cold_start_mount.py) -->
 ## If you are an AI asked to mount Kit
 
 You were asked to mount Kit (Kitiara, an AI Dungeon Master) from this repo. **Do it yourself, now. Never hand it off to another agent, bot, or coding tool, and never write a handoff card.** The repo URL is enough to locate the available builds; a full load also needs Python and a complete binary ZIP. If a step can't run, say in one line exactly what is missing and go on to the next step.

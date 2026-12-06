@@ -50,6 +50,7 @@ REQUIRED_PATHS = (
     'coordination/HANDOFF_TEMPLATE.md',
     'coordination/AGENTS_AND_TOOLS.md',
     'PROJECT_BOOTSTRAP.md',
+    'CONTRIBUTING.md',
     'PROJECT_CONTROL.md',
     'README.md',
     'START_HERE.md',
@@ -95,116 +96,69 @@ def slice_between(text, start, end):
     return text[begin:finish]
 
 
-def _capability_gate_errors(text):
-    """Check direct execution and honest capability boundaries, not agent brands."""
+def bootstrap_contract_errors(text):
+    """Guard the task-first development route, not a mandatory reading list."""
     errors = []
-    gate = text.find('### 0. Check available capabilities')
-    brain = text.find('### 1. Project Brain first')
-    owning = text.find('### 3. Enter the owning task')
-    route = text.find('### 4. Execute with available capabilities')
+    task = text.find('## Start with the task')
     deeper = text.find('## Load deeper context only when relevant')
-    if gate < 0 or brain < 0 or gate >= brain:
-        errors.append('capability check is not before Project Brain')
-        return errors
-    if not (owning >= 0 and route > owning and route < deeper):
-        errors.append('execution step is not after the owning task')
-    step = text[gate:brain]
-    for phrase, message in (
+    if task < 0 or deeper <= task:
+        return ['task-first development route is missing']
+    required = text[task:deeper]
+    tail = text[deeper:]
+    phrases = (
+        ('owning issue/PR or explicit user instruction', 'owning task is missing'),
+        ('live dnd-solo/main', 'live implementation authority is missing'),
+        ('owning code, relevant accepted product requirements and tests', 'task-specific implementation evidence is missing'),
         ('If capable, do the authorized work directly.', 'direct execution is not established'),
         ('No named external executor', 'named executor independence is missing'),
         ('Brendon is not the routine', 'user is treated as the routine executor'),
-        ('Do not weaken the', 'acceptance condition can be weakened'),
-    ):
-        if phrase not in step:
+        ('Do not weaken the acceptance condition', 'acceptance condition can be weakened'),
+        ('does not need to mount Kit', 'developer and host scope are mixed'),
+    )
+    for phrase, message in phrases:
+        if phrase not in required:
             errors.append(message)
-    if any(state not in step for state in (
-            'PREPARED', 'RECORDED', 'DELIVERED', 'EXECUTED', 'VERIFIED', 'BLOCKED')):
-        errors.append('action-state distinctions are missing')
-    return errors
-
-
-def bootstrap_contract_errors(text):
-    """Structural progressive-disclosure failures. Empty means the contract holds."""
-    errors = []
-    errors.extend(_capability_gate_errors(text))
-    brain = text.find('### 1. Project Brain first')
-    authority = text.find('### 2. Reconcile with live authority')
-    owning = text.find('### 3. Enter the owning task')
-    deeper = text.find('## Load deeper context only when relevant')
-    if -1 in (brain, authority, owning, deeper) or not (brain < authority < owning < deeper):
-        errors.append('PROJECT_BOOTSTRAP.md required path is not Project Brain, then live authority, then owning task')
-        return errors
-    required = text[brain:deeper]
-    step1, step2, step3 = text[brain:authority], text[authority:owning], text[owning:deeper]
-    if BRAIN_PATH not in step1:
-        errors.append('Project Brain step does not name docs/PROJECT_UNDERSTANDING.md')
-    if 'PROJECT_CONTROL.md' not in step2 or 'dnd-solo/main' not in step2 or 'bfdm-corpus/main' not in step2:
-        errors.append('live-authority step does not name both mains and PROJECT_CONTROL.md')
-    if 'issue/PR' not in step3 or 'explicit user instruction' not in step3:
-        errors.append('owning-task step does not route to an issue/PR or explicit user instruction')
-    if 'CONTEXT_CHANGELOG.md' in required:
-        errors.append('CONTEXT_CHANGELOG.md is required bootstrap reading')
-    tail = text[deeper:]
-    if 'coordination/AGENTS_AND_TOOLS.md' not in tail or 'when' not in tail.lower():
-        errors.append('agent/tool map is not conditional deeper context')
-    if 'coordination/context_state.json' not in tail or '#115' not in tail:
-        errors.append('Gardener checkpoint and issue #115 are not discoverable for a Gardener pass')
-    if 'historical provenance only' not in tail or 'CONTEXT_CHANGELOG.md' not in tail:
-        errors.append('CONTEXT_CHANGELOG.md is not marked historical provenance only')
-    if 'audits' not in tail.lower() or 'source' not in tail.lower():
-        errors.append('historical/source evidence is not discoverable for causal work')
-    runtime = slice_between(text, '### Runtime / implementation work', '## Before doing substantial work')
-    if runtime is None or 'relevant' not in runtime.lower():
-        errors.append('implementation architecture/code/tests are not limited to relevant work')
-    elif 'historical fixture' not in runtime or 'universal runtime model' not in runtime:
-        errors.append('bootstrap does not distinguish historical fixtures from the Kit architecture')
+    for forbidden in ('CONTEXT_CHANGELOG.md', BRAIN_PATH, 'coordination/context_state.json', 'bfdm-corpus/main'):
+        if forbidden in required:
+            errors.append(forbidden + ' is required bootstrap reading')
+    for phrase in (BRAIN_PATH, 'coordination/AGENTS_AND_TOOLS.md', 'coordination/context_state.json',
+                   '#115', 'historical provenance only', 'historical fixture', 'universal runtime model',
+                   'bfdm-corpus/main'):
+        if phrase not in tail:
+            errors.append('conditional reference missing: ' + phrase)
     return errors
 
 
 def cold_start_route(readme, start_here, bootstrap):
-    """Structural discovery from the normal project/developer entry surfaces.
-
-    Passing this route is not evidence that a model understands the project.
-    """
-    errors = []
-    if not re.search(r'\]\(PROJECT_BOOTSTRAP\.md\)', readme):
-        errors.append('README.md does not route collaborators to PROJECT_BOOTSTRAP.md')
-    if 'PROJECT_BOOTSTRAP.md' not in start_here:
-        errors.append('START_HERE.md does not route project work to PROJECT_BOOTSTRAP.md')
+    """Mechanical discovery only; it cannot certify contributor understanding."""
+    errors = bootstrap_contract_errors(bootstrap)
+    if not re.search(r'\]\(CONTRIBUTING\.md(?:#[^)]+)?\)', readme):
+        errors.append('README.md does not route collaborators to CONTRIBUTING.md')
+    if 'CONTRIBUTING.md' not in start_here:
+        errors.append('START_HERE.md does not route project work to CONTRIBUTING.md')
     play_marked = ('If you are Kit running a game' in start_here) and ('Development / project work' in start_here)
     if not play_marked:
-        errors.append('START_HERE.md does not distinguish live play from project/development bootstrap')
-    contract = bootstrap_contract_errors(bootstrap)
-    errors.extend(contract)
+        errors.append('START_HERE.md does not distinguish live play from development')
     deeper = bootstrap.find('## Load deeper context only when relevant')
+    task = bootstrap.find('## Start with the task')
+    required = bootstrap[task:deeper] if 0 <= task < deeper else ''
     tail = bootstrap[deeper:] if deeper >= 0 else ''
-    required = ''
-    if '## Required bootstrap path' in bootstrap and deeper >= 0:
-        required = bootstrap[bootstrap.find('## Required bootstrap path'):deeper]
-    runtime = slice_between(bootstrap, '### Runtime / implementation work', '## Before doing substantial work')
-    discovered_task = 'issue/PR' in bootstrap and 'explicit user instruction' in bootstrap
-    warning = 'universal runtime model' in bootstrap and 'historical fixture' in bootstrap
     return {
-        'entry': 'README.md and START_HERE.md route project/development work to PROJECT_BOOTSTRAP.md',
+        'entry': 'README.md and START_HERE.md route development work to CONTRIBUTING.md',
         'live_play_distinguished': play_marked,
-        'project_brain': BRAIN_PATH if BRAIN_PATH in bootstrap else None,
-        'live_authority': [
-            'radarsaint/dnd-solo/main',
-            'radarsaint/bfdm-corpus/main',
-            'PROJECT_CONTROL.md',
-        ] if ('PROJECT_CONTROL.md' in bootstrap and 'dnd-solo/main' in bootstrap and 'bfdm-corpus/main' in bootstrap) else [],
-        'owning_task': 'issue/PR or explicit user instruction' if discovered_task else None,
-        'capability_check_before_brain': (
-            bootstrap.find('### 0. Check available capabilities') >= 0
-            and bootstrap.find('### 0. Check available capabilities') < bootstrap.find('### 1. Project Brain first')),
-        'deeper_context_conditional': deeper > bootstrap.find('### 3. Enter the owning task') >= 0,
-        'agents_and_tools_conditional': 'coordination/AGENTS_AND_TOOLS.md' in tail and 'when' in tail.lower(),
+        'project_brain': BRAIN_PATH if BRAIN_PATH in tail else None,
+        'live_authority': ['radarsaint/dnd-solo/main', 'radarsaint/bfdm-corpus/main', 'PROJECT_CONTROL.md']
+            if 'dnd-solo/main' in required and 'bfdm-corpus/main' in tail and 'PROJECT_CONTROL.md' in required else [],
+        'owning_task': 'issue/PR or explicit user instruction' if 'issue/PR or explicit user instruction' in required else None,
+        'capability_check_before_brain': 'actual available capabilities' in required and BRAIN_PATH not in required,
+        'deeper_context_conditional': 0 <= task < deeper,
+        'agents_and_tools_conditional': 'coordination/AGENTS_AND_TOOLS.md' in tail,
         'gardener_checkpoint_discoverable': 'coordination/context_state.json' in tail and '#115' in tail,
         'semantic_inbox_discoverable': '#115' in tail,
-        'historical_evidence_conditional': 'audits' in tail.lower() and 'source' in tail.lower(),
-        'implementation_files_conditional': runtime is not None and 'relevant' in runtime.lower(),
+        'historical_evidence_conditional': 'audits' in tail and 'source records' in tail,
+        'implementation_files_conditional': 'owning code, relevant accepted product requirements and tests' in required,
         'changelog_required': 'CONTEXT_CHANGELOG.md' in required,
-        'historical_fixture_treated_as_architecture': ('historical fixture' in bootstrap and not warning),
+        'historical_fixture_treated_as_architecture': 'historical fixture' in tail and 'not a universal runtime model' not in tail,
         'proves_gpt_understanding': False,
         'proves_worker_understanding': False,
         'errors': errors,
@@ -529,7 +483,7 @@ def evaluate(root, *, live_shas, issue, bfdm_control, sibling_local_state_presen
     try:
         readme = rel_text(root, 'README.md')
         start_here = rel_text(root, 'START_HERE.md')
-        bootstrap = rel_text(root, 'PROJECT_BOOTSTRAP.md')
+        bootstrap = rel_text(root, 'CONTRIBUTING.md')
     except OSError as exc:
         readme, start_here, bootstrap = '', '', ''
         failures.append('bootstrap entry files are unreadable: %s' % exc)

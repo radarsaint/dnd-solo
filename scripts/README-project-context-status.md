@@ -70,7 +70,7 @@ Semantic inbox status is `CLEAR`, `SEMANTIC_DELTAS_PENDING`, `CURSOR_INTEGRITY_F
 
 `INTEGRITY_FAILURE`: fix the plumbing named in `integrity_failures` before relying on the checkpoint.
 
-The bootstrap contract requires step 0 before the Project Brain: identify the current task, authorization and actual available capabilities. Perform authorized work directly; if a capability is missing, report the precise blocker, continue independent work and do not weaken acceptance. Brendon is not a routine repository executor. The action-state names remain explicit. A passing check does not prove project understanding or worker understanding. `proves_gpt_understanding` and `proves_worker_understanding` stay false.
+The development contract is task-first in CONTRIBUTING.md: identify the task, permissions, live main and overlapping work; inspect only relevant code, requirements and tests. Project Brain, research and semantic review are conditional. Structural verification does not certify contributor understanding.
 
 `AUTHORITY_UNAVAILABLE`: retry when GitHub can be read. Do not treat the gap as semantic staleness.
 

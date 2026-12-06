@@ -1,10 +1,22 @@
 # Develop Kit
 
-Start with [current work](PROJECT_CONTROL.md), then [PROJECT_BOOTSTRAP.md](PROJECT_BOOTSTRAP.md)
-for context. The [rebuild handoff](docs/rebuild/HANDOFF.md) records historical evidence, not active assignments.
-Inspect live main and existing branches before starting a repair.
+## Start with the task
 
-See the [repository map](docs/REPOSITORY_MAP.md) to locate the owner of a file or instruction.
+1. Identify the requested outcome, owning issue/PR or explicit user instruction, and actual available capabilities and authorization.
+2. Inspect live dnd-solo/main, relevant changes and overlapping branches/PRs. Read [PROJECT_CONTROL.md](PROJECT_CONTROL.md) when current product priorities or known defects matter.
+3. Locate the owning code, relevant accepted product requirements and tests. Reproduce the problem or define the observable outcome; make and verify the authorized change directly.
+
+If capable, do the authorized work directly. No named external executor is required. Brendon is not the routine repository executor. Do not weaken the acceptance condition or claim unperformed work. If a necessary capability is missing, record the blocker and continue independent work.
+
+For repository work, [COORDINATION.md](COORDINATION.md) defines authority and continuation. Mounting Kit is exempt from development routing: use [LOAD_KIT.md](LOAD_KIT.md) directly. A developer does not need to mount Kit, adopt the persona, read the entire Project Brain, or traverse BFDM.
+
+## Load deeper context only when relevant
+
+- Product intent: [KRABS](docs/architecture/KRABS.md), [personality core](docs/personality/dm-personality-core.md) and the applicable accepted behavioral contracts; [Project Brain](docs/PROJECT_UNDERSTANDING.md) supplies rationale when needed.
+- Navigation: [repository map](docs/REPOSITORY_MAP.md); use imports, references, tests and actual implementation to locate the owner. A historical fixture is not a universal runtime model.
+- Research: bfdm-corpus/main is authoritative for its sources and research, not runtime implementation. Read its current control and relevant research evidence only for a research-dependent task.
+- Tools: consult coordination/AGENTS_AND_TOOLS.md when capability discovery matters. For semantic reconciliation only, use coordination/context_state.json and #115; update the Brain if warranted before advancing the cursor.
+- Historical evidence: use Git history, audits and source records when relevant. coordination/CONTEXT_CHANGELOG.md is historical provenance only.
 
 ## Choose the development route
 

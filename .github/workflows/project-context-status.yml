@@ -14,6 +14,9 @@ on:
     paths:
       - 'coordination/**'
       - 'PROJECT_BOOTSTRAP.md'
+      - 'CONTRIBUTING.md'
+      - 'README.md'
+      - 'START_HERE.md'
       - 'PROJECT_CONTROL.md'
       - 'COORDINATION.md'
       - 'docs/PROJECT_UNDERSTANDING.md'
@@ -29,6 +32,9 @@ on:
     paths:
       - 'coordination/**'
       - 'PROJECT_BOOTSTRAP.md'
+      - 'CONTRIBUTING.md'
+      - 'README.md'
+      - 'START_HERE.md'
       - 'PROJECT_CONTROL.md'
       - 'COORDINATION.md'
       - 'docs/PROJECT_UNDERSTANDING.md'

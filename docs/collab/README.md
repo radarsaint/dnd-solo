@@ -2,7 +2,7 @@
 
 This directory is historical evidence, not an operational work queue.
 
-For any current development or research task, use [PROJECT_BOOTSTRAP.md](../../PROJECT_BOOTSTRAP.md), [PROJECT_CONTROL.md](../../PROJECT_CONTROL.md), [COORDINATION.md](../../COORDINATION.md) and the live issue or pull request relevant to the task.
+For any current development or research task, use [CONTRIBUTING.md](../../CONTRIBUTING.md), [PROJECT_CONTROL.md](../../PROJECT_CONTROL.md), [COORDINATION.md](../../COORDINATION.md) and the live issue or pull request relevant to the task.
 
 Humans and AI contributors follow the same capability-based process. No named agent, provider, subscription or intermediary is required. Use the current user's authorization, inspect overlapping work, execute directly where capable, and record concrete blockers rather than inventing routing.
 

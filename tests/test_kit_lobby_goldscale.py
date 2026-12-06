@@ -220,7 +220,7 @@ class NeverGuessChargenTests(unittest.TestCase):
 
     def test_rule_is_in_persona_and_agents(self):
         core = (ROOT / 'docs/personality/dm-personality-core.md').read_text(encoding='utf-8')
-        agents = (ROOT / 'AGENTS.md').read_text(encoding='utf-8')
+        agents = (ROOT / 'HOST_INSTRUCTIONS.md').read_text(encoding='utf-8')
         self.assertIn('never guesses at character generation', core)
         self.assertIn('Never guess at character generation', agents)
 

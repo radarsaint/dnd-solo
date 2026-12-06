@@ -21,7 +21,7 @@ import zipfile
 PREFIX = 'dnd-solo-main/'
 MANIFEST = 'KIT_SOURCE_MANIFEST.json'
 SCHEMA = 'kit-host-v1'
-REQUIRED = ('AGENTS.md', 'START_HERE.md', 'LOAD_KIT.md',
+REQUIRED = ('AGENTS.md', 'HOST_INSTRUCTIONS.md', 'START_HERE.md', 'LOAD_KIT.md',
             'runtime/kit_agent.py', 'runtime/state_context.py',
             'docs/personality/dm-personality-core.md',
             'docs/personality/kit-taste.json', 'runtime/data/srd_5_1_prices.json')
@@ -205,7 +205,7 @@ def host_context(root, manifest):
                '\n\nRead this entire file before reporting Kit loaded. '
                'The verified files are mounted; this text supplies the host instructions '
                'and the runtime-produced personality and voice. A game has not been started.\n\n' +
-               '## Host instructions\n\n' + (root / 'AGENTS.md').read_text(encoding='utf-8') +
+               '## Host instructions\n\n' + (root / 'HOST_INSTRUCTIONS.md').read_text(encoding='utf-8') +
                '\n\n## Runtime personality and voice\n\n' + result.stdout)
     path = root.parent / (root.name + '-HOST_CONTEXT.md')
     path.write_text(context, encoding='utf-8')

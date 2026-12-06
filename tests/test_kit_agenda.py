@@ -359,7 +359,7 @@ class PcStateBySituationTests(unittest.TestCase):
             self.assertNotIn(gone, text)
         self.assertNotIn('invite clarification', kit_agent.PUBLIC_INSTRUCTIONS)
         root = Path(__file__).parent.parent
-        for doc in ('AGENTS.md', 'docs/CUSTOM_GPT_SETUP.md', 'docs/architecture/kit-agendas.md'):
+        for doc in ('HOST_INSTRUCTIONS.md', 'docs/CUSTOM_GPT_SETUP.md', 'docs/architecture/kit-agendas.md'):
             body = (root / doc).read_text()
             self.assertIn('the situation', body, doc)
             self.assertNotIn('ask the player what it says', body, doc)

@@ -87,7 +87,8 @@ class HostBundleTests(unittest.TestCase):
         self.assertFalse(report['game_started'])
         self.assertFalse(report['host_context_read'])
         context = Path(report['host_context']).read_text()
-        self.assertIn('source for AGENTS.md', context)
+        self.assertIn('source for HOST_INSTRUCTIONS.md', context)
+        self.assertNotIn('source for AGENTS.md', context)
         self.assertIn('CANONICAL PERSONALITY AND VOICE', context)
 
     def test_reset_reinstalls_from_zip_without_network_or_git_in_host(self):
@@ -102,7 +103,7 @@ class HostBundleTests(unittest.TestCase):
     def test_partial_or_changed_existing_mount_is_repaired_and_preserved(self):
         first = self.mount()
         root = Path(first['root'])
-        (root / 'AGENTS.md').unlink()
+        (root / 'HOST_INSTRUCTIONS.md').unlink()
         (root / 'runtime/kit_agent.py').write_text('broken\n')
         (root / 'kit.sqlite').write_text('existing user save')
         second = self.mount()
@@ -143,7 +144,7 @@ class HostBundleTests(unittest.TestCase):
             host.mount(self.archive, self.dest, self.commit, '0' * 40)
 
     def test_missing_file_or_corrupt_payload_cannot_be_called_mounted(self):
-        name = host.PREFIX + 'AGENTS.md'
+        name = host.PREFIX + 'HOST_INSTRUCTIONS.md'
         altered = self.altered_archive({name: None})
         with self.assertRaisesRegex(ValueError, 'Archive members'):
             self.mount(altered)
