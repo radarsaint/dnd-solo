@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 82,
+  "state_revision": 83,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "152f1bca882efce70933e24c0a1942fc6384b752",
+    "last_semantic_commit": "dc9ee653d80b5fbbfa7db540126a63eeeeb0fe64",
     "last_reviewed_on": "2026-12-06"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "152f1bca882efce70933e24c0a1942fc6384b752",
+      "radarsaint/dnd-solo": "dc9ee653d80b5fbbfa7db540126a63eeeeb0fe64",
       "radarsaint/bfdm-corpus": "f672fd8b65c64fc2c375b84af3331ee32ac5658d"
     },
     "context_inbox": {
@@ -25,9 +25,9 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-06",
-    "scope": "Reviewed dnd-solo main after #230 and #231 merges (6cc0edbefbf68494f70fe48be2b77c8fe43ee0f5, 21c0f9297e62f7ad3b8709e67b65608190053d04 then brain 152f1bca882efce70933e24c0a1942fc6384b752); no new #115 comments beyond 6598407850. Accepted operational authority consolidation and shell-optional developer workflows.",
-    "result": "Accept: #230 consolidates single procedural authority in COORDINATION.md and retires remaining historical mandates. #231 documents equivalent local-shell and GitHub-browser/connector contribution routes with same evidence requirements. No gameplay changes. Brain header and workflow note updated on main after restoring from accidental truncation. Unresolved items unchanged. No bfdm-corpus change.",
-    "resulting_brain_commit": "152f1bca882efce70933e24c0a1942fc6384b752",
+    "scope": "Reviewed dnd-solo main after #232 merge (da415c4db2c2d35e57909f13f413d29cbf0592b2 then brain dc9ee653d80b5fbbfa7db540126a63eeeeb0fe64); no new #115 comments beyond 6598407850. Accepted unified mount acquisition and integrity guidance.",
+    "result": "Accept: #232 synchronizes canonical cold-start block and copies; prefers published releases for ordinary loading, permits binary connector routes, distinguishes published from current-main artifacts, prohibits executing failed-integrity packages. Aligns with capability-based acquisition. No gameplay code edits. Brain updated on main. Unresolved items unchanged. No bfdm-corpus change.",
+    "resulting_brain_commit": "dc9ee653d80b5fbbfa7db540126a63eeeeb0fe64",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
