@@ -12,9 +12,14 @@ def sentences(text):
     return [s for s in re.split(r'(?<=[.!?])\s+|\n+', text) if s.strip()]
 
 class ColdStart(unittest.TestCase):
-    def test_block_first_in_each_entry_file(self):
+    def test_mount_block_is_identical_and_easy_to_find(self):
         for f in FILES:
-            self.assertTrue((ROOT / f).read_text().startswith(BLOCK), f)
+            text = (ROOT / f).read_text()
+            if f == 'README.md':
+                self.assertIn(BLOCK, text, f)
+                self.assertLess(text.index(BLOCK), 1000, f)
+            else:
+                self.assertTrue(text.startswith(BLOCK), f)
 
     def test_portable_fresh_and_small(self):
         r = subprocess.run([sys.executable, 'scripts/build_kit_portable.py', '--check'], cwd=ROOT)

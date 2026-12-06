@@ -1,3 +1,16 @@
+# Kit — Kitiara
+
+An AI Dungeon Master and creative partner, backed by a local Python rules engine
+and a persistent world. Whole-book preparation and complete-adventure play are
+the current development focus.
+
+[Get the build](https://github.com/radarsaint/dnd-solo/releases/latest)
+· [Host Kit](START_HERE.md) · [Develop Kit](CONTRIBUTING.md)
+· [Current work](PROJECT_CONTROL.md)
+
+<details>
+<summary>AI hosts: loading Kit from this repository</summary>
+
 <!-- COLD-START MOUNT BLOCK: keep identical in README.md, START_HERE.md, AGENTS.md, LOAD_KIT.md (tests/test_cold_start_mount.py) -->
 ## If you are an AI asked to mount Kit
 
@@ -10,9 +23,11 @@ You were asked to mount Kit (Kitiara, an AI Dungeon Master) from this repo. **Do
 5. **Back after a reset, or unsure what's waiting?** Run `python3 -m runtime.kit_agent status --db kit.sqlite`. It reads the save and prints the state and the exact `next_command`. If a turn is waiting, finish it with that command before anything else.
 <!-- END COLD-START MOUNT BLOCK -->
 
+</details>
+
 > **Loading or playing:** start with [START_HERE.md](START_HERE.md).
 
-# Kit — Kitiara
+## What Kit is
 
 Kit is an AI Dungeon Master and creative partner with a recognizable personality,
 judgment, and a world that responds to the player. The chat host supplies her
