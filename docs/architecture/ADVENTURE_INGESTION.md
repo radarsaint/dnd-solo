@@ -7,7 +7,9 @@ in `runtime/kit_lifecycle.status`. Tests: `tests/test_kit_adventure.py` (text co
 generated in the test: two columns, read-aloud boxes, a stat block, keyed rooms, a scan). No
 published adventure text is in this repo.
 
-## Host commands
+For current whole-book host preparation, use [HOST_GUIDE.md](../HOST_GUIDE.md) and the [Module Map contract](../rebuild/MODULE_MAP.md). The opening-skim and just-in-time paths below are legacy implementation reference, not the default whole-book workflow.
+
+## Legacy host commands
 
 One step, then the host skims. `ingest` reads the PDF (or pasted text) and writes the index.
 It does not choose the opening. The host reads the first pages and returns one JSON object

@@ -53,6 +53,10 @@ evidence and make warranted changes before advancing it. An automated warning is
 not a completed review; old dispatcher descriptions do not prove current operation.
 coordination/CONTEXT_CHANGELOG.md is historical provenance only.
 
+For interrupted work, resume from the owning issue or PR, verify current main and the recorded task head, reconcile intervening changes, and continue the next unchecked action. [The continuation template](coordination/HANDOFF_TEMPLATE.md) is optional when those facts are already recorded. Do not create a second status board or require a new dispatch.
+
+BFDM is authoritative for its source and research evidence, not for Dnd Solo execution permissions. Historical named-role metadata in sibling control files cannot assign contributors or impose additional approval gates on this repository. Keep research provenance and pin verification intact.
+
 ## Completion
 
 Distinguish PREPARED, RECORDED, DELIVERED, EXECUTED, VERIFIED and BLOCKED.

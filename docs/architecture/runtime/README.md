@@ -1,6 +1,6 @@
 # Runtime Backend Documentation
 
-This directory contains the backend contracts developed to support the live DM personality core.
+Historical backend design and architecture reference. It is not the current runtime inventory. For implemented behavior consult `runtime/`, [PROJECT_CONTROL.md](../../../PROJECT_CONTROL.md) and the current [Module Map contract](../../rebuild/MODULE_MAP.md). The product authority boundaries below remain design requirements; versioned change notes describe their original checkpoints.
 
 ## Core files
 
@@ -18,13 +18,13 @@ The personality core determines what deserves attention, which valid possibility
 
 The personality may not create world facts to satisfy a preference. The backend may not manufacture drama to satisfy the personality.
 
-## Campaign-specific dependencies
+## Historical campaign design (not a generic runtime dependency)
 
-The Mad Mage implementation lives under `docs/campaign/` and includes:
+Mad Mage design material lives under `docs/campaign/` and includes:
 - Halaster behavior state;
 - reverse-designed Halaster campaign through-line;
 - shared level story-engine contract;
 - game setup and Skullport layers;
 - all 23 numbered dungeon level layers.
 
-Map assets/manifests live under `assets/maps/`; runtime geometry remains authoritative and non-improvisational.
+Map indexes live under `assets/maps/`; licensed binaries are external. Geometry remains authoritative and non-improvisational. The presence of campaign design files does not establish playable campaign coverage.
