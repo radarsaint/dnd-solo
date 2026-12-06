@@ -1,5 +1,5 @@
 """Model-free phrase fuzz (tools/kit_fuzz.py): every line in tests/corpus/player_lines.jsonl runs
-prepare -> complete on the synthetic SRD rooms in tests/fixtures/fuzz/ (plus the crypt), with
+prepare -> complete on the synthetic SRD rooms in tests/fixtures/fuzz/ and tests/fixtures/rooms/, with
 Kit's decision stubbed and dice pinned, and every public output is scanned for leaks.
 
 Failures already listed in tests/corpus/known_failures.json (id -> cause, measured on #150's

@@ -44,7 +44,7 @@ SHEET = ROOT / 'tests/fixtures/characters/nik.json'
 ROOMS = {
     'vault': 'tests/fixtures/fuzz/vault.json',
     'library': 'tests/fixtures/fuzz/library.json',
-    'bunkroom': 'tests/fixtures/fuzz/bunkroom.json',
+    'bunkroom': 'tests/fixtures/rooms/bunkroom.json',
     'crypt': 'tests/fixtures/rooms/crypt.json',
 }
 OUTCOMES = ('search', 'look', 'act', 'move', 'attack', 'spell', 'social', 'roll', 'ruling', 'clarify', 'deferred',

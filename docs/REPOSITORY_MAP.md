@@ -15,7 +15,7 @@ This is a navigation index, not a new authority or work queue. Start at [README]
 | docs/ top-level | HOST_GUIDE, PLAY_CARD and CUSTOM_GPT_SETUP are host instructions; LANDING_CARD is legacy reference; PROJECT_UNDERSTANDING is durable semantic context; KIT_PROJECT_START_HERE is attachment routing; other top-level behavior and repair documents are engineering references, not universal instructions or work assignments. |
 | docs/architecture/ and docs/decisions/ | KRABS and accepted ADRs are design authority. Other specifications and dated plans are implementation/design references; versioned change records and retired-path pointers are historical. |
 | docs/personality/ and docs/voice/ | dm-personality-core, kit-taste and live voice Markdown are runtime inputs; Mad Mage addendum is campaign-specific; other personality documents are research/development/history. |
-| docs/rebuild/ | MODULE_MAP and example/schema/checker are active technical references; HANDOFF and GITHUB_RECOVERY are historical evidence. |
+| docs/rebuild/ | MODULE_MAP is the design contract; its compatibility checker calls the actual runtime validator and uses the tested examples under tests/fixtures/module_map; HANDOFF and GITHUB_RECOVERY are historical evidence. |
 | docs/campaign/ | Campaign-specific design/reference, DM-only; not generic runtime requirements. |
 | docs/audits/, docs/history/, docs/playtests/, docs/collab/, docs/data/ | Historical evidence, superseded instructions and archived provenance; not live queues. |
 | docs/latency/, docs/testing/ | Engineering procedures and measurement references. |
