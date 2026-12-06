@@ -3,8 +3,8 @@
 Any conforming room file mounts through the room loader (runtime/kit_rooms.py) when a room
 is named. Player-facing start with no room does not mount one and does not assume a
 campaign (runtime/kit_campaign.py). Dungeon of the Mad Mage is opened only when the
-player asks for it. Area 6c is a regression fixture, reached only with an explicit
-room and --regression on the CLI. The model chooses and performs a DM move. Accepted turns
+player asks for it. Regression fixtures are engineering-only and never a default
+game. The model chooses and performs a DM move. Accepted turns
 may also commit checked model proposals (canon, claims, agenda, and related state). The
 model does not write storage except through those checked commits.
 """

@@ -33,7 +33,7 @@ jobs:
       # Git LFS Discord attachment and the runner disk fills (exit 128).
       GIT_LFS_SKIP_SMUDGE: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
 
       - name: Checkout the pinned bfdm-corpus file
         run: |

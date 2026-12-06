@@ -33,7 +33,7 @@ Read and run in this order:
 1. `AGENTS.md`: who you are and the bridge rules. Follow it.
 2. `docs/personality/dm-personality-core.md`: who Kit is in every context. Read it before the first turn.
 3. `docs/voice/`: Brendon's table voice. The engine loads these files into every turn for you, so you don't need to open them mid-game.
-4. Run the engine from the repository root (Python 3.10+, no installs). These are the commands from `docs/CUSTOM_GPT_SETUP.md`:
+4. Run the engine from the repository root (Python 3.8+, no installs). These are the commands from `docs/CUSTOM_GPT_SETUP.md`:
    - Greeting, talk, debrief, or working on a character or a scene: no command. Do not assume an adventure.
    - They asked for Dungeon of the Mad Mage: `python3 -m runtime.kit_agent start --db kit.sqlite --campaign dotmm`. Say `table_line`. Do not pass `--room` or `--regression`.
    - Play or build: `python3 -m runtime.kit_agent start --db kit.sqlite --intent play|build` (see below). Do not assume an adventure.
@@ -75,7 +75,6 @@ The engine runs or loads these by itself (no need to open them):
 
 <!-- runtime-fixtures:begin -->
 - `tests/fixtures/characters/example_pc.json`: an engineering example sheet (Wren). Not the campaign character. Player-facing start does not load it. Use it only when the player explicitly asks for the example.
-- `tests/fixtures/level_01_area_06c.json`: a historical regression fixture. Mount it only with `start --regression --room` and this path. It is not the campaign and not a fallback.
 - `tests/fixtures/rooms/watchroom.json`: a synthetic room (not from the book) that engineering tests mount with `--room`
 <!-- runtime-fixtures:end -->
 
@@ -87,7 +86,7 @@ Open these only when `AGENTS.md`, the GPT instructions, a runtime message, or th
 - `LOAD_KIT.md`: complete-build transfer, verification, and reset recovery
 - `scripts/kit_host.py`: stdlib build/mount/verify command used by that procedure
 - `docs/CUSTOM_GPT_SETUP.md`: GPT setup and the paste-ready instructions
-- `docs/architecture/kit-06c-play-slice.md`: bridge procedure, commands, and retries. Its examples come from one early test room. The procedure applies to every room.
+- `docs/HOST_GUIDE.md`: bridge procedure, commands, and retries. Its examples come from one early test room. The procedure applies to every room.
 - `docs/architecture/MANIFESTS.md`: session and room manifests, hash echo, `rehydrate`
 - `docs/architecture/ROOM_LOADER.md`: how room files mount and chain
 - `docs/architecture/HOST_TIMING.md`: turn timing stamps
@@ -116,7 +115,6 @@ The old in-repo BFDM mirror is not in this branch. Canonical BFDM research is th
 - `README.md`, `CONTRIBUTING.md`, `docs/WHAT_WE_ARE_BUILDING.md`: overviews for humans
 <!-- dev-only:end -->
 
-Many dev files use one early test room (Level 1, area 6c) as their example. That is history, not a pattern to follow.
 
 ## Hidden information
 

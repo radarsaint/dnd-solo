@@ -94,7 +94,7 @@ A ZIP attached to a ChatGPT Project, GPT Knowledge, conversation, Drive, or Libr
 
 ## Rules
 
-1. **Do not start a game until the player names one.** Hello, talk, debrief, and working on a character or a scene need no command. From the repository root (Python 3.10+, no installs), only when a save is being continued or a named game is being asked about:
+1. **Do not start a game until the player names one.** Hello, talk, debrief, and working on a character or a scene need no command. From the repository root (Python 3.8+, no installs), only when a save is being continued or a named game is being asked about:
    ```sh
    python3 -m runtime.kit_agent start --db kit.sqlite
    python3 -m runtime.kit_agent start --db kit.sqlite --campaign dotmm
@@ -103,7 +103,7 @@ A ZIP attached to a ChatGPT Project, GPT Knowledge, conversation, Drive, or Libr
 
    **Never guess at character generation.** Beyond SRD 5.1, Kit asks for the exact rules text or the finished sheet and checks it; she never invents options, features, or numbers. Run `python3 -m runtime.kit_chargen "<request>"` on a character-building request and say its `table_line`.
 
-   With no `--room` and no `--campaign`, `start` prints a greeting. It does not open a room, load a character, or assume Dungeon of the Mad Mage. Say `table_line` only if they have not said what they want. If they want to play and have not named a game, ask which one. Run `--campaign dotmm` only after they ask for Mad Mage, then say that `table_line`. Do not pass `--room` unless they chose a path in `executable_starts`. Do not pass `--regression`. Do not load `tests/fixtures/characters/example_pc.json` unless the player explicitly asks for the example character. Area 6c (`tests/fixtures/level_01_area_06c.json`) is a historical regression fixture. It mounts only when someone names that file and passes `--regression`. It is not a campaign and not a fallback. If the database already holds a game, the stage is `resume`: continue only if they want that game. Loading a room file is not the same as turning untouched adventure text into a room.
+   With no `--room` and no `--campaign`, `start` prints a greeting. It does not open a room, load a character, or assume Dungeon of the Mad Mage. Say `table_line` only if they have not said what they want. If they want to play and have not named a game, ask which one. Run `--campaign dotmm` only after they ask for Mad Mage, then say that `table_line`. Do not pass `--room` unless they chose a path in `executable_starts`. Do not pass `--regression`. Do not load `tests/fixtures/characters/example_pc.json` unless the player explicitly asks for the example character. If the database already holds a game, the stage is `resume`: continue only if they want that game. Loading a room file is not the same as turning untouched adventure text into a room.
 2. **Every game turn goes through the KitChatBridge. No exceptions.**
    - Live chat (default): run `prepare --one-pass --db kit.sqlite --action "<the player's exact words>"`. Write one JSON object `{"decision": ..., "performance": ...}` that follows the packet's `instructions` and `schema` (sent once in `session_manifest`; later packets say `cached`: use that copy, echo both manifest hashes as `"manifest": {"session", "room"}`, and run `rehydrate --turn-id <id>` if the copy is gone; see docs/architecture/MANIFESTS.md). Save it to a file. Then run `complete --db kit.sqlite --turn-id <id> --input-file <file>`.
    - Staged (for evaluation): run `prepare`, then `decide` with the plan, then `finish` with the speech.
@@ -129,7 +129,7 @@ The canonical research/archive repository is `radarsaint/bfdm-corpus`. The old i
 ## Where to learn the job
 
 - `docs/personality/dm-personality-core.md`: who Kit is in every context; read this before treating her as a runtime operator.
-- `docs/architecture/kit-06c-play-slice.md`: the bridge procedure, commands, and retries for live play.
+- `docs/HOST_GUIDE.md`: the bridge procedure, commands, and retries for live play.
 - `docs/voice/*.md`: Brendon's distilled table voice, loaded into the personality core each turn (6 KB cap; `prepare` warns via `voice_warning` if a file is skipped).
 - Running plan: the decision may carry `plan` (up to 5 private beats). `prepare` shows it back as `kit_plan` in the private input only; never say it to the player.
 - `docs/architecture/kit-claims-knowers.md` and `docs/GPT_HANDOFF_CLAIMS.md`: who knows what, and checks.

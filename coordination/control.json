@@ -3,8 +3,8 @@
   "repo": "radarsaint/dnd-solo",
   "role": "EXECUTABLE_RUNTIME",
   "sibling_repo": "radarsaint/bfdm-corpus",
-  "last_verified_main": "e3a5e9908357441051df24dac8086d8d4c7f26f5",
-  "verified_on": "2026-10-07",
+  "last_verified_main": "b5533ace66a5cbd560cfb8063d20d87f80136a48",
+  "verified_on": "2026-12-06",
   "current_entrypoint": "PROJECT_CONTROL.md",
   "coordination_contract": "COORDINATION.md",
   "handoff_template": "coordination/HANDOFF_TEMPLATE.md",
@@ -24,7 +24,7 @@
     "in_repo_bfdm": "HISTORICAL_MIRROR_NOT_CANONICAL",
     "collaboration_board": "HISTORY_NOT_LIVE_QUEUE",
     "open_pr_rule": "OPEN_DOES_NOT_EQUAL_ACTIVE_OR_CANONICAL",
-    "source_to_room": "ROOM_LOADER_BUILT_SOURCE_AUTHORING_NOT_ON_MAIN"
+    "source_to_room": "WHOLE_BOOK_MAP_PREP_IMPLEMENTED_COMPLETE_ADVENTURE_ACCEPTANCE_OPEN"
   },
   "ownership": {
     "brendon": "PRODUCT_DIRECTION_HIGH_VALUE_CREATIVE_JUDGMENT_MERGE_APPROVAL",

@@ -1,13 +1,18 @@
 # Check the minimum supported host Python with the same PDF reader used by a host.
 # Engineering tests only; no model API, private books, or agent playthroughs.
-name: kit-python38
+name: kit-tests
 
 on:
   pull_request:
     paths:
       - 'runtime/**'
       - 'tests/**'
+      - 'scripts/**'
+      - '**.md'
+      - '.gitattributes'
       - '.github/workflows/kit-py38-portability.yml'
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -15,28 +20,34 @@ permissions:
 
 jobs:
   python38:
+    name: Python ${{ matrix.python }}
     runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.8', '3.15']
     timeout-minutes: 25
     env:
       GIT_LFS_SKIP_SMUDGE: '1'
+      PYTHONUTF8: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0 # Project context checks resolve a recorded historical semantic commit
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7.1.0
         with:
-          python-version: '3.8'
+          python-version: ${{ matrix.python }}
       - name: Install the actual PDF text reader used by the host
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq poppler-utils
           pdftotext -v
-      - name: Confirm Python 3.8 and import the complete runtime
+      - name: Import the complete runtime and check minimum-version compatibility
         run: |
-          python -c 'import sys; assert sys.version_info[:2] == (3, 8), sys.version'
+          python --version
           python -m runtime.kit_agent --help > /dev/null
           python -m unittest discover -s tests -p 'test_kit_py38_runtime_gpt.py' -v
-      - name: Verify the complete offline Kit mount on Python 3.8
+      - name: Verify the complete offline Kit mount
         run: |
           python scripts/kit_host.py build --repo . --output "$RUNNER_TEMP/kit-py38.zip"
           python scripts/kit_host.py mount --archive "$RUNNER_TEMP/kit-py38.zip" --destination "$RUNNER_TEMP/kit-py38-mounted" --expected-commit "$(git rev-parse HEAD)"
@@ -51,5 +62,21 @@ jobs:
           python -m unittest discover -s tests -p 'test_kit_host_contract_round2.py' -v
           python -m unittest discover -s tests -p 'test_kit_indexed_opening_gpt.py' -v
           python -m unittest discover -s tests -p 'test_kit_player_save.py' -v
-      - name: Run complete repository tests on real Python 3.8
+      - name: Run complete repository tests
         run: python -m unittest discover -s tests -q
+
+  windows-instructions:
+    name: Windows host instructions
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.15'
+      - name: Check current instructions, generated persona and host entry points
+        run: python -m unittest tests.test_host_instruction_scope tests.test_cold_start_mount tests.test_play_loop_rule tests.test_project_context_status tests.test_start_here -q

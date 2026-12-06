@@ -34,3 +34,7 @@ saves/
 
 # playtest snapshots hold licensed rooms; never commit
 tests/fixtures/declared/snaps/
+
+# Local Python environments.
+.venv/
+venv/

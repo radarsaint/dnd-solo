@@ -93,7 +93,7 @@ KRABS is not a greenfield proposal.
 
 The current executable system is much narrower than the intended end state.
 
-"dnd-solo" currently provides a SQLite chat-hosted solo-DM runtime that can load and chain conforming authored room files. Area 6c is still the only richly authored room on current main; the watchroom is synthetic and area 17a is a sparse stub. That loader is not source-to-room. Kit cannot yet turn untouched keyed adventure text into the next playable room. Running any keyed area of the book is the product target, not a description of what is built. PR #100 is the proposed authoring path, not current capability.
+The executable runtime now includes whole-book Module Map preparation, room projection and world response, as well as SQLite state and the chat bridge. This is implemented machinery, not general DM-quality acceptance. See PROJECT_CONTROL.md and docs/rebuild/HANDOFF.md for the current defects and complete-adventure gate; dated implementation labels elsewhere in this specification are not a live status report.
 
 The implemented foundation includes, in various degrees:
 
@@ -878,7 +878,7 @@ It does not replace the existing scene-discernment contract with a broader abstr
 
 The major unknown is transfer.
 
-Area 6c is one room.
+One regression fixture cannot establish transfer across an adventure.
 
 A second genuinely different playable scene is required before this mechanism can be considered generic.
 

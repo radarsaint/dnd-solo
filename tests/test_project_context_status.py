@@ -2,7 +2,7 @@
 
 These tests prove structural routing and cursor mechanics only.
 They do not prove that a model understands the project, and they do not
-treat Area 6c or any campaign room as the architecture of Kit.
+treat any historical fixture as the architecture of Kit.
 """
 import hashlib
 import importlib.util
@@ -320,7 +320,7 @@ class ProjectContextStatusTests(unittest.TestCase):
         self.assertTrue(route['implementation_files_conditional'])
         self.assertTrue(route['live_play_distinguished'])
         self.assertFalse(route['changelog_required'])
-        self.assertFalse(route['area_6c_treated_as_architecture'])
+        self.assertFalse(route['historical_fixture_treated_as_architecture'])
         self.assertFalse(route['proves_gpt_understanding'])
         self.assertFalse(route['proves_worker_understanding'])
 
