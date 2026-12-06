@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 76,
+  "state_revision": 77,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "06939ed71c95bc4fd74dc42269d2bc880d8857e1",
+    "last_semantic_commit": "4e31e8886f2db5c29e1b3db3891f1ae2a81ae9f2",
     "last_reviewed_on": "2026-12-06"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "06939ed71c95bc4fd74dc42269d2bc880d8857e1",
+      "radarsaint/dnd-solo": "2880e76a979cf15ae6faf312a6c15e0843935764",
       "radarsaint/bfdm-corpus": "f672fd8b65c64fc2c375b84af3331ee32ac5658d"
     },
     "context_inbox": {
@@ -25,9 +25,9 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-06",
-    "scope": "Reviewed dnd-solo main after #223 merge (b5533ace66a5cbd560cfb8063d20d87f80136a48); no new #115 comments beyond 6598407850. Accepted restored December rebuild on main; recorded open Map state and cross-room NPC movement items. No bfdm-corpus change.",
-    "result": "Accept: #223 restores the December rebuild to main as the current integration lane. Whole-book Module Maps, world engines, chapter-batched prep and slim turns are present. First speedruns failed; save/resume of book-wide Map state and cross-room NPC movement remain open. Does not certify table readiness or v1.0. Brain header and Dec 6 paragraph updated on main. Unresolved items unchanged.",
-    "resulting_brain_commit": "06939ed71c95bc4fd74dc42269d2bc880d8857e1",
+    "scope": "Reviewed dnd-solo main after #224 merge (2880e76a979cf15ae6faf312a6c15e0843935764); no new #115 comments beyond 6598407850. Accepted modernization of entry points and control to whole-book architecture; product defects remain open. No bfdm-corpus change.",
+    "result": "Accept: #224 makes active host guidance, current control, contributing instructions and the context checker current for the whole-book Kit. Retired single-room prototype references are removed from active paths. No gameplay rules or private source material changed. December rebuild remains the integration lane; adventure defects remain open. Brain header updated on main. Unresolved items unchanged.",
+    "resulting_brain_commit": "4e31e8886f2db5c29e1b3db3891f1ae2a81ae9f2",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
