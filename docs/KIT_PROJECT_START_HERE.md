@@ -23,7 +23,6 @@ Ten legacy ChatGPT Project resources were audited on 2026-10-08. On 2026-12-06 t
 | `BFDM Corpus Research.txt` (both copies) | The earlier cognitive-core proposal is not the accepted direction. The later artifact's empirical sequence is. | `bfdm-corpus/main` `research/PROJECT_DECISIONS.md` and `research/NEXT_HANDOFF.md`: Stage 1 make history researchable; Stage 2 reconstruct expert judgment; Stage 3 build and test minimal cognition; Stage 4 architect from observed failures. Stage 4 stays hypothesis space, not committed implementation. |
 | `Corpus State Chat.txt` | Dated coordination snapshot. | Current coordination and control surfaces supersede it. |
 | `Corpus Understanding Assessment.txt` (both copies) | The first is the planning artifact for the Project Brain and restartable Gardener work now in the coordination PRs. The second proposes a generalized Restartable Role Runtime. | That generalized runtime is not current architecture and is outside current implementation scope. Do not build it from this attachment. |
-
 | `Continue bridge repair.txt` | Dated T-001 package and local test handoff, not evidence of current independent review or installation. | Historical attachment only. Current research acceptance and runtime state require their owning evidence and current sources. |
 
 ## Platform boundary
