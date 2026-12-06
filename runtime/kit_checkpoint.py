@@ -66,7 +66,7 @@ def _adventure(db, runtime):
     raise CheckpointError('The private adventure matching this game is missing; full continuation was not saved.')
 
 
-def create(db, checkpoint_id, public_sha, expected_revision, public_files=None, player_sheet=None):
+def create(db, checkpoint_id, public_sha, expected_revision, public_files=None, player_sheet=None, public_restore=None):
     from .state_context import Runtime
     runtime = Runtime(str(db))
     root = Path(db).resolve().parent / '.kit-dm-checkpoints'
@@ -83,14 +83,18 @@ def create(db, checkpoint_id, public_sha, expected_revision, public_files=None, 
                 if revision != expected_revision:
                     raise CheckpointError('The game advanced while saving; retry save at the current revision.')
             # Player-owned edits accepted by save must also reach the private copy.
-            if player_sheet is not None:
+            if player_sheet is not None or public_restore is not None:
                 staged = Runtime(str(snapshot))
                 try:
                     from . import pc_sheet
-                    if pc_sheet.with_real_name(player_sheet) != staged.load()[1].get('player_sheet'):
+                    changed_sheet = player_sheet is not None and pc_sheet.with_real_name(player_sheet) != staged.load()[1].get('player_sheet')
+                    if changed_sheet or public_restore is not None:
                         if staged.db.execute('SELECT 1 FROM kit_pending').fetchone():
                             raise CheckpointError('Finish or abandon the pending turn before saving an edited sheet.')
-                        staged.set_player_sheet(player_sheet)
+                        if changed_sheet:
+                            staged.set_player_sheet(player_sheet)
+                        if public_restore is not None:
+                            staged.restore_campaign(**public_restore)
                         revision = staged.load()[0]
                 finally:
                     staged.close()

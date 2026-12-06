@@ -202,6 +202,22 @@ class MapSaveResume(Book):
         finally:
             restored.close()
 
+    def test_accepted_campaign_edit_reaches_private_continuation(self):
+        self.advance()
+        saved = kit_save.save(str(self.db))
+        path = Path(saved['folder']) / 'campaign.json'
+        campaign = json.loads(path.read_text(encoding='utf-8'))
+        campaign['loot'].append({'item': 'A player-kept token', 'room_id': 'earlier-room'})
+        path.write_text(json.dumps(campaign), encoding='utf-8')
+        saved = kit_save.save(str(self.db))
+        db = Path(self.transport.name) / 'campaign-edit.sqlite'
+        kit_resume.resume(str(db), saved['zip'], private_checkpoint=saved['private_checkpoint'])
+        restored = Runtime(str(db))
+        try:
+            self.assertIn({'item': 'A player-kept token', 'from': 'earlier-room'}, restored.load()[1]['carried'])
+        finally:
+            restored.close()
+
     def test_failed_player_zip_publication_preserves_previous_archive(self):
         self.advance()
         result = kit_save.save(str(self.db))
