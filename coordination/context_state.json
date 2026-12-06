@@ -2,7 +2,7 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 88,
+  "state_revision": 89,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
@@ -33,7 +33,7 @@
   "active_pass": null,
   "unresolved": [
     "Independent continuity and actual destination-host acceptance remain unverified where not exercised. Historical #118 G5/G6 are evidence of earlier acceptance requirements, not prerequisites for ordinary work; current repository acceptance is #228.",
-    "ChatGPT Project source membership/detachment is not established by GitHub changes. The Project router lists superseded filenames; actual UI access remains a distinct capability.",
+    "2026-12-06 Project-visible file listing found eleven legacy resources, including the dated bridge-repair note. Project router records all eleven as historical. No UI detachment was performed or certified; account-wide membership is not established.",
     "Legacy paid play is not a supported host route; any removal is separate product maintenance.",
     "October #115 comment 6158450658 and closed unmerged #122 describe historical combat proposals. Main now offers structured combat_acts, has an open-ask path and public-event fallback; legacy clause splitting is opt-in. Existing tests cover many parts of the October plan, but exact current equivalence and experienced behavior are not certified. Reproduce specific remaining failures in owning product tasks rather than treating the entire October plan as unimplemented.",
     "October #115 comment 6266120288 records accepted user ruling requirements. Current sheet intake identifies unsourced proficiencies, asks once without auto-ruling, and preserves settled proficiency sources; exact no-slot/upcast and equipment misuse/negotiated ruling behavior still requires targeted comparison. Do not treat the dated draft status as current.",
