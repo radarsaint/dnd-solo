@@ -6,6 +6,13 @@
 > Statements below that GitHub was not pushed describe the December 5 checkpoint.
 > The old blanket stop-before-merge rule is superseded for the authorized recovery.
 
+> **Current engineering evidence:** the recovered runtime passed 2,314 tests on
+> actual Python 3.8 (7 skips), targeted source/secrecy/save checks, and an independently
+> downloaded release mount. Minimum-version execution is no longer an unperformed
+> task. Review requirements and real-host adventure acceptance remain separate.
+> For current work and user authority use PROJECT_CONTROL.md and AGENTS.md;
+> December 5 workspace/branch descriptions below are historical checkpoints.
+
 Owner: Brendon. Written by Claude (PM of the rebuild). Living document: update the "Status" and "Open tasks"
 sections whenever work lands. Plain-English work log with every decision and result: Google Doc
 "Kit Rebuild — Work Log" in Drive › Dm kit › Kit Rebuild — Claude.
@@ -101,14 +108,14 @@ engine, move reader, PDF reader, personality core.
 - Still open after the fix wave: NPC cross-room movement (E4); saves keeping book-wide Map state; Kit-judgment
   endings; Python 3.8 run of the suite (only 3.13 here).
 
-## 8. Open tasks Codex can take (bounded; one PR-sized change each; stop before merge)
+## 8. Open tasks (bounded; one useful behavioral outcome per change)
 
 1. **Review** each merge in §4 against its report: correctness, Python 3.8 compatibility (run the suite under a
-   real 3.8 if available — not done yet), secrecy/agency regressions. Report findings; don't refactor.
+   real 3.8 — now verified during recovery), secrecy/agency regressions. Report findings; don't refactor.
 2. **Saves keep book-wide Map state** (agendas, attitudes, learned claims, threads, clocks) through
    `kit_save`/`kit_resume`.
 3. **Cross-room NPC movement (E4)** per `docs/rebuild/MODULE_MAP.md` §B.5.
 
 Rules for any agent: read `/docs/rebuild/HANDOFF.md` (this file) first; no published book text, names or page refs
 in code/tests/logs/repo; fix missing data or missing engine steps, never by adding validators or play-card rules;
-Python 3.8 compatible; plain-English reports; stop before merging.
+Python 3.8 compatible; plain-English reports; integrate and verify according to the user's current authorization.

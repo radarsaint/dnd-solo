@@ -44,7 +44,7 @@ player's own sheet, ids, counts and a hash. Nothing is copied from the room file
 ## Tests
 
 `tests/test_kit_player_save.py` mounts every synthetic room under `tests/fixtures/rooms/`,
-the 6c regression fixture, and a watchroom variant with a secret exit, a hidden actor with
+the historical regression fixture, and a watchroom variant with a secret exit, a hidden actor with
 secrets and a hidden fact. For each, it collects every string of the room the player cannot
 see, plus the room's DCs and the raw `source` body, and checks that none appears in any
 exported file. A clean-dir test builds the release ZIP, unzips it, and runs `start` then `save`

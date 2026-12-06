@@ -14,6 +14,10 @@ ENTRY_POINTS = (
     'docs/PLAY_CARD.md', 'docs/LANDING_CARD.md', 'docs/WHAT_WE_ARE_BUILDING.md',
     'docs/personality/dm-personality-core.md', 'docs/architecture/KRABS.md',
     'docs/rebuild/HANDOFF.md', 'docs/rebuild/MODULE_MAP.md',
+    'docs/architecture/PLAYER_SAVE.md', 'docs/architecture/ROOM_LOADER.md',
+    'docs/architecture/kit-claims-knowers.md', 'docs/GPT_HANDOFF_CLAIMS.md',
+    'docs/architecture/kit-agendas.md', 'docs/GPT_HANDOFF_AGENDAS.md',
+    'docs/architecture/kit-expression-gap.md', 'docs/PROJECT_UNDERSTANDING.md',
     'scripts/cold_start_block.md',
 )
 RETIRED = re.compile(r'\b6c\b|06c|uktarl', re.I)
@@ -24,6 +28,9 @@ class HostInstructionScope(unittest.TestCase):
         for name in ENTRY_POINTS:
             with self.subTest(path=name):
                 self.assertIsNone(RETIRED.search((ROOT / name).read_text(encoding='utf-8')))
+        for path in (ROOT / 'docs/voice').glob('*.md'):
+            with self.subTest(path=str(path)):
+                self.assertIsNone(RETIRED.search(path.read_text(encoding='utf-8')))
 
     def test_cli_help_is_campaign_independent(self):
         env = dict(os.environ, PYTHONUTF8='1')
