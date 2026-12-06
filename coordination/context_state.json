@@ -2,17 +2,17 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 85,
+  "state_revision": 86,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "1e16b95e00111df32af479500e6b639b8c3ac558",
+    "last_semantic_commit": "cf187d90b69aeb5be2d6657f5cd496a79e949952",
     "last_reviewed_on": "2026-12-06"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "5bb3eff419f02fb705fea48a897bed929c7d063f",
-      "radarsaint/bfdm-corpus": "f672fd8b65c64fc2c375b84af3331ee32ac5658d"
+      "radarsaint/dnd-solo": "bc057281b711081917e376c8b6a2f04c883cbfa5",
+      "radarsaint/bfdm-corpus": "43fda0f8508c2f7eb177596307bc0c9b5da9da93"
     },
     "context_inbox": {
       "repo": "radarsaint/dnd-solo",
@@ -25,9 +25,9 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-06",
-    "scope": "Reviewed dnd-solo main after #234 merge (5bb3eff419f02fb705fea48a897bed929c7d063f); no new #115 comments beyond 6598407850. Accepted documentation and authority gap resolution.",
-    "result": "Accept: #234 classifies path families, fixes broken links and stale references, aligns play-loop blocks, removes unsupported fixed latency claims, makes hash echo optional, opts out of obsolete BFDM fallback. No gameplay changes. Brain updated on main. Unresolved items unchanged. No bfdm-corpus change.",
-    "resulting_brain_commit": "1e16b95e00111df32af479500e6b639b8c3ac558",
+    "scope": "Reviewed bfdm-corpus main after #63 merge (43fda0f8508c2f7eb177596307bc0c9b5da9da93) and dnd-solo main after #235 merge (bc057281b711081917e376c8b6a2f04c883cbfa5); no new #115 comments beyond 6598407850. Accepted authority boundary cleanups.",
+    "result": "Accept: bfdm-corpus #63 retires duplicate coordination and bootstrap/named-executor gates, points to Dnd Solo shared authority. dnd-solo #235 prunes bootstrap, makes CONTRIBUTING task-first, separates host context. Brain updated on main. Unresolved items unchanged. No further bfdm-corpus control correction needed.",
+    "resulting_brain_commit": "cf187d90b69aeb5be2d6657f5cd496a79e949952",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
