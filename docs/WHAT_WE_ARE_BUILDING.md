@@ -12,4 +12,4 @@ The current rebuild connects whole-book understanding to world behavior and give
 the host a smaller narration job. The immediate proof is complete adventures
 through the actual host without developer nudges. Read [current work](../PROJECT_CONTROL.md)
 for what is built and what is still failing, [the rebuild handoff](rebuild/HANDOFF.md)
-for implementation, and [KRABS](architecture/KRABS.md) for the long-term specification.
+for historical implementation evidence, and [KRABS](architecture/KRABS.md) for the long-term specification.
