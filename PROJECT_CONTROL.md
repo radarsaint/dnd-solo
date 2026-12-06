@@ -1,7 +1,6 @@
 # Kit — current project state
 
-Updated 6 December 2026. This is the current runtime orientation; Git history
-preserves prior checkpoints. Inspect live main and the owning task before editing.
+Updated 6 December 2026. Current product orientation, not a second operational authority. Start with the task and live main; [COORDINATION.md](COORDINATION.md) defines authority. Git history preserves prior checkpoints.
 
 ## Development baseline
 
@@ -47,16 +46,13 @@ unsatisfying run does not meet the project's purpose.
 
 ## Evidence and remaining proposals
 
-The recovered runtime passed 2,314 tests on actual Python 3.8 (7 skips), targeted
-source/secrecy/save checks and complete offline mounting. The released merge ZIP
-was downloaded independently and mounted, verifying all 536 files. The broad
-Windows suite was not certified: SQLite cleanup locking interrupted the run.
+The December recovery passed 2,314 tests on actual Python 3.8 (7 skips), targeted source/secrecy/save checks and offline mounting. Later repository refactor #234 passed 2,319 tests (7 skips) on Python 3.8 and 3.15; #235 passed all three exact-head CI workflows and its verified 548-file artifact mounted with the dedicated host context. These are dated verification results, not a claim of current whole-adventure play or of the full suite on Windows. Check the exact live commit's CI and release separately.
 
 PR #222 is a separate failing source-authority proposal; reconcile its requirements
 with the rebuilt runtime. PR #219 cache isolation, #212 character creation and
 #203 Android host remain preserved proposals. The older CLI stack is deferred.
 The [recovery record](docs/rebuild/GITHUB_RECOVERY.md) gives their dispositions.
-Open does not mean active, tested or accepted. PRs #226, #227 and #229 integrated hosting and repository-authority documentation repairs. The repository-operability refactor is tracked in [#228](https://github.com/radarsaint/dnd-solo/issues/228). Current procedural authority is [COORDINATION.md](COORDINATION.md); historical attribution is not ownership. All eight preserved development PRs have current dispositions in GitHub. None is a mandatory dependency for unrelated work.
+Open does not mean active, tested or accepted. PRs #226, #227 and #229–235 integrated repository and hosting repairs. #235 made CONTRIBUTING task-first and separated HOST_INSTRUCTIONS from the contributor router. BFDM #63 retired the sibling's obsolete provider-bound coordination. The repository-operability refactor is tracked in [#228](https://github.com/radarsaint/dnd-solo/issues/228). Current procedural authority is [COORDINATION.md](COORDINATION.md); historical attribution is not ownership. All eight preserved development PRs have preliminary dispositions in GitHub; compare their actual changes and tests against live main before reuse. None is a mandatory dependency for unrelated work.
 
 No Samsung deployment, paid-model integration, Candy C completion or BFDM research
 promotion is implied. Runtime engineering truth lives here; historical source truth

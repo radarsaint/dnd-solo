@@ -2,7 +2,7 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 86,
+  "state_revision": 87,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
@@ -32,19 +32,18 @@
   },
   "active_pass": null,
   "unresolved": [
-    "Issue #118 G5 is unmet.",
-    "ChatGPT Project source membership remains a manual Project-UI change. G6 stays open.",
-    "Legacy paid play route remains frozen; removal is unassigned and must be scoped against current runtime.",
-    "Post-#101 combat/engine items (open-ask gate at RoomAdjudicator.resolve, public_event fallback after failed narration, #122 Kit-declared combat_acts) are still pending.",
-    "PR #122 Kit-declared combat_acts is draft; word-matching parser ends only after it lands. Main default path unchanged.",
-    "#115 comment 6158450658 plan items beyond the two #101 fixes are not fixed on main.",
-    "Legitimate Mad Mage opening remains blocked on missing room files. Adventure ingestion first slice is live for supplied text, but Mad Mage rooms unauthored and room-format expressiveness open.",
-    "#115 comment 6266120288 (2026-10-19 DM Kit rulings on spell slots, equipment misuse, unsourced proficiencies) is PENDING REVIEW; draft PR in progress, nothing merged. Not reconciled as live truth.",
-    "Ordinary-GPT complete load and reset recovery via LOAD_KIT.md remains unproved. Work-host and CI checks do not certify the destination host.",
-    "Goldscale vs older in-play pricing formula discrepancy (rounding, weapon bonus, inputs, charges) is open for Brendon; in-play shop left unchanged.",
-    "Save/resume of book-wide Map state and cross-room NPC movement remain open after #223."
+    "Independent continuity and actual destination-host acceptance remain unverified where not exercised. Historical #118 G5/G6 are evidence of earlier acceptance requirements, not prerequisites for ordinary work; current repository acceptance is #228.",
+    "ChatGPT Project source membership/detachment is not established by GitHub changes. The Project router lists superseded filenames; actual UI access remains a distinct capability.",
+    "Legacy paid play is not a supported host route; any removal is separate product maintenance.",
+    "October #115 comment 6158450658 and closed unmerged #122 describe historical combat proposals. Main now offers structured combat_acts, has an open-ask path and public-event fallback; legacy clause splitting is opt-in. Existing tests cover many parts of the October plan, but exact current equivalence and experienced behavior are not certified. Reproduce specific remaining failures in owning product tasks rather than treating the entire October plan as unimplemented.",
+    "October #115 comment 6266120288 records accepted user ruling requirements. Current sheet intake identifies unsourced proficiencies, asks once without auto-ruling, and preserves settled proficiency sources; exact no-slot/upcast and equipment misuse/negotiated ruling behavior still requires targeted comparison. Do not treat the dated draft status as current.",
+    "Whole-book ingestion and Module Map preparation are implemented (#223); actual Mad Mage and other complete-adventure play remain unverified, not blocked solely by absence of preauthored room files.",
+    "Goldscale versus older in-play pricing formula discrepancy remains a product question until evidence or director decision resolves it.",
+    "Book-wide Map save/resume, cross-room NPC movement and honest complete-adventure acceptance remain open after #223; follow PROJECT_CONTROL.md and actual play evidence."
   ],
-  "needs_review": [],
+  "needs_review": [
+    "October combat and ruling requirements have been reclassified against current source, but exact product equivalence and independent play evidence remain open. No automatic cursor advance from this maintenance patch."
+  ],
   "checkpoint_rules": {
     "sha_advance_means": "REVIEW_REQUIRED_NOT_AUTOMATIC_SEMANTIC_STALENESS",
     "advance_only_after": [

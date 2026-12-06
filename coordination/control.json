@@ -3,7 +3,7 @@
   "repo": "radarsaint/dnd-solo",
   "role": "EXECUTABLE_RUNTIME",
   "sibling_repo": "radarsaint/bfdm-corpus",
-  "last_verified_main": "3852ac2bfb9cac523d1340fab7d1d819f38542f0",
+  "last_verified_main": "75655ad2394414607a4cb63da1ff11e4552536be",
   "verified_on": "2026-12-06",
   "current_entrypoint": "PROJECT_CONTROL.md",
   "coordination_contract": "COORDINATION.md",
@@ -20,7 +20,8 @@
     "docs/rebuild/GITHUB_RECOVERY.md",
     "docs/audits/2026-10-07-four-audit-synthesis.md",
     "docs/personality/2026-10-21-mount-to-north-star-handoff.md",
-    "docs/architecture/persona-continuity.md"
+    "docs/architecture/persona-continuity.md",
+    "docs/history/retired-guidance/README.md"
   ],
   "verify_live_main_before_state_sensitive_work": true,
   "canonical_rule": "dnd-solo main is executable runtime truth; open PRs are proposed state",
@@ -45,7 +46,8 @@
     "issue": 115,
     "role": "UNRECONCILED_SEMANTIC_DELTA_INBOX_NOT_AUTHORITY_NOT_WORK_QUEUE"
   },
-  "context_backflow": "SUBSTANTIAL_WORK_CLASSIFIES_CONTEXT_IMPACT_AND_UPDATES_CANONICAL_CONTEXT_OR_ENQUEUES_SEMANTIC_DELTA_ISSUE_115",
+  "context_backflow": "MATERIAL_SEMANTIC_CHANGES_UPDATE_CANONICAL_CONTEXT_OR_ISSUE_115; ORDINARY_PROGRESS_USES_OWNING_ISSUE_OR_PR; NO_MANDATORY_DISPATCH",
   "gardener_state": "coordination/context_state.json",
-  "gardener_state_role": "SINGLE_SHARED_RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE"
+  "gardener_state_role": "SINGLE_SHARED_RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
+  "verification_scope": "OBSERVED_DEVELOPMENT_BASELINE_AND_AUTHORITY; NOT_GAMEPLAY_CERTIFICATION"
 }
