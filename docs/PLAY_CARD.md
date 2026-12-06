@@ -1,6 +1,6 @@
 # Play card
 
-Read once at mount; never reread docs in play. Current book preparation: `docs/HOST_GUIDE.md`; `docs/LANDING_CARD.md` is the legacy opening reference. Rules: the packet's `instructions`.
+Read once at mount; never reread docs in play. Book prep: `docs/HOST_GUIDE.md`. Rules: the packet's `instructions`.
 
 ## Checks
 
@@ -18,7 +18,7 @@ Patter never adds a round trip. A check ask is one line: `Feet or the door? Eith
 2. If it returns `spoken`, show it and stop (a bare `Yes.` on the waiting opening does this).
 3. Else write `o.json`; `python3 -m runtime.kit_agent complete --db kit.sqlite --turn-id <turn_id> --input-file o.json`; show only `spoken`. Read any `notes`; they are advice.
 
-Decision fields are optional subject to the packet's instructions. These are illustrative decision/performance shapes, not standalone complete submissions. Add the packet's actual `manifest` echo (`session` and `room` hashes) and obey the current turn constraints; use `rehydrate` when the packet is missing.
+Every decision key is optional. Both of these are accepted as they stand:
 
 ```json
 {"decision": {}, "performance": {"segments": [{"speaker": "Narrator", "text": "Cold air moves through the place, and the light is poor."}, {"speaker": "Kit", "text": "Where do you look first?"}]}}

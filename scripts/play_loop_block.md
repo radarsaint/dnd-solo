@@ -5,7 +5,7 @@
 - **Never open, search, or inspect runtime source, schemas, or tests during play.** The packet tells you everything a turn needs. If something is unclear, follow the packet's instructions or `retry_instruction`, or run `rehydrate`. Measure actual command and host latency; do not assume a fixed duration.
 - **Per turn, exactly this:**
   1. Write the player's exact words to `a.txt`, then run `python3 -m runtime.kit_agent prepare --one-pass --db kit.sqlite --action-file a.txt`
-  2. Write one JSON object `{"decision", "performance", "manifest"}` to `o.json`, following the packet. `manifest` is only `{"session": "<hash>", "room": "<hash>"}`. Copy filled examples from `shapes`.
+  2. Write one JSON object `{"decision", "performance"}` to `o.json`, following the packet. The old hash echo is optional. Copy filled examples from `shapes`.
   3. Run `python3 -m runtime.kit_agent complete --db kit.sqlite --turn-id <turn_id> --input-file o.json`. If accepted, show only `spoken`. If rejected, paste `fix` and complete the same `turn_id` once. Do not prepare again.
 - **Turn spine:** the packet's `player_move` and `open_ask` say what the player did and what Kit is waiting on. Answer the open ask first (a number inside a question still answers it), keep the PC where the player said he is, and ask or resolve in a reply, never both. Details: PLAY_CARD "Moves and open asks".
 - **If `prepare` returns `turn_pending`:** a turn is already waiting and nothing was recorded. Run its `next_command` (the `complete` for that `turn_id`). A bare yes completes the pending opening: prepare returns `spoken` and you show it. It is never an in-fiction action. Do not draft a decision for it.

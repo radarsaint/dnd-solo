@@ -58,7 +58,7 @@ record its `spoken`.
 2. cd $REPO && python3 -m runtime.kit_agent prepare --one-pass --db $RUN/kit.sqlite --action-file $RUN/a.txt > $RUN/c.json 2>&1
       if c.json has "spoken" (prepare committed it: a roll call, a Yes, a lookup), go to 5
       if it says turn_pending, run its next_command first (that is part of this turn)
-3. write $RUN/o.json  {"decision", "performance", "manifest"}  following the packet
+3. write $RUN/o.json  {"decision", "performance"}  following the packet
 4. cd $REPO && python3 -m runtime.kit_agent complete --db $RUN/kit.sqlite --turn-id <turn_id> --input-file $RUN/o.json > $RUN/c.json 2>&1
       on a rejection ("stage": "rejected"): change only what its message names, complete the same
       turn_id once more (the engine often commits its own line then). Record only after the last try.
