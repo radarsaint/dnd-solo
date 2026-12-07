@@ -2,15 +2,9 @@
 
 Box served: **1 (Prep)**, feeding **2 (World state)** and **3 (Turn loop with the world in it)**.
 
-Kit already has engines that make a place feel alive (agendas, claims, story brief, triggers, attitudes,
-combat morale, timed procedures, world response). They work on hand-written rooms. On an ingested book
-they get nothing to read, so nothing in the world wants anything. The **Module Map** is the one data
-structure book prep must produce, once per book, so those engines run on that book **without changes to
-the engines**. This document is the contract: what the engines read (A), the Map's shape and exactly how it
-projects into today's per-room JSON (B), which fields must quote the book and which are DM reading (C), and a
-worked example (D).
+The **Module Map** is the whole-book preparation contract feeding the existing world engines: places, exits, people, motives, knowledge, triggers, clues, clocks and endings. Host preparation produces it from authorized source material; the runtime validates and projects it into room state. Map rooms use world response by default. This is the implemented direction, not proof that every prepared adventure is playable.
 
-**Implementation boundary:** this document preserves the original Module Map design contract. The current executable schema and implementation are authoritative for what actually runs. Section 0, the "after ingest today" columns, and the original engine-gap measurements below describe the pre-rebuild baseline; do not treat them as current defects without checking live code and tests. See [current product state](../../PROJECT_CONTROL.md) and [host guide](../HOST_GUIDE.md) for current work and preparation.
+**How to use this document:** the current schema, runtime and tests below define executable behavior. Sections 0, A and B preserve the original design and pre-rebuild measurements; they are not a second current engine inventory or instruction to hand-build rooms. Current preparation follows [HOST_GUIDE.md](../HOST_GUIDE.md). Current repair priorities and acceptance are in [PROJECT_CONTROL.md](../../PROJECT_CONTROL.md) and [#28](https://github.com/radarsaint/dnd-solo/issues/28).
 
 | Source | Purpose |
 |---|---|
@@ -32,7 +26,7 @@ The checker is a compatibility command calling the runtime's actual validation a
 
 ---
 
-## 0. What ingest produces today (measured)
+## 0. What ingest produced before the December rebuild (historical measurement)
 
 All three synthetic fixtures in `tests/fixtures/adventures/*.txt` (11 locations) and the example adventure in
 this folder (4 locations) were run through `kit_adventure.import_adventure` + `compile_location` in a scratch
@@ -253,11 +247,11 @@ engine today. They project as text only (thresholds and endings). E3 adds the ev
   The four projected example rooms are 4.7–8.0 KB whole, and all pass. On a big book, the projector must cap
   claims per room (found-here first, then known-here) and stop adding `mm_` facts past the cap.
 
-### B.5 What today's engines cannot do even with a full Map (engine steps, smallest first)
+### B.5 Original pre-rebuild engine gaps and their current disposition
 
-The Map carries all of this data now, so each step below is a small engine change, not a new data source.
+The table records the original diagnosis, not today's list of missing engines. E1 (book state carry), E2 (claim-driven exit discovery), E3 (condition-based endings), E5 (default world response) and E6 (truth learned from a knower) have implemented paths and regressions in `runtime/kit_module_map.py` and `tests/test_kit_module_map.py`. Their full-adventure behavior is not certified. E4 (mobile NPC identity) remains [#250](https://github.com/radarsaint/dnd-solo/issues/250); fresh save/resume is [#249](https://github.com/radarsaint/dnd-solo/issues/249). Current movement/discovery/clock failures are [#247](https://github.com/radarsaint/dnd-solo/issues/247), and actual ending verification is [#248](https://github.com/radarsaint/dnd-solo/issues/248). Do not reimplement E1–E3/E5/E6 from this historical table; reproduce the remaining defect against live main.
 
-| # | Gap (verified in code) | Effect at the table | Smallest engine step |
+| # | Pre-rebuild gap | Effect at that checkpoint | Original proposed engine step |
 |---|---|---|---|
 | E1 | `agenda`, `attitudes`, `claims.learned`, `open_threads` are room-scoped (`kit_rooms.SESSION_KEYS`) | A book clock restarts in every room. A clue learned in room 2 does not satisfy a condition in room 3. A thread planted in room 1 vanishes in room 2. | Make these keys session-scoped. Map ids are already book-global (clue, clock and person ids). |
 | E2 | No production code emits `reveal_exit` (only tests) | Secret doors and trapdoors can never be used | When a claim with `reveals_exit` is learned (the two `claim_learned` sites in `kit_agent`), also emit `reveal_exit` |
@@ -266,7 +260,7 @@ The Map carries all of this data now, so each step below is a small engine chang
 | E5 | `world_response` is opt-in (`--world-response`) | Even with goals, NPCs only react when the flag is passed | Default it on when the room has `_module_map` (PM decision) |
 | E6 | Only an active PC check marks a claim learned. An NPC saying the truth (`claim_said`, stance `truth`) does not. | Being told a secret does not count for hooks, `needs` or conditions | On `claim_said` with stance `truth` from a `knows` holder, also commit `claim_learned` |
 
-Not modelled by any engine, so carried in the Map as data only: encounter `awareness` `unaware`/`asleep` (no
+At the original design checkpoint, these were recorded as data-only concerns; verify the current schema/consumers before proposing implementation: encounter `awareness` `unaware`/`asleep` (no
 monster-surprise-by-PC path except `scene.pc_hidden`), fact `alarm` responders (dead field), and book endings
 `judged` by Kit.
 

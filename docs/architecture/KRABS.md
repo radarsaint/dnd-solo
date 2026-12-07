@@ -8,7 +8,7 @@
 **Canonical implementation repository:**  
 https://github.com/radarsaint/dnd-solo
 
-**In-repo BFDM mirror:** removed on the retirement branch. Do not recreate corpus/bfdm or corpus/brendon in this repository. `main` still has the obsolete copy until that branch lands.
+**In-repo BFDM mirror:** retired from main. Do not recreate `corpus/bfdm` or `corpus/brendon`; use the separate research repository when a task needs BFDM evidence.
 
 **Canonical BFDM research repository:**  
 https://github.com/radarsaint/bfdm-corpus
@@ -26,7 +26,7 @@ It does not assume every useful theory about Dungeon Master judgment is executab
 Every major mechanism belongs to one of four statuses.
 
 **AS BUILT**  
-Present in the current executable "dnd-solo" runtime or directly tested by it.
+Implemented or directly tested at the specification's relevant checkpoint. Check live main and the owning tests for present implementation and acceptance; this label is not a release certification.
 
 **DESIGNED**  
 Specified closely enough to guide implementation, but not fully built or validated.
@@ -799,7 +799,7 @@ A tavern game does not automatically require a game engine.
 
 "Retrieve before inventing" is only meaningful if the runtime can actually retrieve.
 
-The current prototype uses authored fixtures and bounded room material.
+The runtime supports authorized PDF/text import, structural indexing, host-prepared whole-book Module Maps, and scoped room projection. Authored fixtures remain regression inputs; neither fixtures nor these mechanisms establish reliable general source retrieval. See [current development](../../PROJECT_CONTROL.md) and [the Module Map contract](../rebuild/MODULE_MAP.md).
 
 Production Kit requires source retrieval capable of answering:
 
@@ -1283,7 +1283,7 @@ Source records a reviewer can open in that repository or in an authenticated arc
 Decision cases, propositions, and analyses. Derived text is interpretation. A citation is not semantic verification, and source accessibility is not derived-research trust.
 
 **Removed in-repo mirror**  
-This branch no longer carries corpus/bfdm or corpus/brendon. Those directories were an obsolete bootstrap, not a second canonical corpus. Do not recreate them. `main` still contains the old copy until this branch lands.
+Main no longer carries `corpus/bfdm` or `corpus/brendon`. Those directories were an obsolete bootstrap, not a second canonical corpus. Do not recreate them.
 
 KRABS must not imply that every BFDM conclusion can be re-derived from an old mirror, a pinned ZIP, or a document that calls itself canonical.
 
@@ -1563,7 +1563,7 @@ Capability should be earned progressively.
 
 **Stage 1 — Any keyed room worth playing**
 
-Any keyed area of the book, built from the source text when play reaches it, produces responsive, coherent, entertaining play across multiple exchanges. Tests use varied, unplayed rooms; no room has primacy.
+Any keyed area of a prepared book, using its source-grounded Map and room projection, produces responsive, coherent, entertaining play across multiple exchanges. This is a capability test, not a mandate for per-room host preparation. Tests use varied, unplayed rooms; no room has primacy.
 
 The system understands the room's function rather than merely its facts.
 
@@ -1639,22 +1639,20 @@ The project should avoid building a miniature distributed operating system while
 
 ---
 
-## 34. Immediate Engineering Work
+## 34. Near-term engineering principles and historical milestone
 
-**Status:** CURRENT PRIORITY
+**Status:** DEVELOPMENT PRINCIPLES / HISTORICAL ROOM-FIRST MILESTONE
 
-KRABS should not turn every newly identified end-state concern into an implementation task.
-
-The immediate work remains:
+KRABS should not turn every newly identified end-state concern into an implementation task. Current development priorities live in [PROJECT_CONTROL.md](../../PROJECT_CONTROL.md) and [issue #28](https://github.com/radarsaint/dnd-solo/issues/28): complete-adventure host play from whole-book preparation, without nudges, and a verified mountable build. The following earlier room-first objectives remain useful capability and judgment criteria, not an additional queue or requirement to return to the old preparation route:
 
 1. Preserve Kit as one recognizable persona across ordinary conversation, creative/debrief work, and runtime-backed DM play. Add a small cross-context evaluation now; do not wait for cross-campaign memory infrastructure.
-2. Make any keyed area of the book playable on demand from the source text, proven across varied, unplayed rooms.
+2. Make any keyed area of a prepared book playable from authorized source and Map, proven across varied, unplayed rooms.
 3. Improve each room's ability to adjudicate natural player actions.
 4. Preserve each room's actual play function rather than allowing optional mechanics to swallow it.
 5. Make NPC motives and scene pressure legible in play.
 6. Keep Kit coherent and recognizable inside the game as well as outside it.
 7. Measure full player-visible latency.
-8. Build a second genuinely different playable scene.
+8. Prove transfer across genuinely different playable scenes, not just the original fixture.
 9. Add the minimal scope-persistence fixture from Section 8.
 
 That fixture should test only:
@@ -1678,7 +1676,7 @@ It does not yet provide the breadth of judgment needed for arbitrary D&D play.
 
 **Production source retrieval**
 
-Fixtures are not a campaign-wide source system.
+Fixtures are not a campaign-wide source system. Whole-book ingestion and Map preparation are implemented, but source fidelity, playability across locations and general retrieval remain subject to acceptance.
 
 **Cross-campaign Kit memory**
 

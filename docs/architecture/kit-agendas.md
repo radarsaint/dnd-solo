@@ -5,6 +5,8 @@ Code: `runtime/kit_agenda.py` (plus small hooks in `runtime/kit_agent.py`, `runt
 
 ## Agenda engine
 
+The following field descriptions preserve the underlying agenda design and original adapter. For current Map rooms, `kit_module_map` supplies agendas and the engine offers world response by default. The live host contract is [PLAY_CARD.md](../PLAY_CARD.md) and the minimal decision in [TURN_CONTRACT.md](../TURN_CONTRACT.md); use the packet actually returned by the runtime rather than requiring the older full decision on every turn.
+
 This is Dungeon World fronts and GM moves plus Blades in the Dark clocks, built as one mechanism.
 An **agent** is anything that wants something: an `npc`, a `monster`, a `faction`, the
 `environment`, or a `clock`. The source declares one top-level `agenda` block (the schema is in
@@ -26,7 +28,7 @@ the module docstring), and it is validated when the session initializes.
 - **prepare.** `agenda_here` lists each present agent: its presence, disposition, want,
   available moves, moves blocked by knower bands, and turns since it last acted. It also lists
   the clocks, turns since the last advance, and `must_advance`.
-- **decide.** `agenda {advances, ticks, hold}` is required whenever `agenda_here` is present. An
+- **Legacy decision adapter.** The full decision path required `agenda {advances, ticks, hold}` whenever `agenda_here` was present. The slim host contract fills omitted decisions; when supplying an agenda override, use the current offered fields. An
   advance is a declared move id, or `new` with roots (same root rules as new claims). A hold is
   `engaged` (the player is dealing with that onstage agent now, and the exchange is its advance),
   `quiet` (nothing advances, for the stated reason), `paced` (the same, named for the pace), or
@@ -48,10 +50,9 @@ is not a card action, the private input carries `activities: {id: backgrounded..
 procedure's state is kept. Kit does not remind the player, prompt a choice, or choose for them,
 and the activity resumes when the player acts in it again.
 
-## Salience
+## Salience (original decision field)
 
-`salience: [{thing, reason, roots}]`. When the performance says something catches the eye, draws
-attention, or stands out, salience must be present. Its reason must be a concrete detail of at
+The earlier full decision contract used `salience: [{thing, reason, roots}]`. It required salience whenever the performance said something caught the eye, drew attention or stood out. This is not a mandatory standalone field in the slim decision. Its reason must be a concrete detail of at
 least four words. Its roots must be observable: a visible fact in this area, a known fact, a
 present actor, canon, or an established claim. A root that is still a secret is rejected.
 
