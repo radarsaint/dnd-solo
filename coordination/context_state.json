@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 92,
+  "state_revision": 93,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "79848b4bc349760dc0ccc92f0ca59103dae91467",
+    "last_semantic_commit": "08497ed9c06d4b041064bd7ae66721aaf3e8d949",
     "last_reviewed_on": "2026-12-07"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "79848b4bc349760dc0ccc92f0ca59103dae91467",
+      "radarsaint/dnd-solo": "08497ed9c06d4b041064bd7ae66721aaf3e8d949",
       "radarsaint/bfdm-corpus": "43fda0f8508c2f7eb177596307bc0c9b5da9da93"
     },
     "context_inbox": {
@@ -25,9 +25,9 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-07",
-    "scope": "Reviewed dnd-solo main after #255 merge (f6b72851431d58dd2bad550fd213d9d14cc17630, brain 79848b4bc349760dc0ccc92f0ca59103dae91467); bfdm-corpus unchanged at 43fda0f8508c2f7eb177596307bc0c9b5da9da93; no new #115 comments beyond 6598407850. Narrow accept of #156 recovery.",
-    "result": "Narrow accept: dnd-solo #255 recovers #156 structured command refusals onto current CLI. Narrow transplant of previously authored code; tests retained with temporary DB paths. No gameplay, product, or architectural change. Brain header and note updated on main. Unresolved items unchanged. No bfdm-corpus control correction needed.",
-    "resulting_brain_commit": "79848b4bc349760dc0ccc92f0ca59103dae91467",
+    "scope": "Reviewed dnd-solo main after #258 merge (10ae893cec52d763681d9605f34c38d0b3390a80); brain updated to 08497ed9c06d4b041064bd7ae66721aaf3e8d949; bfdm-corpus unchanged at 43fda0f8508c2f7eb177596307bc0c9b5da9da93; no new #115 comments beyond 6598407850. Accept of #212 recovery.",
+    "result": "Accept: dnd-solo #258 recovers #212 source-verified character options onto current main. Published, third-party and homebrew options eligible when rules verified. Never guess, mix versions, or promise unsupported mechanics. Brain policy already added by merge; header and recovery note refreshed on main. Unresolved items unchanged. No bfdm-corpus correction needed.",
+    "resulting_brain_commit": "08497ed9c06d4b041064bd7ae66721aaf3e8d949",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
