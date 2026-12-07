@@ -32,17 +32,23 @@ Kit's personality core and KRABS remain the product's behavioral references.
 Implementation is not complete-adventure acceptance. See the historical
 [handoff](docs/rebuild/HANDOFF.md) for the exact saved checkpoint and known failures.
 
-## Next work
+## Current development work
 
-1. Check live branches and open PRs for overlapping work. The historical fix-turn/fix-world branches were not in the recovered bundle; compare any later export if it becomes available. Their absence does not block independent authorized work on main.
-2. Repair the failures observed in honest adventure runs: movement into Map places,
-   consistent prepared/completed event text, dialogue, roll binding, clues, clocks,
-   room playability and truthful ending detection.
-3. Make book-wide Map state survive player save/resume; verify consequences after
-   restart, travel and revisit.
-4. Implement cross-room NPC movement and verify world continuity.
-5. Repeat whole-adventure runs through the actual host and record every nudge,
-   rejection, silence and timeout. Then assess the quality of the game with Brendon.
+[Issue #28 — version 1.0 whole-adventure acceptance](https://github.com/radarsaint/dnd-solo/issues/28)
+is the live product acceptance task and links its bounded repair issues:
+
+- [#246 — turn reliability](https://github.com/radarsaint/dnd-solo/issues/246)
+  and [#247 — playable Map travel, discoveries and clocks](https://github.com/radarsaint/dnd-solo/issues/247).
+- [#248 — truthful ending evidence](https://github.com/radarsaint/dnd-solo/issues/248).
+- [#249 — save and fresh resume](https://github.com/radarsaint/dnd-solo/issues/249)
+  and [#250 — cross-room NPC continuity](https://github.com/radarsaint/dnd-solo/issues/250).
+
+Follow the owning live issue and PR for current scope, receipts, overlap and
+continuation. In particular, [PR #251](https://github.com/radarsaint/dnd-solo/pull/251)
+proposes private DM checkpoints for #249; do not duplicate that work or infer
+integration from candidate tests. The earlier fix-turn/fix-world branches were
+not in the recovered bundle. Reconcile any later export without overwriting
+unpublished work.
 
 Version 1.0 requires all three synthetic books and the private benchmark's first
 level played start to finish with zero nudges, plus a mountable build. A fast but
@@ -50,7 +56,7 @@ unsatisfying run does not meet the project's purpose.
 
 ## Evidence and useful development proposals
 
-The December recovery passed 2,314 tests on actual Python 3.8 (7 skips), targeted source/secrecy/save checks and offline mounting. Later #234 passed 2,319 tests (7 skips) on Python 3.8 and 3.15; #235 separated task-first development from host context. #236 consolidated authority by domain; #237 removed duplicate Map implementation/fixtures and retained the executable contract. The later maintenance refactor through #244 passed full Python 3.8 and 3.15 suites, Windows host checks, context checks and cold mounting on exact main `0564d2f45a40195ac57930bf2319a603c2c1e8fd`; [release runtime-0564d2f4](https://github.com/radarsaint/dnd-solo/releases/tag/runtime-0564d2f4) matches the verified archive. This is development/distribution evidence, not real-play acceptance. All refactor implementation PRs through #244 are merged; #228 retains unverified independent-contributor acceptance, not a gate on product work.
+The December recovery passed 2,314 tests on actual Python 3.8 (7 skips), targeted source/secrecy/save checks and offline mounting. Later #234 passed 2,319 tests (7 skips) on Python 3.8 and 3.15; #235 separated task-first development from host context. #236 consolidated authority by domain; #237 removed duplicate Map implementation/fixtures and retained the executable contract. Repository maintenance through #245 is integrated. Exact-main `e622419363f258f45386563f94d65e2236540a03` passed the kit-tests, context and runtime ZIP workflows; [runtime-e6224193](https://github.com/radarsaint/dnd-solo/releases/tag/runtime-e6224193) was published at that exact commit. This dated evidence establishes a tested development snapshot, not real-play acceptance. #228 retains outstanding independent contributor acceptance, not a gate on product work.
 
 Current product tasks and proposals live in GitHub; these are useful next actions, not a second queue:
 
@@ -58,8 +64,7 @@ Current product tasks and proposals live in GitHub; these are useful next action
 - [#222 — interpretation authority](https://github.com/radarsaint/dnd-solo/pull/222): reproduce visibility/identity failures on the current Map and applicable legacy paths; the older failed CI patch is not an automatic merge.
 - [#156 — host command refusals](https://github.com/radarsaint/dnd-solo/pull/156): current CLI still has missing-field argparse errors. Recover structured refusal tests without reviving the historical split.
 - [#212 — character source boundary](https://github.com/radarsaint/dnd-solo/pull/212): distinct product decision; compare current accepted source rules and tests before change.
-- [#203 — Android host experiment](https://github.com/radarsaint/dnd-solo/pull/203): deferred; actual device/model/data flow and play unverified.
-- [#151](https://github.com/radarsaint/dnd-solo/pull/151) / [#152](https://github.com/radarsaint/dnd-solo/pull/152): deferred historical CLI tests/split; recover only useful missing tests or justified maintenance. #154 is superseded by the existing lazy-regex implementation. No stack is a mandatory dependency.
+- Historical proposals [#203 — Android host](https://github.com/radarsaint/dnd-solo/pull/203), [#151 — CLI tests](https://github.com/radarsaint/dnd-solo/pull/151) and [#152 — CLI split](https://github.com/radarsaint/dnd-solo/pull/152) are closed unmerged, with unique branches and discussion retained. Recover relevant work only when a current task warrants it. #154 is superseded by the existing lazy-regex implementation. No stack is a mandatory dependency.
 - [#146](https://github.com/radarsaint/dnd-solo/issues/146)–[#149](https://github.com/radarsaint/dnd-solo/issues/149): requested public-safe combat, social, trap and companion scenarios. Extend current owning tests and evaluate actual host behavior; no scenario quality acceptance implied.
 - #27/#28/#45/#46 retain product evaluation and dated regression evidence. #29's manual single-room agenda route is superseded; current preparation is whole-book.
 
