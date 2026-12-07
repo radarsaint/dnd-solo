@@ -1,6 +1,6 @@
 # Mad Mage Runtime Map Index
 
-**Purpose:** Deterministic binding between the indexed adventure, level story layers, and canonical map assets.
+**Purpose:** Historical Mad Mage-specific keyed-area and level-layer reference. Current repository map identity and paths are governed by [the map manifest](../../../assets/maps/index.json) and [ADR 0002](../../decisions/0002-map-and-visual-authority.md). This is not a generic adventure preparation requirement.
 
 ## Geometry Authority
 
@@ -12,7 +12,7 @@ Player-map assets are presentation aids only. The knowledge/spatial ledger contr
 
 ## Visual Asset Cross-Reference
 
-`MAP_INDEX.md` is the canonical map/geometry binding. Non-map visual assets are indexed separately in `assets/ASSET_REGISTRY.json` (with `assets/ASSET_REGISTRY.md` as the human-readable companion). The visual registry may mirror map paths for asset discovery, but any disagreement about map identity, keyed-area binding, or geometry is resolved in favor of this map index plus current spatial state and errata.
+The current asset bindings are `assets/maps/index.json`, `assets/art/index.json` and `assets/handouts/index.json`. The former ASSET_REGISTRY files are retired. This reference preserves the campaign-specific keyed-area design; the canonical DM map controls original geometry, authorized keyed source controls contents, and current state controls changes. A historical binding is not evidence of an available image or a prepared playable room.
 
 ## Level Bindings
 
@@ -354,4 +354,4 @@ Player-map assets are presentation aids only. The knowledge/spatial ledger contr
 
 ## Runtime Load Rule
 
-When entering or resuming a level, resolve `level_id` through this index, load the corresponding level story layer and canonical DM map, then retrieve the current keyed-room text. Navigation and spatial adjudication must use the map, not remembered prose or improvised layout.
+For Mad Mage preparation, resolve available authorized visual assets through the map manifest and consult the relevant keyed source. The whole-book [Module Map](../../rebuild/MODULE_MAP.md) and [host guide](../../HOST_GUIDE.md) govern current preparation and play; the historical level-layer files are not mandatory inputs for every adventure. Preserve canonical geometry rather than inventing connections. Do not infer a complete reveal renderer or map availability from these bindings.

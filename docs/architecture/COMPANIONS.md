@@ -1,8 +1,7 @@
-# Companions: deterministic tactics baseline (priority 3)
+# Companions: deterministic tactics baseline
 
 Brendon's companion research recommends benchmarking a deterministic baseline before any model
-plays an ally: ordered tactics (Dragon Age) with resource permissions (Pillars). This is it
-(`runtime/kit_party.py`, wired into `runtime/kit_combat.py`).
+plays an ally: ordered tactics (Dragon Age) with resource permissions (Pillars). The implemented baseline lives in `runtime/kit_party.py` and `runtime/kit_combat.py`. The former priority number and gap inventory below belong to the original implementation checkpoint. Current companion evaluation is tracked in [#149](https://github.com/radarsaint/dnd-solo/issues/149); use live code and tests before treating a listed gap as absent functionality.
 
 * **Roster in the save.** `Runtime.add_companion(key, sheet, role, policy)` commits a
   `party_roster` event; fights commit `party_state` (hit points, status, conditions, death saves,
