@@ -108,6 +108,8 @@ Every nudge is a failure. It records the step, the player's line and Kit's last 
 
 ## 3. Report
 
+**Known acceptance defect ([#248](https://github.com/radarsaint/dnd-solo/issues/248)):** the current harness can report `CLEAN` after recording the final scripted step even if no runtime turn committed and the adventure never progressed. Until that repair is integrated and verified, use this report for timings, transcripts and diagnostic evidence only. Independently verify authoritative committed state and the expected ending; a `CLEAN` label by itself does not meet [#28](https://github.com/radarsaint/dnd-solo/issues/28).
+
 ```
 python3 $REPO/tools/speedrun.py report --run-dir $RUN
 ```

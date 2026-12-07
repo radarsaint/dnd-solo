@@ -52,9 +52,7 @@ and the activity resumes when the player acts in it again.
 
 ## Salience (original decision field)
 
-The earlier full decision contract used `salience: [{thing, reason, roots}]`. It required salience whenever the performance said something caught the eye, drew attention or stood out. This is not a mandatory standalone field in the slim decision. Its reason must be a concrete detail of at
-least four words. Its roots must be observable: a visible fact in this area, a known fact, a
-present actor, canon, or an established claim. A root that is still a secret is rejected.
+The earlier full decision contract used `salience: [{thing, reason, roots}]`. It required salience whenever the performance said something caught the eye, drew attention or stood out. This is not a mandatory standalone field in the slim decision. The original adapter required a concrete reason of at least four words and observable roots. The underlying knowledge boundary still applies: use visible facts, known facts, present actors, canon or established claims, not unrevealed secrets.
 
 ## Advantage needs a present reason
 
