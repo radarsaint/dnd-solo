@@ -1,9 +1,10 @@
 # Three-layer packets: SessionManifest, RoomManifest, TurnDelta
 
-`runtime/kit_manifest.py`, plan update #3 PR2. This replaces the earlier "hash + digest" idea in
-guard-consolidation-plan.md step 9.
+`runtime/kit_manifest.py` and `KitChatBridge._layer` in `runtime/kit_agent.py` implement the one-pass transport. The original three-layer design (plan update #3 PR2) preceded the slim host contract. See [PLAY_CARD.md](../PLAY_CARD.md) and the actual returned packet for current submission.
 
 ## Layers (stable first, so an unchanged prefix can be cached)
+
+The following table describes eligible fields, not a guarantee that every field is emitted. `kit_decision.slim_packet` removes bookkeeping and empty fields before layering, and `kit_manifest.slim_repeat` reduces repeated history.
 
 | Layer | Holds | Changes when |
 |---|---|---|
@@ -12,8 +13,7 @@ guard-consolidation-plan.md step 9.
 | turn delta (the rest of the packet) | `turn_id`, `first_try`, the move and event, `story_brief` (attitudes, positions, reveal status, live story pressure), memory, history, public side | every turn |
 
 Each manifest is `{"hash": h, "body": {...}}` the first time and `{"hash": h, "cached": true}`
-after that. `h` is the first 16 hex characters of the SHA-256 of the canonical JSON. Nothing is trimmed:
-`kit_manifest.join(session, room, delta)` gives back the full packet, and a test checks that.
+after that. `h` is the first 16 hex characters of the SHA-256 of the canonical JSON. Splitting and joining an unmodified packet is lossless (apart from key order). The live transport intentionally omits repeated material and may compact parts; the host must use the saved manifest or rehydrate rather than assume every delta alone is complete.
 
 ## The host's side
 
@@ -21,16 +21,13 @@ after that. `h` is the first 16 hex characters of the SHA-256 of the canonical J
   **What the echo does not prove (Nagatha's #94 review).** A cached layer carries its own hash
   (`{"hash": h, "cached": true}`), so the host can copy h back without holding the body at all. The echo
   only catches a host replying to a different turn or session, or one that dropped the field. It cannot
-  catch a host that lost or garbled a body. That depends on Kit asking to rehydrate, which isn't
-  guaranteed, and on the scheduled full re-send below.
+  catch a host that lost or garbled a body. Recovery depends on the host requesting rehydrate; periodic full re-send is no longer the live strategy.
 * `rehydrate --turn-id T` (Python: `bridge.rehydrate(turn_id)`) returns both bodies in full. Resubmit with
   the normal decision and performance; hashes remain optional.
 * While the turn is pending, `rehydrate` also returns its whole one-pass packet as `packet`
   (manifests joined in), including the packet a window answer returns. That works without layers
   too. An abandoned or committed turn has no packet, and without layers it is refused.
-* A session or room body the host has already been sent is not sent again, including after an area
-  change and after many turns. Entering a new area adds `area` (that area's dm_only only). A lost
-  body comes back from `rehydrate`.
+* A known session hash or unchanged room source generation is reused. Entering a previously unsent area adds `area` (that area's dm_only only). Source or packet-contract changes can invalidate the room cache. A lost body comes back from `rehydrate`; the old eight-turn resend is not used.
 * After a turn with `REJECT_STREAK` = 2 or more rejections, the next packet does **not** re-send the
   ~50 KB session body any more. It carries `rejection_notice`: `{rejections, reasons, session_hash, note}`
   (each reason is the refusal text, cut to 400 characters). The session stays `cached`. If the host no
@@ -42,11 +39,8 @@ after that. `h` is the first 16 hex characters of the SHA-256 of the canonical J
 
 ## Does the runner carry prior context? (honest answer)
 
-The runner in the repo is the ChatGPT custom GPT (docs/CUSTOM_GPT_SETUP.md). It runs the CLI in Code
-Interpreter inside one long chat, so every earlier packet stays in that chat's context.
-- **Yes, prior context is carried, but not reliably.** ChatGPT trims or summarizes long chats without
-  any signal, and the sandbox resets after it sits idle (the chat survives, the files may not). That is
-  the reason for the periodic re-send and for rehydrate. The echo is only a consistency check.
+The runtime is host-neutral. A chat host may retain earlier CLI output, but retention is not guaranteed. The ChatGPT Custom GPT is one supported mounting route, not a dependency of the transport.
+- **Prior context is not reliable storage.** A long conversation may be truncated or summarized, and its sandbox may reset. Rehydrate recovers lost pending context when the runtime state remains available; it is not a substitute for persistent save/restore. The echo is only a consistency check.
 - **Full packets make it worse.** At ~70 KB each, ten full turns put ~700 KB (~175K tokens) into the
   chat, so earlier turns are pushed out sooner. Layered turns add ~10–25 KB each.
 - **Prompt caching is not ours to control there.** The ChatGPT host exposes no caching control.
@@ -56,7 +50,9 @@ Interpreter inside one long chat, so every earlier packet stays in that chat's c
 No other runner (a Discord bot, a room flow) is in this repo. If one is used, the same rule applies: it
 must keep the bodies it was sent, or rehydrate.
 
-## Sizes (watchroom replay, `scripts/watchroom_replay.py --manifests`)
+## Historical sizes (watchroom replay before the slim-contract rebuild)
+
+These are original measurements, not current packet budgets. Compare exact builds using `scripts/watchroom_replay.py --manifests`, and use actual host timings for player-visible latency.
 
 * Full one-pass packet: ~59–78 KB (mean 68.7 KB).
 * Layered: the first turn and each re-send are ~59–78 KB. Other turns are 8–24 KB (median 17.7 KB,

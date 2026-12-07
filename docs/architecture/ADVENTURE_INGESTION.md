@@ -1,6 +1,6 @@
 # Adventure ingestion (architecture 1: index once, compile just in time)
 
-**Status:** index once, compile just in time, including a raw PDF. Code: `runtime/kit_adventure.py`,
+**Scope:** structural source indexing and room compilation primitives, including raw PDFs. The normal host route now prepares a whole-book Module Map; the opening-skim route below is retained as legacy reference. Code: `runtime/kit_adventure.py`,
 `runtime/kit_pdf.py` (stdlib text layer), a loader hook in `runtime/kit_rooms.load_link`, readiness
 in `runtime/kit_lifecycle.status`. Tests: `tests/test_kit_adventure.py` (text corpus
 `tests/fixtures/adventures/lantern_ferry.txt`) and `tests/test_kit_adventure_pdf.py` (synthetic PDFs
@@ -9,9 +9,9 @@ published adventure text is in this repo.
 
 For current whole-book host preparation, use [HOST_GUIDE.md](../HOST_GUIDE.md) and the [Module Map contract](../rebuild/MODULE_MAP.md). The opening-skim and just-in-time paths below are legacy implementation reference, not the default whole-book workflow.
 
-## Legacy host commands
+## Legacy host commands (not the default preparation route)
 
-One step, then the host skims. `ingest` reads the PDF (or pasted text) and writes the index.
+The earlier route used one ingest step, then the host skimmed. `ingest` reads the PDF (or pasted text) and writes the index.
 It does not choose the opening. The host reads the first pages and returns one JSON object
 to `adventure skim`. Python checks that the quote is a contiguous substring of that page
 window, and refuses a tip, a secret, a DC, or a paraphrase. A refusal offers the early

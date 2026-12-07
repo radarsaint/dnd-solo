@@ -2,7 +2,7 @@
 
 **Runtime Version:** 0.3.1  
 **Document Version:** 4  
-**Status:** DM behavior / personality-backend integration phase  
+**Status:** Historical September 2026 backend design (not current runtime inventory or deployment instructions). See [current project state](../../../PROJECT_CONTROL.md), [KRABS](../KRABS.md) and [the Module Map contract](../../rebuild/MODULE_MAP.md) for present architecture and work.  
 **Last Updated:** 2026-09-23  
 **Campaign:** Waterdeep: Dungeon of the Mad Mage  
 **Default Rules Baseline:** D&D 5e / SRD 5.1 (2014 rules)
@@ -15,7 +15,7 @@ D&D Solo is a persistent single-player Dungeons & Dragons runtime in which GPT a
 
 The runtime is designed to run published adventures from indexed source material without requiring the entire book to remain in active context. It separates immutable source material, rules references, corrections, campaign and level behavior layers, campaign state, player knowledge, maps, and live encounter state so that long campaigns remain consistent across sessions.
 
-The first supported campaign is *Waterdeep: Dungeon of the Mad Mage*.
+The original design selected *Waterdeep: Dungeon of the Mad Mage* as its first campaign. This did not establish complete playable support. The current whole-book runtime is developed against original synthetic adventures and an authorized private benchmark.
 
 D&D Solo is intended to behave more like a persistent tabletop campaign engine than a one-off roleplay prompt.
 
