@@ -1,7 +1,6 @@
 # Room triggers: monster-initiated combat (PR-M)
 
-Until now only a player attack (or 6c's theft) started a fight. A room file can now say what
-wakes something up, as data only (`runtime/kit_triggers.py`, checked at mount).
+The original PR-M added data-driven triggers to room files (`runtime/kit_triggers.py`, checked at mount), allowing opposition to initiate combat. The trigger schema and rule boundaries remain relevant; the original decision-offer requirements below belong to the full adapter. For current host submission, follow [PLAY_CARD.md](../PLAY_CARD.md), `kit_decision` and the packet actually returned.
 
 ```json
 "actors": {
@@ -60,12 +59,12 @@ slab aside"); no noun has to match.
   legitimately discovers it (a search or check that reveals it, its own reveal). `hint`
   (optional) is a regex's guess at a hands-on act. It only hints: it never gates the offer,
   fires a trigger or reveals anything.
-- When an offer exists the decision MUST answer it: `"handles": {"target": <feature, part or
+- In the original full adapter, an offer required an explicit answer: `"handles": {"target": <feature, part or
   held id>, "act": <take|pry|lift|move|push|roll|pull|break|cut|stab|kick|climb|enter|open|
   search|hook|touch|other>}`, or `{"target": "none", "act": "none"}` (a look, a step toward it,
   cover behind it). Looking or examining is not disturbing unless the PC physically manipulates
   something. An omitted answer, a declaration naming anything not offered, or one on an
-  `ask_player` turn is rejected.
+  `ask_player` turn is rejected in that adapter. The slim host path can fill omitted `handles` using a returned hint or a neutral no-act default (`kit_decision.default_acts`); explicitly override a wrong interpretation rather than assuming a hint is player intent.
 - A performance that names or describes a hidden actor (its name, its SRD creature, words of
   its reveal) is rejected unless this turn's declaration fires that actor's trigger: no "a grey
   ghoul lunges out" without a `handles` that opens the sarcophagus.
@@ -78,8 +77,7 @@ slab aside"); no noun has to match.
   simple open/take/pull, per SRD).
 - The router picks the feature the words name first (longest name on a tie), not file order:
   "I look inside the chest beside the sarcophagus" is the chest.
-- `handles` and `downed` (below) share one shape: an offer, a required answer, one validator in
-  `kit_acts.FIELDS`. #101's `react` uses it too.
+- `handles` and `downed` (below) share the declared-act validation machinery in `kit_acts.FIELDS`. The full adapter required explicit answers; use the live offer and slim decision rules, including required combat/reaction checkpoints.
 
 ## Parts and held items
 

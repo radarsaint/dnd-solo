@@ -6,5 +6,5 @@ The runtime loads every `docs/voice/*.md` file except this README into Kit's per
 
 - **Order:** file-name order. Prefix names (`10-…`, `20-…`) to control it.
 - **Cap:** 6,000 bytes in total (`VOICE_MAX_BYTES`), counted in the packet budgets. Whole files load until the cap; any that do not fit are skipped, and `prepare` returns a `voice_warning` naming them.
-- **Who reads it:** both stages read the personality core. The performer is the main consumer: write for how Kit sounds at the table, not as private reasoning or secrets.
+- **Who reads it:** the personality core feeds the host's one-pass context and the staged evaluation path. Session manifests can reuse the same core rather than resend it on every turn. Write for how Kit sounds and behaves at the table, not as private reasoning or secrets.
 - **Empty folder:** no change to the core.

@@ -1,6 +1,6 @@
 # Visual Asset Integration
 
-This document records the visual-asset integration completed in the ChatGPT project and translates it into repository terms.
+This document records the September 2026 visual-asset indexing pass and the accepted authority and reveal boundaries. The manifests and importer remain in Git; private pack availability, hydration and reveal-render completeness are separate matters. Ordinary development and whole-book preparation do not require this Mad Mage-specific pack.
 
 ## Architectural decision
 
@@ -47,7 +47,7 @@ assets/
 
 The manifests are the durable representation of the indexing work. Binary asset migration may happen independently, but it must preserve the stable IDs, roles, DM/player distinction, and repo-relative paths defined here.
 
-## Current indexed inventory
+## Indexed inventory (manifest entries, not public binary availability)
 
 - 52 map files: 23 numbered-level DM/player pairs plus 3 Skullport DM/player pairs.
 - 25 level/scene art files.
@@ -129,19 +129,19 @@ For handouts:
 
 ### New level art
 
-Add the binary under `assets/art/levels/`, append a stable entry to `assets/art/index.json`, and preserve reveal gating.
+Keep the binary in the authorized private pack, hydrate locally to `assets/art/levels/`, append a stable manifest entry, and preserve reveal gating. Do not commit licensed image bytes.
 
 ### New creature/NPC art
 
-Add the binary under `assets/art/creatures/`, assign a stable entity ID, and index it by identity rather than presumed level.
+Keep the binary in the authorized private pack, hydrate locally to `assets/art/creatures/`, assign a stable entity ID, and index it by identity rather than presumed level.
 
 ### New handouts
 
-Add the binary under `assets/handouts/`, define its reveal rule, and state whether the asset is atomic or a composite sheet.
+Keep the binary in the authorized private pack, hydrate locally to `assets/handouts/`, define its reveal rule, and state whether the asset is atomic or a composite sheet.
 
 ### New or replacement maps
 
-Map changes require more care because geometry is authoritative. Add or replace the DM/player pair under `assets/maps/`, verify level/region identity, and update `assets/maps/index.json` without silently changing current campaign state.
+Map changes require more care because geometry is authoritative. Update the authorized private DM/player pair, hydrate its manifest paths locally, verify level/region identity, and update `assets/maps/index.json` without silently changing current campaign state.
 
 ## Do not redo this work
 
@@ -155,7 +155,7 @@ Future runtime work should assume these decisions are already made unless a sour
 - artwork is subordinate to source and current state;
 - a second independent visual registry should not be created.
 
-The next visual-system problem is presentation: masking/cropping player maps to known topology and extracting individual cards/runes from composite sheets without leaking unrevealed information.
+The original visual-system proposal was presentation: masking/cropping player maps to known topology and extracting individual cards/runes from composite sheets without leaking unrevealed information. This remains a reveal-safety requirement, not an automatic development priority; consult [current control](../../PROJECT_CONTROL.md).
 
 
 ## Generated campaign art
@@ -171,7 +171,7 @@ When Kit is asked for art during play, existing canonical art should be resolved
 
 ## Private binary asset pack
 
-The indexed visual bytes are now packaged privately rather than committed to the public repository.
+The September indexing pass packaged the visual bytes privately rather than committing them to the public repository. The recorded pack identity below is historical provenance, not evidence that this host has access to the archive today.
 
 Private project-library asset pack:
 
