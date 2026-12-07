@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 91,
+  "state_revision": 92,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "8bfe7e662c991ee96d22ef588174016017bd0f6f",
-    "last_reviewed_on": "2026-12-06"
+    "last_semantic_commit": "79848b4bc349760dc0ccc92f0ca59103dae91467",
+    "last_reviewed_on": "2026-12-07"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "8c1ae8bdd8d6f7f9cb90600ddc95a3d461bc7cf7",
+      "radarsaint/dnd-solo": "79848b4bc349760dc0ccc92f0ca59103dae91467",
       "radarsaint/bfdm-corpus": "43fda0f8508c2f7eb177596307bc0c9b5da9da93"
     },
     "context_inbox": {
@@ -24,10 +24,10 @@
   },
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
-    "completed_on": "2026-12-06",
-    "scope": "Reviewed dnd-solo main after #240 merge (8c1ae8bdd8d6f7f9cb90600ddc95a3d461bc7cf7); bfdm-corpus unchanged at 43fda0f8508c2f7eb177596307bc0c9b5da9da93; no new #115 comments beyond 6598407850. Accepted hosting handoff cleanup.",
-    "result": "Accept: dnd-solo #240 retires the stale claims/agenda handoff from live host instructions. docs/GPT_HANDOFF_CLAIMS.md is now a compatibility pointer to the accepted claims design and current implementation/tests. Historical original preserved at pinned commit. World-response experiment marked historical; unreferenced comparison script retired. No gameplay, pricing, or product requirement change. Brain header updated on main. Unresolved items unchanged. No bfdm-corpus control correction needed.",
-    "resulting_brain_commit": "8bfe7e662c991ee96d22ef588174016017bd0f6f",
+    "completed_on": "2026-12-07",
+    "scope": "Reviewed dnd-solo main after #255 merge (f6b72851431d58dd2bad550fd213d9d14cc17630, brain 79848b4bc349760dc0ccc92f0ca59103dae91467); bfdm-corpus unchanged at 43fda0f8508c2f7eb177596307bc0c9b5da9da93; no new #115 comments beyond 6598407850. Narrow accept of #156 recovery.",
+    "result": "Narrow accept: dnd-solo #255 recovers #156 structured command refusals onto current CLI. Narrow transplant of previously authored code; tests retained with temporary DB paths. No gameplay, product, or architectural change. Brain header and note updated on main. Unresolved items unchanged. No bfdm-corpus control correction needed.",
+    "resulting_brain_commit": "79848b4bc349760dc0ccc92f0ca59103dae91467",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,

@@ -8,8 +8,12 @@ This is the durable product rationale, not mandatory startup reading. Current de
 **Status:** canonical on `dnd-solo/main` after Brendon-approved merges of #113 and #117 on 2026-10-08. It is no longer a proposed side-branch draft.  
 **Canonical location:** `radarsaint/dnd-solo/docs/PROJECT_UNDERSTANDING.md`  
 **Sibling repository:** `radarsaint/bfdm-corpus`  
-**Last substantive refresh:** 2026-12-06 (hosting handoff cleanup via dnd-solo #240 / 8c1ae8bdd8d6f7f9cb90600ddc95a3d461bc7cf7; prior Project attachment reconciliation via #239)
-**Context reviewed against:** `dnd-solo/main @ 8c1ae8bdd8d6f7f9cb90600ddc95a3d461bc7cf7`; `bfdm-corpus/main @ 43fda0f8508c2f7eb177596307bc0c9b5da9da93`
+**Last substantive refresh:** 2026-12-07 (narrow recovery of #156 structured command refusals via dnd-solo #255 / f6b72851431d58dd2bad550fd213d9d14cc17630; prior hosting handoff cleanup via #240)
+**Context reviewed against:** `dnd-solo/main @ f6b72851431d58dd2bad550fd213d9d14cc17630`; `bfdm-corpus/main @ 43fda0f8508c2f7eb177596307bc0c9b5da9da93`
+
+
+
+**2026-12-07 command refusal recovery:** dnd-solo #255 (merge f6b72851431d58dd2bad550fd213d9d14cc17630) recovers #156's structured command refusals onto the current CLI. Narrow transplant of previously authored code; original tests retained with per-call temporary database paths. No gameplay, product, or architectural change. Current #251 edits a separate part of the same module.
 
 **2026-12-06 hosting cleanup:** dnd-solo #240 retired the stale claims/agenda handoff from live host instructions. docs/GPT_HANDOFF_CLAIMS.md is now a compatibility pointer to the accepted claims design in docs/architecture/kit-claims-knowers.md and current implementation. The original historical handoff is preserved at a pinned commit. No gameplay, pricing, or product requirement change. World-response experiment marked historical; its unreferenced comparison script retired.
 
