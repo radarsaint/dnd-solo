@@ -38,6 +38,8 @@ If those sources change the meaning of this document, this document should be **
 
 ## 1.1 What we are building
 
+**2026-12-07 character-creation scope (Brendon-approved):** published, third-party and homebrew character options are eligible when their rules can be verified. Kit uses available or supplied sources and finished sheets; asks for exact missing rules only when needed; keeps 2014 and 2024 rules distinct; never invents mechanics or promises unsupported runtime functionality. This is an eligibility decision, not evidence of a complete rules catalog, access to private books, or support for every option. Implementation follows the owning PR and current runtime/tests.
+
 The project is building **Kitiara ("Kit", "DM Kit")**, a persistent AI Dungeon Master and creative partner.
 
 **KRABS v0.2.2 (`docs/architecture/KRABS.md` on current `dnd-solo/main`) is the canonical long-term Kit Reference Architecture & Behavioral Specification.** It defines what Kit is supposed to become and the contracts implementations must satisfy. Current runtime code may implement only part of KRABS, and later evidence may justify revising KRABS itself, but the runtime does not supersede KRABS merely by evolving beyond an early prototype.
