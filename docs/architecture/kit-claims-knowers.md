@@ -31,7 +31,9 @@ states a detail, Kit answers three questions:
 8. Bands follow the numbers, even where an early design example said otherwise.
 
 
-## What is built
+## Claims implementation and original adapter
+
+The source/knower/motive and numerical boundaries above remain product requirements. The detailed stage and field names below describe the original full decision adapter; for current Map projection and host submission use [the Module Map contract](../rebuild/MODULE_MAP.md), [PLAY_CARD.md](../PLAY_CARD.md) and the actual prepare packet. Do not revive the full private-decision workflow merely to use claims.
 
 - **Any PC sheet.** `character --sheet <file>` loads a `character_sheet_v1` JSON file for any class, ancestry, or level. Passive scores are 10 + the skill bonus, plus 5 with advantage in force now (see `docs/architecture/kit-agendas.md`). Nik (`tests/fixtures/characters/nik.json`, stats only) is one example. Nothing is keyed to him.
 - **NPC profiles.** Each source-derived actor has a `stats` block holding SRD 5.1 ability scores and skills (CC-BY-4.0) plus role domains and special senses.
@@ -45,6 +47,6 @@ states a detail, Kit answers three questions:
 - **First definitions stay true.** New claims, including visible details stated by the narrator, are keyed by `about` in `state['claims']['established']`. A contradictory definition is rejected in the private decision and again at atomic commit. The 32-record said window can expire without losing the definition. Older saves recover first definitions from the append-only ledger without rewriting history.
 - **Character changes.** An identity-only `character --name/--ancestry` update clears the prior sheet. Loading another sheet supplies that character's own stats. The room adjudicator reads current bonuses for each action and does not cache a previous character's values; explicit host modifier overrides still apply.
 
-## What is not deleted yet
+## Historical guard consolidation proposal
 
-The design removes the older word-based guards: `never_invent`, `forbidden`, stock vetoes, SHRINKING, owner/handle/because, and the `numeric_facts` check. This PR adds the claims engine *alongside* them. Nothing was deleted and no test was removed. That is deliberate. Brendon froze pricing, and `numeric_facts` feeds the pricing precedence, so it stays. `price_slug` also stays. The historical guard proposal is preserved in [the original handoff](https://github.com/radarsaint/dnd-solo/blob/33c8c05fb2bfd74e34516ba762178a8d440be094/docs/GPT_HANDOFF_CLAIMS.md). This section records that earlier implementation stage, not a current deletion assignment. Compare the current turn contract, code and tests before any new guard or pricing change.
+The earlier design proposed removing the older word-based guards: `never_invent`, `forbidden`, stock vetoes, SHRINKING, owner/handle/because, and the `numeric_facts` check. The original PR added the claims engine *alongside* them. Nothing was deleted and no test was removed. That is deliberate. Brendon froze pricing, and `numeric_facts` feeds the pricing precedence, so it stays. `price_slug` also stays. The historical guard proposal is preserved in [the original handoff](https://github.com/radarsaint/dnd-solo/blob/33c8c05fb2bfd74e34516ba762178a8d440be094/docs/GPT_HANDOFF_CLAIMS.md). This section records that earlier implementation stage, not a current deletion assignment. Compare the current turn contract, code and tests before any new guard or pricing change.

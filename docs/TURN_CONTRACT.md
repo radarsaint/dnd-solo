@@ -1,6 +1,6 @@
 # Kit turn contract: keep / merge / cut plan (W1-CONTRACT)
 
-The baseline measurements and proposed changes below describe the pre-rebuild development checkpoint. Section 5 records the contract that the current runtime and regressions reference; actual code, tests and [current product state](../PROJECT_CONTROL.md) establish what is implemented. Do not treat the measured old packet sizes or remaining proposal list as current evidence or a work assignment.
+The baseline measurements and proposed changes below describe the pre-rebuild development checkpoint. Section 5 preserves the slim-contract proposal that informed the rebuild; [PLAY_CARD.md](PLAY_CARD.md), the actual runtime packet and tests govern live host submission. The proposal's individual validator dispositions and target budgets are not a current inventory. In particular, the later respect decision (#223 rebuild history, commit `09515a7`) retains `check_about_brendon` as a hard rejection. See [current product state](../PROJECT_CONTROL.md). Do not treat the measured old packet sizes or remaining proposal list as current evidence or a work assignment.
 
 Serves **Box 5** (a small narration job for the host). It also tightens **Box 4**: the secrecy
 validators are the backstop of the one knowledge filter. Code basis: `rebuild/integration` at v0.17.0
@@ -264,7 +264,7 @@ description, an open ask). None of the static rule strings need to be resent.
 
 ---
 
-## 5. Proposal
+## 5. Original slim-contract proposal (with later respect correction)
 
 ### 5.1 Minimal decision: 8 top-level fields, all optional
 
@@ -317,13 +317,16 @@ may keep `public_brief` as its own handoff format, outside the host contract.
    outcome yet. (Mechanics.)
 5. Style guidance (land the scene, NPCs in their own voice, hand back with a question, about
    80–150 words) is **advice**. Misses come back as `notes` on the committed result.
+6. **Never make Brendon the punchline.** This is a hard respect boundary, not style advice. The later rebuild correction explicitly restored one retry for this violation.
 
-### 5.3 Validators: keep hard, downgrade, delete
+### 5.3 Original validator migration proposal
+
+The table is historical, except that the later hard respect decision is explicitly reflected below. It is not a deletion checklist or current per-validator inventory; inspect `runtime/kit_agent.py` and the owning tests before changes.
 
 | Keep as **hard rejections** | Downgrade to **warnings** (commit, return `notes`) | **Delete** |
 |---|---|---|
-| `check_public_content`, `check_hidden_facts`, `check_hidden_actors`, `check_threshold_contents`, `check_paraphrased_leaks` (tune the leak sets for precision), `check_public_numbers`, `check_claims` (bands and who knows), `check_sealed` **contents-named rule only**, table talk answered by an NPC, `kit_brief._public_safe` | `check_scope` floors and ceilings, `check_padding`, `check_npc_voices`, `check_npc_repetition`, `check_kit_tics`, `check_not_canned`, `check_voice_style` (combat sentence length), `check_kit_asides`, `kit_reveal.check_spoken` (handoff and held-layer pacing), `check_sealed` motion/fragment rules (warn + 1 retry), `check_held_delivered`, `check_raised` (better: the engine delivers due hooks, Box 3), `check_carriers_spoken`, `check_callback_used`, `check_invented_lead`, `check_no_refreshment` / stake / clean-deal room fit, `check_about_brendon`, `check_not_only_roll`, `check_turn_shape` parts other than stance | `check_plan_keys`, `brief_problems`, appraisal rules, `check_improv_read`, `check_mirror`, `check_player_mood`, `check_npc_notice`, `check_turn_mode`, `check_showtime`, the table_presence counts, the move-performed checks, `check_reply_to`, the kit_focus rules (`check_focus_specific`, `check_direction_not_diction`), `check_ruling_dodge`, the `memory_refs` citation rules, `check_salience`, the `observed_event` copy check, the `kit_manifest.check_echo` requirement |
-| `check_player_agency`, `check_player_identity`, `kit_moves.check_stance` | | |
+| `check_public_content`, `check_hidden_facts`, `check_hidden_actors`, `check_threshold_contents`, `check_paraphrased_leaks` (tune the leak sets for precision), `check_public_numbers`, `check_claims` (bands and who knows), `check_sealed` **contents-named rule only**, table talk answered by an NPC, `kit_brief._public_safe` | `check_scope` floors and ceilings, `check_padding`, `check_npc_voices`, `check_npc_repetition`, `check_kit_tics`, `check_not_canned`, `check_voice_style` (combat sentence length), `check_kit_asides`, `kit_reveal.check_spoken` (handoff and held-layer pacing), `check_sealed` motion/fragment rules (warn + 1 retry), `check_held_delivered`, `check_raised` (better: the engine delivers due hooks, Box 3), `check_carriers_spoken`, `check_callback_used`, `check_invented_lead`, `check_no_refreshment` / stake / clean-deal room fit, `check_not_only_roll`, `check_turn_shape` parts other than stance | `check_plan_keys`, `brief_problems`, appraisal rules, `check_improv_read`, `check_mirror`, `check_player_mood`, `check_npc_notice`, `check_turn_mode`, `check_showtime`, the table_presence counts, the move-performed checks, `check_reply_to`, the kit_focus rules (`check_focus_specific`, `check_direction_not_diction`), `check_ruling_dodge`, the `memory_refs` citation rules, `check_salience`, the `observed_event` copy check, the `kit_manifest.check_echo` requirement |
+| `check_player_agency`, `check_player_identity`, `kit_moves.check_stance`; `check_about_brendon` (later hard respect correction) | | |
 | Mechanics: `kit_acts.*`, `kit_combat_acts.check`, `_check_roll_call`, `check_combined_call` (DC/skill parts), `check_window_answer`, `kit_interstitial.check_plan`, `kit_world_response.check`, `check_claimed_numbers`, `check_short_beat` (held-description debt) | | |
 | Shape: segments list, known speakers, length caps; `check_no_internal_labels` (narrowed to engine field names) | | |
 | Unchanged and not host-facing: all 190 source/prep sites, the 102 ledger sites, StaleTurn, and the lifecycle sites other than the manifest echo | | |
