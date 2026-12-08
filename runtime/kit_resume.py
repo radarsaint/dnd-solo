@@ -210,6 +210,14 @@ def resume(db, save_path, room=None, sheet=None, search=None, manifests=False, p
             kit_checkpoint.restore(db, checkpoint, checkpoint_id, files['campaign.json'], files)
         except (kit_checkpoint.CheckpointError, OSError, ValueError, sqlite3.Error, KeyError, TypeError) as exc:
             raise ResumeError(str(exc)) from exc
+        export = campaign.get('export') or {}
+        player_id = kit_save.slug(export.get('player'), 'player')
+        campaign_id = kit_save.slug(export.get('campaign'), kit_save._default_campaign(room_id))
+        folder = Path(db).resolve().parent / 'saves' / player_id / campaign_id
+        for name, text in files.items():
+            target = folder / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding='utf-8')
         saved = saved_game(db)
         return {**_resume(saved, None), 'from_save': str(save_path),
                 'continuity': 'full_private_checkpoint', 'private_checkpoint': str(checkpoint),

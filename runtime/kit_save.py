@@ -513,10 +513,11 @@ def save(db, out=None, player=None, campaign=None, journal_mode=None, recap=None
     if checkpoint_id:
         try:
             public_restore = None
-            if any(edit.get('file') == 'campaign.json' for edit in result.get('edits', [])):
+            if edited_campaign:
                 from .kit_resume import _restore
                 public_restore = _restore(result, result['location']['room_id'])
-            private_checkpoint = kit_checkpoint.create(db, checkpoint_id, sha(files['campaign.json']), revision, hashes, sheet, public_restore)
+            edited_sheet = sheet if sheet_name in noticed else None
+            private_checkpoint = kit_checkpoint.create(db, checkpoint_id, sha(files['campaign.json']), revision, hashes, edited_sheet, public_restore)
         except (kit_checkpoint.CheckpointError, sqlite3.Error) as exc:
             raise SaveError(str(exc)) from exc
 

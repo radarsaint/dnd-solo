@@ -92,7 +92,18 @@ def create(db, checkpoint_id, public_sha, expected_revision, public_files=None, 
                         if staged.db.execute('SELECT 1 FROM kit_pending').fetchone():
                             raise CheckpointError('Finish or abandon the pending turn before saving an edited sheet.')
                         if changed_sheet:
-                            staged.set_player_sheet(player_sheet)
+                            # The edited download is a current sheet; the runtime stores
+                            # a base sheet plus room consequences that fold on export.
+                            from .kit_rooms import _room_totals
+                            current = staged.load()[1]
+                            totals, _ = _room_totals(current)
+                            folded = (current.get('room') or {}).get('folded') or {'damage': 0, 'gold': 0}
+                            base_sheet = dict(player_sheet)
+                            for field, total in [('hp', 'damage'), ('gold_gp', 'gold')]:
+                                if isinstance(base_sheet.get(field), (int, float)) and not isinstance(base_sheet[field], bool):
+                                    delta = totals[total] - folded[total]
+                                    base_sheet[field] += delta if field == 'hp' else -delta
+                            staged.set_player_sheet(base_sheet)
                         if public_restore is not None:
                             staged.restore_campaign(**public_restore)
                         revision = staged.load()[0]

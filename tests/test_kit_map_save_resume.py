@@ -240,6 +240,52 @@ class MapSaveResume(Book):
         self.assertEqual(fixed['quote'], value['quote'])
         self.assertEqual(Path(fixed['room']), Path('/new/private/rooms/a.json'))
 
+    def test_damage_is_not_folded_twice_and_pending_save_is_allowed(self):
+        self.commit(ev('combat_state', state={'status': 'over', 'hp': {}, 'order': [], 'pc_damage': 5}))
+        expected = self.runtime.load()[1]['player_sheet']['hp'] - 5
+        self.runtime.stage_kit_turn('waiting', self.runtime.load()[0], {'events': []})
+        saved = kit_save.save(str(self.db))
+        db = Path(self.transport.name) / 'hurt.sqlite'
+        kit_resume.resume(str(db), saved['zip'], private_checkpoint=saved['private_checkpoint'])
+        restored = Runtime(str(db))
+        try:
+            self.assertIsNotNone(restored.pending_kit_turn('waiting'))
+            self.assertEqual(kit_save.collect(restored)[1]['hp'], expected)
+            restored.discard_pending_kit_turn('waiting')
+            # Leaving the room folds damage once too.
+            restored.commit('leave', restored.load()[0], [ev('move', exit='way_2')])
+            self.assertEqual(kit_save.collect(restored)[1]['hp'], expected)
+        finally:
+            restored.close()
+
+    def test_public_metadata_survives_restore_and_next_save(self):
+        saved = kit_save.save(str(self.db), journal_mode='character', recap='We stopped on the bridge.')
+        path = Path(saved['folder']) / 'campaign.json'
+        campaign = json.loads(path.read_text(encoding='utf-8'))
+        campaign['threads'] = ['Find the missing token']
+        campaign['debts'] = ['One favor owed']
+        path.write_text(json.dumps(campaign), encoding='utf-8')
+        saved = kit_save.save(str(self.db))
+        db = Path(self.transport.name) / 'metadata.sqlite'
+        kit_resume.resume(str(db), saved['zip'], private_checkpoint=saved['private_checkpoint'])
+        again = kit_save.save(str(db))
+        after = json.loads((Path(again['folder']) / 'campaign.json').read_text(encoding='utf-8'))
+        self.assertEqual(after['threads'], campaign['threads'])
+        self.assertEqual(after['debts'], campaign['debts'])
+        self.assertEqual(after['journal_mode'], 'character')
+        self.assertTrue(any(s.get('recap') == 'We stopped on the bridge.' for s in after['sessions']))
+
+    def test_historical_campaign_edits_do_not_block_pending_checkpoint(self):
+        saved = kit_save.save(str(self.db))
+        path = Path(saved['folder']) / 'campaign.json'
+        campaign = json.loads(path.read_text(encoding='utf-8'))
+        campaign['threads'] = ['An accepted thread']
+        path.write_text(json.dumps(campaign), encoding='utf-8')
+        kit_save.save(str(self.db))
+        self.runtime.stage_kit_turn('waiting', self.runtime.load()[0], {'events': []})
+        saved = kit_save.save(str(self.db))
+        self.assertEqual(saved['continuity'], 'full_private_checkpoint')
+
 
 if __name__ == '__main__':
     unittest.main()
