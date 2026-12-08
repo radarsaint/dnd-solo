@@ -27,6 +27,8 @@ Kit's personality core and KRABS remain the product's behavioral references.
 - A smaller optional decision contract; style feedback is advice, while secrecy,
   player control, mechanics truth and respect remain enforced.
 - Complete source ZIP build/mount/verification and automatic GitHub releases.
+- Private DM checkpoints for Module Map host continuity, separate from the player-safe
+  campaign ZIP; checkpoint restore retains runtime state and prepared source.
 - Three original adventure PDFs, answer keys and timed speedrun tooling.
 
 Implementation is not complete-adventure acceptance. See the historical
@@ -44,10 +46,13 @@ is the live product acceptance task and links its bounded repair issues:
   and [#250 — cross-room NPC continuity](https://github.com/radarsaint/dnd-solo/issues/250).
 
 Follow the owning live issue and PR for current scope, receipts, overlap and
-continuation. In particular, [PR #251](https://github.com/radarsaint/dnd-solo/pull/251)
-proposes private DM checkpoints for #249. It is a draft awaiting repairs to
-three outstanding review findings; do not duplicate it or infer integration
-from candidate tests. The earlier fix-turn/fix-world branches were
+continuation. [PR #251](https://github.com/radarsaint/dnd-solo/pull/251) is merged
+at `62b9c814`: private DM checkpoints provide the implemented continuation path
+for #249. [PR #260](https://github.com/radarsaint/dnd-solo/pull/260), merged at
+`999c1959`, aligns the entry guides with that path. Retain both the public player
+save and the private DM checkpoint; legacy player-only saves still restart the
+room. These engineering results do not close whole-adventure acceptance.
+The earlier fix-turn/fix-world branches were
 not in the recovered bundle. Reconcile any later export without overwriting
 unpublished work.
 
@@ -62,7 +67,7 @@ The December recovery passed 2,314 tests on actual Python 3.8 (7 skips), targete
 Current product tasks and proposals live in GitHub; these are useful next actions, not a second queue:
 
 - Preparation cache isolation (#219 recovered in #256), structured command refusals (#156 recovered in #255), and source-verified character options (#212 recovered in #258) are integrated. The original PRs are closed, with their branches retained. Character generation accepts verifiable published, third-party and homebrew options without inventing rules or claiming unsupported mechanics.
-- [#257 — interpretation authority](https://github.com/radarsaint/dnd-solo/pull/257): sole active continuation of superseded #222. Recovered legacy regressions still fail; distinguish compiler visibility from earned knowledge and verify the current whole-book route. The old implementation remains preserved, not merged.
+- [#257 — interpretation authority](https://github.com/radarsaint/dnd-solo/pull/257): sole active continuation of superseded #222. The candidate repair distinguishes compiler visibility from earned discovery, binds actor corrections precisely, and adds separate whole-book Map coverage. It awaits final exact-head CI and review; it is not integrated. Follow the live PR for findings and acceptance. The original implementation and regression history remain preserved.
 - Historical proposals [#203 — Android host](https://github.com/radarsaint/dnd-solo/pull/203), [#151 — CLI tests](https://github.com/radarsaint/dnd-solo/pull/151) and [#152 — CLI split](https://github.com/radarsaint/dnd-solo/pull/152) are closed unmerged, with unique branches and discussion retained. Recover relevant work only when a current task warrants it. #154 is superseded by the existing lazy-regex implementation. No stack is a mandatory dependency.
 - [#146](https://github.com/radarsaint/dnd-solo/issues/146)–[#149](https://github.com/radarsaint/dnd-solo/issues/149): requested public-safe combat, social, trap and companion scenarios. Extend current owning tests and evaluate actual host behavior; no scenario quality acceptance implied.
 - #27/#28/#45/#46 retain product evaluation and dated regression evidence. #29's manual single-room agenda route is superseded; current preparation is whole-book.
