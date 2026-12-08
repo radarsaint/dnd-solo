@@ -2,7 +2,7 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 98,
+  "state_revision": 99,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
@@ -11,8 +11,8 @@
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "9cdcc8bf5029e5bb4a4e16f42eb2b87651d1ba43",
-      "radarsaint/bfdm-corpus": "43fda0f8508c2f7eb177596307bc0c9b5da9da93"
+      "radarsaint/dnd-solo": "72017b93e047f8c783506a01dacab3f52e336e76",
+      "radarsaint/bfdm-corpus": "fa2d68597dd1ca7f3430154cbf68790b2508cd78"
     },
     "context_inbox": {
       "repo": "radarsaint/dnd-solo",
@@ -25,8 +25,8 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-08",
-    "scope": "Reviewed dnd-solo main after #257 merge (bf5bb589577cff2a6ea62bdfbaafaeb58d88976a) and subsequent #259 queue reconcile (01f46ac6658a51537790ea7e8f530962cdd43821); source authority, earned discoveries, and precise actor identity now on main; brain updated; bfdm-corpus unchanged at 43fda0f8508c2f7eb177596307bc0c9b5da9da93; no new #115 comments beyond 6598407850. Accept of #257 authority repair.",
-    "result": "Accept: dnd-solo #257 makes every new source-reading addition a private PROPOSED candidate (no native actor/speaker/combat/public disclosure from quotation matching). Optional DM-host admit-source-actors CLI adopts selected source-reconciled initial actors via recorded bookkeeping after pinned-source validation, refuses pending/narrated/played scenes, prevents name collisions, and never advances time or runs automatically. Exact actor IDs take precedence; ambiguous corrections refused. Compiler seeds correctable before play; explicit discoveries cannot be erased. Old snapshots preserve known facts and prior native inventory. Map route remains separate from legacy interpretation. No wording heuristic or entailment verifier claimed. No whole-adventure acceptance. Brain records the change. Unresolved items unchanged. No bfdm-corpus correction needed.",
+    "scope": "Triggered by bfdm-corpus PR #61 merge (withdraw BCS-000190 Kore-A: The Clock of Eternity, commit 4d2763105e0332a7f4c4e104a6cb876fd8eef530). Reviewed live mains dnd-solo 72017b93e047f8c783506a01dacab3f52e336e76 and bfdm-corpus fa2d68597dd1ca7f3430154cbf68790b2508cd78. No new #115 comments beyond 6598407850.",
+    "result": "Accept: BCS-000190 withdrawn as source-attribution error (not Brendon's work). Current catalog 194 identities through BCS-000195, 192 indexed containers. Tombstone at ingest/withdrawals/BCS-000190.md. Corpus research/STATUS.md and RESEARCH_STATE.json already record the withdrawal and updated counts. PROJECT_UNDERSTANDING.md does not assert the old presence or counts; it correctly defers corpus facts to live bfdm-corpus/main. No brain correction required. No unresolved semantic contradiction introduced.",
     "resulting_brain_commit": "9cdcc8bf5029e5bb4a4e16f42eb2b87651d1ba43",
     "reconciled_comment_id": 6598407850
   },
