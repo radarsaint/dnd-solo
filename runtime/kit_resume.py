@@ -1,8 +1,10 @@
 """Resume from the player's save (campaign-record design P3). Standard library only.
 
-The save is the ZIP (or folder) that `save` writes. kit.sqlite never travels, so:
+The player save is the ZIP (or folder) that `save` writes. A separate private DM
+checkpoint can transport the runtime and adventure without exposing them to players.
 
 - a kit.sqlite here that matches campaign.location continues mid-room (the existing resume);
+- a matching private checkpoint restores the same world on a fresh host;
 - otherwise the save's current room mounts fresh at its start, with campaign.json applied:
   the rooms left, people met, facts learned and loot carried (campaign_log), and the
   player's sheet as written. Mid-room hidden state is not rebuilt (design Q1: yes);
@@ -15,6 +17,7 @@ the result; the room file is found by id and mounted the normal way.
 
 import json
 import re
+import sqlite3
 import zipfile
 from pathlib import Path, PurePosixPath
 
@@ -173,7 +176,7 @@ def imported_room(db, room_id):
     return path
 
 
-def resume(db, save_path, room=None, sheet=None, search=None, manifests=False):
+def resume(db, save_path, room=None, sheet=None, search=None, manifests=False, private_checkpoint=None):
     """Resume a game from the player's save. See the module docstring."""
     from .kit_agent import start_session
     from .kit_campaign import _resume, need_character, saved_game
@@ -190,9 +193,38 @@ def resume(db, save_path, room=None, sheet=None, search=None, manifests=False):
         }
     room_id = campaign['location']['room_id']
     saved = saved_game(db)
+    checkpoint_id = (campaign.get('export') or {}).get('checkpoint_id')
+    if private_checkpoint and not checkpoint_id:
+        raise ResumeError('This player save has no matching private checkpoint identity; use its original player save.')
+    if saved is None and checkpoint_id:
+        from . import kit_checkpoint
+        checkpoint = private_checkpoint or kit_checkpoint.find(db, save_path, checkpoint_id)
+        if checkpoint is None:
+            return {'stage': 'needs_private_checkpoint', 'committed': False, 'opened_room': None,
+                    'save': str(save_path), 'continuity': 'private_checkpoint_required',
+                    'table_line': 'I have your player record, but need the separate private DM checkpoint to continue the same world.',
+                    'next_step': 'The player ZIP has no DM state. Retain it; provide the matching private checkpoint to the DM host only and repeat start with --dm-checkpoint <file> and a fresh --db. Do not restart the world or invent lost state.'}
+        if sheet or room:
+            raise ResumeError('A full private continuation restores its saved room and sheet; do not combine it with --room or --sheet.')
+        try:
+            kit_checkpoint.restore(db, checkpoint, checkpoint_id, files['campaign.json'], files)
+        except (kit_checkpoint.CheckpointError, OSError, ValueError, sqlite3.Error, KeyError, TypeError) as exc:
+            raise ResumeError(str(exc)) from exc
+        export = campaign.get('export') or {}
+        player_id = kit_save.slug(export.get('player'), 'player')
+        campaign_id = kit_save.slug(export.get('campaign'), kit_save._default_campaign(room_id))
+        folder = Path(db).resolve().parent / 'saves' / player_id / campaign_id
+        for name, text in files.items():
+            target = folder / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding='utf-8')
+        saved = saved_game(db)
+        return {**_resume(saved, None), 'from_save': str(save_path),
+                'continuity': 'full_private_checkpoint', 'private_checkpoint': str(checkpoint),
+                'table_line': 'We can continue exactly where we stopped, with the same world state.'}
     if saved is not None:
         if saved.get('room_id') == room_id:
-            return {**_resume(saved, None), 'from_save': str(save_path)}
+            return {**_resume(saved, None), 'from_save': str(save_path), 'continuity': 'live_runtime'}
         raise ResumeError(f'{db} already holds a game in {saved.get("room_id")}, not {room_id}. '
                           'Pass a new --db to resume this save.')
     if room:
@@ -263,6 +295,7 @@ def resume(db, save_path, room=None, sheet=None, search=None, manifests=False):
         step += (' The player edited ' + ', '.join(noticed) + ' since the save; it was taken as written. '
                  'You may mention it once, lightly. Do not ask them to confirm it.')
     return {**result, 'stage': 'resumed_from_save', 'from_save': str(save_path), 'save_folder': str(folder),
+            'continuity': 'player_record',
             'rebuilt_from_journal': rebuilt, 'noticed': noticed, 'room_changed': changed,
             'room_status': [{'room_id': r['room_id'], 'status': r['status']} for r in restore['log']['rooms']],
             'table_line': line, 'next_step': step}
