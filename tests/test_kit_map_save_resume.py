@@ -295,6 +295,24 @@ class MapSaveResume(Book):
         self.assertEqual(campaign['journal_mode'], 'character')
         self.assertTrue(any(s.get('recap') == 'We stopped on the bridge.' for s in campaign['sessions']))
 
+    def test_edited_current_hp_equal_to_old_base_is_not_discarded(self):
+        original_hp = self.runtime.load()[1]['player_sheet']['hp']
+        self.commit(ev('combat_state', state={'status': 'over', 'hp': {}, 'order': [], 'pc_damage': 5}))
+        saved = kit_save.save(str(self.db))
+        path = next(Path(saved['folder']).glob('characters/*/sheet.json'))
+        sheet = json.loads(path.read_text(encoding='utf-8'))
+        self.assertEqual(sheet['hp'], original_hp - 5)
+        sheet['hp'] = original_hp
+        path.write_text(json.dumps(sheet), encoding='utf-8')
+        saved = kit_save.save(str(self.db))
+        db = Path(self.transport.name) / 'healed.sqlite'
+        kit_resume.resume(str(db), saved['zip'], private_checkpoint=saved['private_checkpoint'])
+        restored = Runtime(str(db))
+        try:
+            self.assertEqual(kit_save.collect(restored)[1]['hp'], original_hp)
+        finally:
+            restored.close()
+
 
 if __name__ == '__main__':
     unittest.main()

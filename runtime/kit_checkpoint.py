@@ -86,8 +86,9 @@ def create(db, checkpoint_id, public_sha, expected_revision, public_files=None, 
             if player_sheet is not None or public_restore is not None:
                 staged = Runtime(str(snapshot))
                 try:
-                    from . import pc_sheet
-                    changed_sheet = player_sheet is not None and pc_sheet.with_real_name(player_sheet) != staged.load()[1].get('player_sheet')
+                    # Caller supplies a sheet only for an explicitly detected edit.
+                    # An edited current HP can legitimately equal the old base HP.
+                    changed_sheet = player_sheet is not None
                     if changed_sheet or public_restore is not None:
                         if staged.db.execute('SELECT 1 FROM kit_pending').fetchone():
                             raise CheckpointError('Finish or abandon the pending turn before saving an edited sheet.')
