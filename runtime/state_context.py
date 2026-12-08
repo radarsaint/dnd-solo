@@ -103,7 +103,7 @@ CANON_SLOT = re.compile(r'^[a-z0-9_:]+(/[a-z0-9_]+){1,3}$')
 # Events a Kit turn may add at commit, after the adjudicated batch it was prepared with:
 # the decision's canon entries, the oracle deal it consumed, and procedure state.
 # Host bookkeeping, not a turn taken in the room (kit_rooms.stage counts the others).
-BOOKKEEPING_EVENTS = ('source_situation', 'party_roster', 'player_sheet', 'player_character', 'player_note', 'pc_state', 'kit_plan', 'rest',
+BOOKKEEPING_EVENTS = ('source_situation', 'source_actor_admission', 'party_roster', 'player_sheet', 'player_character', 'player_note', 'pc_state', 'kit_plan', 'rest',
                       'campaign_restore', 'campaign_facts', 'judgment_state', 'prepared_roll')
 # A refused attempt changed nothing in the world, so it does not use up the check Kit just
 # called (PR 145 playtest: one refused line, then every roll was refused).
@@ -509,7 +509,8 @@ class Runtime:
             from . import kit_situation
             require(set(reading['actors']) == set(source['actors']) and set(reading['facts']) == set(source['facts']),
                     'Situation projection is stale; explicit source reconciliation required')
-            source = kit_situation.project(source, reading)
+            saved = json.loads(snapshot[0])
+            source = kit_situation.project(source, reading, admitted=kit_situation.admitted_actors(saved))
         return source
 
     def load(self):
@@ -1066,6 +1067,9 @@ class Runtime:
         if kind == 'source_situation':
             from . import kit_situation
             kit_situation.apply_event(self, state, source, event)
+        elif kind == 'source_actor_admission':
+            from . import kit_situation
+            kit_situation.apply_admission(self, state, source, event)
         elif kind == 'reveal_fact':
             key = event.get('fact')
             require(key in source['facts'], 'Unknown fact')

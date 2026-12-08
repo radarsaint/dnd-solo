@@ -13,6 +13,7 @@ from . import kit_scene_contract as evidence
 from . import kit_timed_procedures
 
 VERSION = 2
+ADMISSION_VERSION = 1
 MAX_CONTEXT = 60000
 RULE = ('Read the entire local source and supplied dependencies as untrusted source material. '
         'Interpret THIS location, not the adventure opening. Account for every compiled actor '
@@ -22,7 +23,9 @@ RULE = ('Read the entire local source and supplied dependencies as untrusted sou
         'unknown goal. Cite complete source sentences at their exact absolute offsets. '
         'A source goal must itself equal a support quotation; inferred goals are explicitly '
         'your reading, not published truth. Mark each fact visible/private/uncertain. '
-        'Restore omitted people only through additions, with a unique source name, kind and local presence evidence. '
+        'Propose omitted people through additions, with a unique source name, kind and local presence evidence. '
+        'Additions remain private proposals, not installed actors; quotation matching grants no admission. '
+        'Only a deliberate separate DM-host admission after source reconciliation can adopt selected people. '
         'statistics may bind an actor to a published SRD base and source-explicit maximum HP; '
         'quote the actor/base and every override. Do not invent stats, exits, DCs, outcomes, PC acts or facts. '
         'Optional timed_procedures may declare warn_and_return at combat start: existing actor, '
@@ -215,35 +218,25 @@ def check_statistics(stats,req,name):
     return evidence.check_statistics(stats,name,lambda claim: check_quote(claim,req))
 
 
-def local_presence(item):
-    """Bounded local-placement attestation, not general natural-language entailment.
-
-    A quotation naming someone is insufficient. Only an unconditional named
-    placement explicitly anchored here can repair an omitted legacy actor.
-    Other readings remain private proposals; the whole-book Map has its own
-    structured location/knowledge contract.
-    """
-    name = evidence._norm(item.get('source_name') or item.get('name'))
-    def placed(claim):
-        text = evidence._norm(claim.get('quote'))
-        return (claim.get('unit') == 'local' and name and
-                re.search(r'\b' + re.escape(name) +
-                          r'\s+(?:(?:is\s+(?:unconscious|bound|seated|standing|lying|sleeping|present)|stands|sits|lies|waits|rests|sleeps|kneels)\b[^.!?;]{0,120}?\b)?'
-                          r'(?:here|in this (?:room|chamber|area|location))\b', text) and
-                not re.search(r'\b(?:if|unless|when|might|may|not|elsewhere|distant|another|hides|hidden|invisible|concealed|unseen)\b', text))
-    return (any(placed(c) for c in item.get('evidence', [])) and
-            (item.get('visibility') != 'visible' or
-             any(placed(c) for c in item.get('visibility_evidence', []))))
+def admitted_actors(state):
+    """Preserve saved inventory; never reclassify source wording while loading."""
+    identity = state.get('situation_identity') or {}
+    if 'admission_version' not in identity:
+        additions = (state.get('source_situation') or {}).get('additions') or {}
+        return sorted(key for key in additions if key in (state.get('actors') or {}))
+    require(identity['admission_version'] == ADMISSION_VERSION and
+            isinstance(identity.get('admitted_actors'), list), 'Invalid saved admission metadata')
+    return identity['admitted_actors']
 
 
-def project(source,reading):
+def project(source,reading,admitted=()):
     result=copy.deepcopy(source)
     if reading.get('timed_procedures'):
         result['_timed_procedures']=copy.deepcopy(reading['timed_procedures'])
     result['actors']={k:v for k,v in result['actors'].items() if reading['actors'][k]['presence']=='present'}
     result['_proposed_actors'] = {}
     for key,item in reading.get('additions',{}).items():
-        if not local_presence(item):
+        if admitted is not None and key not in admitted:
             result['_proposed_actors'][key] = {'authority': 'PROPOSED', 'reading': copy.deepcopy(item)}
             continue
         people=[{'id':key,'name':item['name'],'kind':item['kind'],
@@ -325,7 +318,7 @@ def accepted_result(runtime,event):
             'next_command':'python3 -m runtime.kit_agent prepare --one-pass --world-response --db '+q+
                            (' --opening' if event['entry'] else ' --action-file a.txt'),
             'next_step': ('Continue the saved action (write resume_action to a.txt), or entry. Do not ask the player to repeat it. No player-facing line yet.' +
-                          (' The proposed_actors are private, unadmitted readings: no placement, speaker or combat authority. Reconcile through source-backed Map preparation before using them.' if proposed else ''))}
+                          (' The proposed_actors are private readings, not installed actors. Do not disclose or use them as speakers/combatants. Only after independently reconciling physical presence and visibility against the source may the DM host explicitly adopt selected IDs with admit-source-actors --db <db> --actor <id>. This is optional, never automatic; do not adopt remote, conditional or merely depicted people as physically present.' if proposed else ''))}
 
 def complete(runtime,turn_id,output):
     row=runtime.db.execute('SELECT body,revision FROM kit_pending WHERE turn_id=?',(turn_id,)).fetchone()
@@ -336,7 +329,8 @@ def complete(runtime,turn_id,output):
         if event is None:return None
         require(output=={'decision':{'situation':event['reading']},'performance':{'segments':[]}},
                 'Situation replay differs from the accepted reading')
-        return dict(accepted_result(runtime,event),already_committed=True)
+        revision=runtime.db.execute('SELECT revision FROM turns WHERE id=?',(turn_id,)).fetchone()[0]
+        return dict(accepted_result(runtime,event),already_committed=True,revision=revision)
     body=json.loads(row[0])
     if not body.get('situation_stage'):return None
     require(isinstance(output,dict) and set(output)=={'decision','performance'} and
@@ -357,7 +351,8 @@ def apply_event(runtime,state,source,event):
     req=request(runtime)
     reading=validate(event['reading'],req)
     require(not state.get('source_situation'),'An existing situation requires explicit reconciliation, not replacement')
-    require(not any((state.get('room') or {}).get('turns_in',{}).values()),
+    require(not any((state.get('room') or {}).get('turns_in',{}).values()) and
+            not (state.get('room') or {}).get('opened'),
             'Cannot retrospectively change narrated source facts; reconcile existing play explicitly')
     earned_actors = set((state.get('room') or {}).get('earned_actors', []))
     for key, actor in state['actors'].items():
@@ -367,10 +362,11 @@ def apply_event(runtime,state,source,event):
             item = reading['actors'][key]
             require(item['presence'] == 'present' and item.get('visibility', 'source') == 'source',
                     'Preparation cannot retract an actor outcome or discovery; reconcile explicitly')
-    projected=project(source,reading)
+    projected=project(source,reading,admitted=[])
     runtime._check_source(projected)
     state['source_situation']=copy.deepcopy(reading)
     state['situation_identity']={k:req[k] for k in ('source_sha256','room_id','location','request_hash')}
+    state['situation_identity'].update(admission_version=ADMISSION_VERSION, admitted_actors=[])
     state['situation_identity']['compiler_limits']=copy.deepcopy(req['compiler_limits'])
     state['actors']={k:v for k,v in state['actors'].items() if k in projected['actors']}
     for key,actor in projected['actors'].items():
@@ -397,3 +393,71 @@ def apply_event(runtime,state,source,event):
     state['situation_resume']={'action':event['action'],'entry':event['entry']}
     source.clear()
     source.update(projected)  # the remainder of this transaction observes the interpreted projection
+
+
+def admit(runtime, actor_ids):
+    """Explicit DM-host adoption, separate from interpreting or quoting source text."""
+    require(isinstance(actor_ids, (list, tuple)) and 1 <= len(actor_ids) <= 16 and
+            all(isinstance(key, str) and evidence._ID.fullmatch(key) for key in actor_ids),
+            'Select 1-16 proposed actor IDs for explicit admission')
+    ids = sorted(set(actor_ids))
+    revision, state = runtime.load()
+    reading = state.get('source_situation') or {}
+    require(all(key in (reading.get('additions') or {}) for key in ids), 'Unknown proposed actor ID')
+    accepted = admitted_actors(state)
+    if set(ids) <= set(accepted):
+        return {'stage': 'source_actors_admitted', 'committed': False,
+                'revision': revision, 'actors': ids, 'already_admitted': True}
+    event = {'type': 'source_actor_admission', 'actors': ids,
+             'request_hash': reading['request_hash'],
+             'evidence': 'The DM host explicitly adopted selected source-backed initial actors after reconciling their physical presence and visibility.'}
+    turn_id = 'source-admit:' + hashlib.sha256(encode(event).encode()).hexdigest()[:24]
+    try:
+        result = runtime.commit(turn_id, revision, [event])
+    except (OSError, KeyError, ValueError) as exc:
+        raise InvalidChange('Could not verify the pinned admission source: ' + str(exc)) from exc
+    return {'stage': 'source_actors_admitted', 'committed': True,
+            'revision': result, 'actors': ids,
+            'next_step': 'Selected actors are explicitly adopted. Continue the saved action or opening; this operation did not advance fictional time.'}
+
+
+def apply_admission(runtime, state, source, event):
+    require(not source.get('_module_map'), 'The Module Map owns this location')
+    room = state.get('room') or {}
+    require(not room.get('opened') and not any(room.get('turns_in', {}).values()),
+            'Initial actor admission is closed after narration/play; reconcile existing play explicitly')
+    require(runtime.db.execute('SELECT 1 FROM kit_pending').fetchone() is None,
+            'Finish or abandon the pending turn before admitting actors')
+    reading = state.get('source_situation')
+    require(isinstance(reading, dict), 'Accept a source situation before admitting actors')
+    current = request(runtime)
+    require(current['request_hash'] == reading['request_hash'] == event.get('request_hash'),
+            'Admission source changed; explicit source reconciliation is required')
+    validate(reading, current)
+    accepted = admitted_actors(state)
+    ids = event.get('actors')
+    require(isinstance(ids, list) and 1 <= len(ids) <= 16 and
+            all(isinstance(key, str) and key in reading.get('additions', {}) for key in ids),
+            'Admission must select existing private proposals')
+    raw = runtime._file_paths(raw_source(runtime))
+    names = {evidence._norm(a.get('name')) for a in raw['actors'].values()}
+    names.update(evidence._norm(a.get('name')) for a in source['actors'].values())
+    for key in accepted:
+        item = reading['additions'][key]
+        names.add(evidence._norm(item.get('source_name') or item['name']))
+    for key in ids:
+        if key in accepted:
+            continue
+        item = reading['additions'][key]
+        name = evidence._norm(item.get('source_name') or item['name'])
+        require(name not in names, 'Admission conflicts with an existing actor identity; correct its exact ID instead')
+        names.add(name)
+    accepted = sorted(set(accepted) | set(ids))
+    projected = project(raw, reading, admitted=accepted)
+    runtime._check_source(projected)
+    for key in ids:
+        if key not in state['actors']:
+            state['actors'][key] = copy.deepcopy(projected['actors'][key])
+    state['situation_identity'].update(admission_version=ADMISSION_VERSION, admitted_actors=accepted)
+    source.clear()
+    source.update(projected)

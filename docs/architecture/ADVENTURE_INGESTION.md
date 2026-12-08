@@ -21,14 +21,22 @@ without that provenance retain their known facts conservatively. Reinterpretatio
 after a played turn requires explicit reconciliation rather than resetting outcomes.
 
 Exact actor IDs take precedence over name/group matching. An individual identity or
-statistics correction with multiple possible actors is refused. A missing actor is
-admitted only through the supported unconditional, named local-placement form
-(`here` or `in this room/chamber/area/location`) with exact local source evidence;
-visible admission also needs that evidence for visibility. Conditional, remote,
-hidden, or otherwise unverified mentions remain private `PROPOSED` readings, outside
-the actor/speaker/combat inventory. The private result lists these proposals. This
-bounded check is not a general natural-language entailment verifier. Use the normal
-structured Module Map preparation for source placements outside the legacy form.
+statistics correction with multiple possible actors is refused. Every newly read
+addition remains a private `PROPOSED` candidate, outside the actor/speaker/combat
+inventory. Quotation wording never automatically admits a person. The private
+result lists proposals; its ordinary next command still continues preparation.
+
+After independently reconciling actual local presence, identity, visibility and
+statistics against the pinned source, the DM host may deliberately select
+`admit-source-actors --db <db> --actor <id>` (repeat `--actor` for selected IDs).
+This optional operation records a separate source-backed host-adoption event,
+checks source identity, refuses pending turns or already narrated/played scenes,
+and persists admitted IDs. It is not a quotation entailment verifier, an automatic
+admit-all step, or permission to move remote/depicted people into the encounter.
+Existing actors should be corrected by their exact IDs instead of duplicated under
+aliases. Old accepted snapshots retain their previously admitted inventory without
+being reclassified through new heuristics. The normal Module Map route uses its
+own structured source/location contract and does not need this legacy operation.
 The normal Map route continues to bypass legacy situation reading and opening actor
 pruning; its authored hidden actors still require committed discovery to become public.
 

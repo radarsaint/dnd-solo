@@ -100,16 +100,21 @@ class Authority(unittest.TestCase):
         case.bridge.complete(case.packet['turn_id'],case.output(reading))
         self.assertFalse(case.runtime.load()[1]['actors'][key]['visible'])
 
-    def test_names_and_remote_or_conditional_mentions_are_not_local_placement(self):
+    def test_quotation_wording_never_automatically_admits_proposals(self):
         for quote in ['Commander Venn posted the guards who stand here.',
                       'If Commander Venn stands here, the guards obey.',
                       'Commander Venn stands here but is invisible.',
-                      'Commander Venn is told the guards are here.']:
+                      'Commander Venn is told the guards are here.',
+                      'Commander Venn stands here.']:
             evidence={'unit':'local','quote':quote,'offset':0}
             item={'name':'Commander Venn','visibility':'visible',
                   'evidence':[evidence],'visibility_evidence':[evidence]}
             with self.subTest(quote=quote):
-                self.assertFalse(kit_situation.local_presence(item))
+                source={'actors':{},'facts':{},'starting_area':'here'}
+                reading={'actors':{},'facts':{},'additions':{'venn':item}}
+                projected=kit_situation.project(source,reading)
+                self.assertNotIn('venn',projected['actors'])
+                self.assertEqual(projected['_proposed_actors']['venn']['authority'],'PROPOSED')
 
 
 class Binding(unittest.TestCase):
