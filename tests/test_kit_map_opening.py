@@ -143,8 +143,10 @@ class MapOpening(unittest.TestCase):
 
     def test_a_cached_prepare_with_a_ready_map_points_at_its_start(self):
         from runtime import kit_prep
-        ready = kit_prep._map_ready(self.db)
+        ready = kit_prep.map_route(self.db)
+        self.assertEqual(ready['map_state'], 'ready', ready)
         self.assertIn('--start ferry_landing', ready['start_command'])
+        self.assertNotIn('skim', ready['next'].replace('no skim', ''))
 
     def test_cli_start_command_from_the_map_opens(self):
         command = kit_map_prep.status(self.db)['start_command'].replace('<sheet.json>', str(SHEET)).split()
