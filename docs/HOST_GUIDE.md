@@ -43,6 +43,12 @@ No paid model call or standalone `play` command is part of this workflow.
 ## Stop and return
 
 Run `save --db kit.sqlite` and offer the player-safe ZIP it names. Never offer the
-live database; it contains DM-only source and decisions. A live database restart
-and player ZIP resume are different paths. Book-wide Map save/resume remains an
-open rebuild task; do not promise it is solved by the existence of a save command.
+live database; it contains DM-only source and decisions. For Module Map games,
+retain the returned `private_checkpoint` separately in the DM channel. It contains
+the runtime and prepared adventure, including spoilers and source material.
+On a new host use `start --save <player ZIP> --dm-checkpoint <private checkpoint>
+--db <fresh db>`. The same host can find a matching checkpoint automatically.
+If it is missing, recover it before continuing the same world. Legacy player-only
+saves restart the room; a live runtime or matching checkpoint preserves continuity.
+See [the save contract](architecture/PLAYER_SAVE.md). Synthetic checkpoint tests
+do not establish whole-adventure or real-host play acceptance.
