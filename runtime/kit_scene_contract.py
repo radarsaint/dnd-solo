@@ -69,9 +69,12 @@ def bind_people(actors, people, here, verified):
         pid = person.get('id')
         if not pid:
             continue
-        matches = ([key for key, actor in actors.items()
-                    if key == pid or (verified and stem(actor.get('name')) == stem(person.get('name')))]
-                   if verified else [pid] if pid in actors else [])
+        matches = ([pid] if pid in actors else
+                   [key for key, actor in actors.items()
+                    if verified and stem(actor.get('name')) == stem(person.get('name'))])
+        if verified and len(matches) > 1 and ('source_name' in person or 'statistics' in person):
+            from .state_context import require
+            require(False, 'Individual identity/statistics correction needs an unambiguous actor id')
         if verified and not matches:
             role = 'speaker' if person.get('kind') in ('speaker', 'person', 'npc') else 'creature'
             actors[pid] = {'name': person.get('name') or pid, 'location': here,
@@ -86,7 +89,7 @@ def bind_people(actors, people, here, verified):
             actor = actors.get(key)
             if not isinstance(actor, dict):
                 continue
-            if verified and actor.get('status') in ('alive', 'hidden'):
+            if verified and actor.get('status') == 'alive' and actor.get('visible') is not False:
                 actor['status'] = 'hidden' if person.get('hidden') else 'alive'
                 actor['visible'] = not person.get('hidden')
             if person.get('goal'):

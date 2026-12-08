@@ -6581,6 +6581,12 @@ def hidden_actor_words(source, state, body=None):
     seen = ' '.join(_word_list(json.dumps((body or {}).get('public_view') or {})) +
                     _word_list((body or {}).get('action') or ''))
     nouns, runs = set(), set()
+    for proposal in (source.get('_proposed_actors') or {}).values():
+        name = ((proposal.get('reading') or {}).get('source_name') or
+                (proposal.get('reading') or {}).get('name') or '')
+        words = [w for w in _word_list(name) if w not in _HIDDEN_STOP and len(w) > 2]
+        if words:
+            nouns.add(words[-1])
     for key, actor in (state.get('actors') or {}).items():
         spec = ((source.get('actors') or {}).get(key) or {})
         if not state_context.unperceived({**spec, **actor}):
@@ -9260,8 +9266,10 @@ def _main():
     parser.add_argument('command', choices=['start', 'init', 'status', 'view', 'prepare', 'decide', 'finish', 'complete',
                                             'abandon', 'feedback', 'character', 'notes', 'play', 'trace',
                                             'timing', 'latency', 'persona', 'stamp', 'rehydrate', 'rest', 'save',
-                                            'import-sheet'])
+                                            'import-sheet', 'admit-source-actors'])
     parser.add_argument('--db', default='kit.sqlite')
+    parser.add_argument('--actor', action='append', default=[],
+                        help='admit-source-actors: source proposal ID to adopt privately; repeatable')
     parser.add_argument('--out', help='save: where to write the player-safe ZIP '
                                       '(default saves/<player>/<campaign>/ next to --db)')
     parser.add_argument('--recap-file', dest='recap_file',
@@ -9351,6 +9359,8 @@ def _main():
     parser.add_argument('--pretty', action='store_true',
                         help='prepare/decide/finish/complete: indent the JSON for reading (default compact)')
     args = parser.parse_args()
+    if args.command == 'admit-source-actors' and not args.actor:
+        return _reject('admit-source-actors requires at least one --actor proposal ID', ('actor',))
     if args.command == 'persona':
         # Kit before any game: the persona text the bridge uses, with no database or scene.
         sys.stdout.write(persona_text())
@@ -9480,6 +9490,13 @@ def _main():
     try:
         if args.command == 'view':
             print(json.dumps(runtime.player_view(), indent=2, ensure_ascii=False))
+        elif args.command == 'admit-source-actors':
+            from . import kit_situation
+            try:
+                result = kit_situation.admit(runtime, args.actor)
+            except (InvalidChange, OSError, ValueError) as exc:
+                return _reject(str(exc))
+            print(json.dumps(result, ensure_ascii=False))
         elif args.command == 'trace':
             print(json.dumps(runtime.recent_kit_turns(), indent=2, ensure_ascii=False))
         elif args.command == 'timing':

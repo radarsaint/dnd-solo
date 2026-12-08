@@ -48,6 +48,8 @@ class Inventory(LaterSituation):
     def test_restored_people_and_authored_stats_reach_native_state_and_restart(self):
         output=self.output(self.inventory())
         result=self.bridge.complete(self.packet['turn_id'],output)
+        self.assertNotIn('mara',self.runtime.source()['actors'])
+        kit_situation.admit(self.runtime,['mara','ash'])
         source=self.runtime.source();state=self.runtime.load()[1]
         self.assertEqual(set(source['actors']),set(state['actors']))
         self.assertIn('mara',state['actors'])
@@ -64,6 +66,7 @@ class Inventory(LaterSituation):
     def test_actual_turn_context_and_native_fight_use_the_restored_inventory(self):
         reading=self.inventory()
         self.bridge.complete(self.packet['turn_id'],self.output(reading))
+        kit_situation.admit(self.runtime,['mara','ash'])
         packet=self.bridge.prepare(None,opening=True,one_pass=True,turn_id='entry-context')
         private=packet['input']['private']
         self.assertEqual(private['source_situation']['reading']['additions'],reading['additions'])
@@ -109,6 +112,7 @@ class Inventory(LaterSituation):
         ash.update(name='wolf',source_name='Ash',identity_evidence=[self.quote(self.packet['input'],STATS)])
         reading['additions']['wolf_identity']=ash
         self.bridge.complete(self.packet['turn_id'],self.output(reading))
+        kit_situation.admit(self.runtime,['mara','wolf_identity'])
         source=self.runtime.source()
         self.assertEqual(source['actors']['wolf_identity']['name'],'Ash')
         self.assertEqual(kit_combat.config(source)['actors']['wolf_identity']['hp'],18)
