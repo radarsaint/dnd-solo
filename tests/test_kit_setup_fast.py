@@ -87,7 +87,7 @@ class PrepareCache(unittest.TestCase):
         self.assertEqual(report['stage'], 'adventure_prepared')
         self.assertFalse(report['cached'])
         self.assertTrue(report['index_complete'])
-        for step in ('hash_ms', 'ingest_ms', 'index_ms', 'skim_request_ms'):
+        for step in ('hash_ms', 'ingest_ms', 'index_ms', 'cache_save_ms'):
             self.assertIn(step, report['steps_ms'])
         self.assertEqual(report['table_line'], kit_skim.LANDING)
         self.assertTrue(report['cache_saved'])
@@ -117,6 +117,118 @@ class PrepareCache(unittest.TestCase):
         kit_adventure.ingest_adventure(str(db), pdf=str(self.pdf), reader='pdftotext')
         kit_prep.after_skim(str(db), {'stage': 'skim_accepted'})
         self.assertFalse(self.cache.exists())
+
+
+def _keyed_pdf(path):
+    """The original Kettle Bridge fixture (test_kit_map_prep) as a PDF, one keyed area a page."""
+    from test_kit_adventure_pdf import make_pdf
+    from test_kit_map_prep import KEYED
+    pages, page, y = [], [], 740
+    for line in KEYED.replace('’', "'").strip('\n').split('\n'):
+        if line[:2] in ('2.', '3.', '4.') and page:
+            pages.append(page)
+            page, y = [], 740
+        page.append(('text', 60, y, line, 9))
+        y -= 14
+    pages.append(page)
+    path.write_bytes(make_pdf(pages))
+
+
+def _open_fragment():
+    from test_kit_map_prep import OPEN_FRAGMENT
+    frag = json.loads(json.dumps(OPEN_FRAGMENT).replace('\\u2019', "'"))
+    frag['clues']['grate']['found_at'][0].pop('dc')  # the PDF wraps that sentence
+    return frag
+
+
+class PrepareRoutesToTheMap(unittest.TestCase):
+    """adventure prepare names one next step, the Module Map, by where its preparation stands
+    (#247). The legacy opening skim is never offered as next unless a save already chose it."""
+
+    def setUp(self):
+        import warnings
+        warnings.simplefilter('ignore')
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.pdf = self.root / 'kettle.pdf'
+        _keyed_pdf(self.pdf)
+
+    def _prepare(self, name):
+        db = self.root / name / 'kit.sqlite'
+        db.parent.mkdir(exist_ok=True)
+        return db, kit_prep.prepare(str(db), str(self.pdf), root=str(self.root / 'cache'))
+
+    def assertNoSkimOffered(self, report):
+        self.assertNotIn('skim_request', report)
+        self.assertNotIn('skim_command', report)
+        self.assertNotIn('skim the opening', report['next'].casefold())
+
+    def test_cold_prepare_points_at_the_map_plan(self):
+        db, report = self._prepare('a')
+        self.assertEqual(report['map_state'], 'not_started')
+        self.assertEqual(report['map_command'],
+                         'python3 -m runtime.kit_agent adventure map-plan --db %s' % kit_prep._q(db))
+        self.assertIn('map_command', report['next'])
+        self.assertNoSkimOffered(report)
+        self.assertEqual(report['table_line'], kit_skim.LANDING)
+
+    def test_cli_output_for_a_cold_pdf(self):
+        import subprocess
+        import sys
+        root = Path(__file__).resolve().parents[1]
+        db = self.root / 'cli' / 'kit.sqlite'
+        db.parent.mkdir()
+        done = subprocess.run([sys.executable, '-m', 'runtime.kit_agent', 'adventure', 'prepare', str(self.pdf),
+                               '--db', str(db), '--cache', str(self.root / 'cache')],
+                              cwd=str(root), capture_output=True, text=True, timeout=120)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        report = json.loads(done.stdout)
+        self.assertEqual(report['map_state'], 'not_started')
+        self.assertIn('adventure map-plan', report['map_command'])
+        self.assertNoSkimOffered(report)
+
+    def test_a_partial_map_resumes_at_its_next_batch_in_the_same_and_a_fresh_save(self):
+        from runtime import kit_map_prep
+        db, _ = self._prepare('a')
+        self.assertEqual(kit_map_prep.plan_view(db)['next_batch'], 'open')
+        again = kit_prep.prepare(str(db), str(self.pdf), root=str(self.root / 'cache'))
+        self.assertEqual(again['map_state'], 'partial')
+        self.assertTrue(again['map_command'].endswith('--batch open'), again['map_command'])
+        accepted = kit_map_prep.submit(db, 'open', _open_fragment())
+        self.assertEqual(accepted['stage'], 'map_accepted', accepted)
+        self.assertFalse(accepted['can_play'])
+        for report in (kit_prep.prepare(str(db), str(self.pdf), root=str(self.root / 'cache')),
+                       self._prepare('fresh')[1]):
+            self.assertEqual(report['map_state'], 'partial')
+            self.assertEqual(report['module_map']['batches_done'], 1, 'mapped batches are kept, not restarted')
+            self.assertEqual(report['module_map']['start'], 'book-1')
+            self.assertNotIn('start_command', report, 'an unready opening is never started')
+            self.assertIn('--batch %s' % report['module_map']['next_batch'], report['map_command'])
+            self.assertNoSkimOffered(report)
+        self.assertTrue(self._prepare('fresh2')[1]['cached'])
+
+    def test_an_unreadable_map_fails_with_an_actionable_error(self):
+        from unittest import mock
+        from runtime import kit_map_prep
+        db, _ = self._prepare('a')
+        kit_map_prep.plan_view(db)
+        with mock.patch.object(kit_map_prep, 'status', side_effect=kit_map_prep.MapError('plan file damaged')):
+            report = kit_prep.map_route(db)
+        self.assertEqual((report['stage'], report['map_state']), ('map_invalid', 'invalid'))
+        self.assertIn('plan file damaged', report['map_error'])
+        self.assertIn('map_status_command', report['next'])
+        self.assertNotIn('start_command', report)
+        self.assertNoSkimOffered(report)
+
+    def test_a_legacy_opening_already_accepted_keeps_its_start(self):
+        db, _ = self._prepare('a')
+        kit_skim._write(db, dict(kit_skim._read(db), status='accepted'))
+        kit_prep.after_skim(str(db), {'stage': 'skim_accepted'})
+        _, report = self._prepare('b')
+        self.assertTrue(report['cached'])
+        self.assertTrue(report.get('legacy_start'), report)
+        self.assertIn('runtime.kit_agent status', report['status_command'])
 
 
 class SceneShape(unittest.TestCase):

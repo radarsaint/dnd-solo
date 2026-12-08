@@ -169,36 +169,17 @@ def prepare(db, pdf, reader='auto', root=None):
     if stage:
         readiness = kit_adventure.readiness(db)
         skim = kit_skim._read(db)
-        accepted = skim.get('status') == 'accepted'
-        mapped = _map_ready(db)
-        if mapped:
-            # The book's Module Map came back with the cache and play can start: it opens at the
-            # Map's start (no skim, and never a front-matter or contents-link start).
-            return {
-                'stage': 'adventure_prepared', 'cached': True, 'source_pdf_sha256': sha,
-                'skim_status': skim.get('status') or 'not_started',
-                'index_complete': readiness.get('index_complete'),
-                'table_line': kit_skim.LANDING,
-                'module_map': {'start': mapped['start'], 'mapped': mapped['mapped']},
-                'next': ('The Module Map is play-ready; no skim. When the player hands over the sheet, run '
-                         'start_command with it. It opens at the Map start (%s).' % mapped['start']),
-                'start_command': mapped['start_command'],
-                'status_command': 'python3 -m runtime.kit_agent adventure map-status --db %s' % db,
-                'steps_ms': steps, 'total_ms': round((time.perf_counter() - clock) * 1000, 1),
-            }
-        return {
+        out = {
             'stage': 'adventure_prepared', 'cached': True, 'source_pdf_sha256': sha,
             'skim_status': skim.get('status') or 'not_started',
             'index_complete': readiness.get('index_complete'),
             # The same first line as a cold prepare: the player hands over the sheet first;
             # the ready line comes from start, and the opening only after Yes.
             'table_line': kit_skim.LANDING,
-            'next': ('Opening already accepted for this book. Run status, then start with the sheet.'
-                     if accepted else 'Index ready. Skim the opening next (skim_request).'),
-            'skim_request': None if accepted else kit_skim.request_for(db),
-            'status_command': 'python3 -m runtime.kit_agent status --db %s' % db,
-            'steps_ms': steps, 'total_ms': round((time.perf_counter() - clock) * 1000, 1),
         }
+        out.update(map_route(db, legacy_accepted=skim.get('status') == 'accepted'))
+        out.update(steps_ms=steps, total_ms=round((time.perf_counter() - clock) * 1000, 1))
+        return out
     tick = time.perf_counter()
     report = kit_adventure.ingest_adventure(db, pdf=str(pdf), reader=reader)
     steps['ingest_ms'] = round((time.perf_counter() - tick) * 1000, 1)
@@ -206,35 +187,78 @@ def prepare(db, pdf, reader='auto', root=None):
     deep = kit_adventure.deepen_index(db, reader=report.get('reader') or reader)
     steps['index_ms'] = round((time.perf_counter() - tick) * 1000, 1)
     tick = time.perf_counter()
-    request = kit_skim.request_for(db)
-    steps['skim_request_ms'] = round((time.perf_counter() - tick) * 1000, 1)
-    tick = time.perf_counter()
     saved = save(db, 'indexed', root, reader=reader)
     steps['cache_save_ms'] = round((time.perf_counter() - tick) * 1000, 1)
-    return {
+    out = {
         'stage': 'adventure_prepared', 'cached': False, 'source_pdf_sha256': sha,
         'reader': report.get('reader'), 'title': report.get('title'),
         'index_complete': deep.get('index_complete'), 'locations': deep.get('locations'),
         'start_location': report.get('start_location'),
         'first_scene_page': report.get('first_scene_page'),
         'table_line': kit_skim.LANDING, 'skim_status': 'not_started',
-        'next': 'Say table_line now. Then skim the opening (skim_request) while the player answers.',
-        'skim_request': request, 'skim_command': request.get('command'),
         'cache_saved': bool(saved),
-        'steps_ms': steps, 'total_ms': round((time.perf_counter() - clock) * 1000, 1),
     }
+    out.update(map_route(db))
+    out.update(steps_ms=steps, total_ms=round((time.perf_counter() - clock) * 1000, 1))
+    return out
 
 
-def _map_ready(db):
-    """map-status for a prepared book whose Module Map is play-ready, else None."""
+def _q(db):
+    import shlex
+    return shlex.quote(str(db))
+
+
+def map_route(db, legacy_accepted=False):
+    """The one next step for a prepared book: always the Module Map, by where its preparation
+    stands. ``map_state`` is not_started (no plan yet), partial (batches still to map, or the
+    opening not yet play-ready), ready (map-status can_play, with its start_command) or invalid
+    (the saved Map could not be read: an actionable error, never a quiet fall back to the skim).
+    A book whose legacy opening skim was already accepted, and that has no Map plan, keeps that
+    deliberately chosen legacy start. The legacy skim is otherwise only named, never offered as next."""
     from . import kit_map_prep
+    q = _q(db)
+    plan_cmd = 'python3 -m runtime.kit_agent adventure map-plan --db %s' % q
+    status_cmd = 'python3 -m runtime.kit_agent adventure map-status --db %s' % q
+    legacy = 'python3 -m runtime.kit_agent adventure skim --db %s' % q
+    base = {'map_status_command': status_cmd, 'legacy_skim_command': legacy}
     if not (kit_adventure.folder_for(db) / kit_map_prep.PLAN_FILE).is_file():
-        return None
+        if legacy_accepted:
+            return dict(base, map_state='not_started', legacy_start=True,
+                        next='Legacy opening already accepted for this book (no Module Map). Run status, then start '
+                             'with the sheet. To prepare a Map instead, use a fresh save and run map_command.',
+                        map_command=plan_cmd,
+                        status_command='python3 -m runtime.kit_agent status --db %s' % q)
+        return dict(base, map_state='not_started', map_command=plan_cmd,
+                    next='Say table_line now. Then run map_command and map each batch it returns '
+                         '(map-submit) while the player answers, until map-status reports can_play.')
     try:
         status = kit_map_prep.status(db)
-    except Exception:
-        return None
-    return status if status.get('can_play') and status.get('start_command') else None
+    except Exception as exc:  # a broken plan or Map is reported, never mistaken for "no Map"
+        detail = '; '.join(getattr(exc, 'problems', None) or []) or str(exc) or type(exc).__name__
+        return dict(base, stage='map_invalid', map_state='invalid', map_error=detail,
+                    next='The saved Module Map for this book could not be read (%s). Do not skim or start. '
+                         'Run map_status_command for detail; if it cannot be repaired, prepare the book '
+                         'into a fresh save.' % detail)
+    summary = {'start': status.get('start'), 'can_play': bool(status.get('can_play')),
+               'batches_done': len(status.get('batches_done') or ()),
+               'batches_total': status.get('batches_total'), 'next_batch': status.get('next_batch'),
+               'mapped': status.get('mapped')}
+    if status.get('can_play') and status.get('start_command'):
+        more = summary['next_batch']
+        return dict(base, map_state='ready', module_map=summary, start_command=status['start_command'],
+                    map_command=status.get('next_command'),
+                    next=('The Module Map is play-ready; no skim. When the player hands over the sheet, run '
+                          'start_command with it. It opens at the Map start (%s).' % status.get('start'))
+                    + (' The book is not fully mapped: keep mapping batch %s onward (map_command) between '
+                       'turns.' % more if more else ''))
+    cmd = status.get('next_command') or status_cmd
+    needed = [n for n in status.get('needed_for_play') or () if n.get('batch')]
+    why = status.get('play') or 'the opening is not play-ready yet'
+    return dict(base, map_state='partial', module_map=summary, map_command=cmd,
+                needed_for_play=needed[:10],
+                next='Say table_line now. Module Map preparation is unfinished (%d of %s batches; %s). '
+                     'Continue it with map_command, then map-status for the start_command. Do not skim.'
+                     % (summary['batches_done'], summary['batches_total'], why))
 
 
 def after_skim(db, result):
