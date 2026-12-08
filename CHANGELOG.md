@@ -10,6 +10,13 @@ Versioning rule:
 
 The current version is in `VERSION`.
 
+## Development checkpoint — 7 December 2026
+
+- **Save/resume integrated:** #251 merged at `62b9c814`; Module Map saves now separate the spoiler-free player ZIP from a private DM checkpoint. Fixed double-folded HP, accepted edits, pending-turn continuation, and public journal/recap retention. The published bundle was downloaded, hash-checked and mounted independently.
+- **Host guidance integrated:** #260 merged at `999c1959`; the entry and host guides distinguish full private-checkpoint continuation from legacy player-only room restart. Repository navigation, mounting and instruction checks passed; Git's Bash and sh executables were verified working.
+- **Source-authority candidate:** #257 at `8fd1115` separates quotations from discovery, gives exact actor IDs precedence, and makes new actor readings private proposals until deliberately adopted through a separate recorded host operation. Persisted inventories preserve old accepted actors without promoting old proposals. The combined targeted run passed 200 tests (one expected skip), plus 14 compatibility/instruction checks; independent review's seven adversarial and five CLI cases passed. Full final-head CI and integration remained pending at this checkpoint; follow the owning PR for the live outcome.
+- **Queue reconciliation:** #259 records the recovered and integrated work while preserving whole-adventure acceptance as unfinished. No new private-source import, paid-model run, or complete-campaign quality acceptance is implied.
+
 ## v0.17.0
 
 - Source-attested encounter interpretation at later imported locations: restore omitted people, distinguish remote mentions, preserve inferred motives as interpretations, and retain full governing conditions and compiler limitations in Kit's private turn context.
