@@ -35,10 +35,13 @@ Mode `nudged`: every nudge is logged and play goes on.
 Then do the printed `setup_steps` in order:
 
 1. Say `table_line` (it is in the `init` output and in `$RUN/setup/prepare.json`).
-2. Skim the opening: read `$RUN/setup/skim_request.json`, write `$RUN/skim.json`, run the printed
-   `adventure skim` command. On `scene_required`, fill `scene` from its private `source_span` and run it
-   again. (Skipped when the cached prep already accepted the opening.)
-3. Start with the character: the printed `start --db $RUN/kit.sqlite --sheet <pc.json>` command.
+2. Prepare the Module Map: run the printed `adventure map-plan`, write the requested source-grounded
+   fragment for the returned batch and submit it with `adventure map-submit`, until `adventure map-status`
+   reports `can_play`. `map_state` in `$RUN/setup/prepare.json` says where a cached preparation stands
+   (`not_started`, `partial`, `ready`, or `invalid`, which is a setup failure). (Skipped when the cached
+   Map is already play-ready.)
+3. Start with the character: map-status's `start_command` with `--sheet <pc.json>`. A save whose legacy
+   opening skim was already accepted (`legacy_start`) starts with the printed `start` command instead.
 4. When Kit's ready line asks for Yes, the scripted player says it: `prepare` with
    `--action-file $RUN/yes.txt` (written by `init`). The opening it returns is still setup.
 5. Record each line the player saw during setup (landing line, ready line, opening): save it to a file

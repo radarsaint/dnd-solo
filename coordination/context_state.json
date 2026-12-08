@@ -2,7 +2,7 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 95,
+  "state_revision": 97,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
@@ -11,7 +11,7 @@
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "999c195910b9066ee9ca2ad396ca6e45b340e919",
+      "radarsaint/dnd-solo": "fc035bf25f4f1bca22381ab53ab070330bd53972",
       "radarsaint/bfdm-corpus": "43fda0f8508c2f7eb177596307bc0c9b5da9da93"
     },
     "context_inbox": {
@@ -25,8 +25,8 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-08",
-    "scope": "Reviewed dnd-solo main after #260 merge (999c195910b9066ee9ca2ad396ca6e45b340e919); guides aligned with private checkpoint continuation; brain unchanged at b5bdb07b57cc14e779f1f6d0f00472d19f576ede; bfdm-corpus unchanged at 43fda0f8508c2f7eb177596307bc0c9b5da9da93; no new #115 comments beyond 6598407850. Accept of #260 documentation alignment.",
-    "result": "Accept: dnd-solo #260 aligns README, START_HERE, HOST_GUIDE and CUSTOM_GPT_SETUP with private DM checkpoint continuation for Module Map saves (full world restore) versus legacy player-only room-restart. Consistent with existing brain description of #251. No brain edit required. Unresolved items unchanged. No bfdm-corpus correction needed.",
+    "scope": "Reviewed dnd-solo main after #262 merge (fc035bf25f4f1bca22381ab53ab070330bd53972); exit choice on Map rooms now avoids current-room name words and includes Map connection exit nouns; brain unchanged at b5bdb07b57cc14e779f1f6d0f00472d19f576ede; bfdm-corpus unchanged at 43fda0f8508c2f7eb177596307bc0c9b5da9da93; no new #115 comments beyond 6598407850. Accept of #262 exit-choice correction.",
+    "result": "Accept: dnd-solo #262 corrects exit selection for Module Map rooms so a travel line picks the named exit (e.g. door into the mill selects way_3, not the current-room-matching way_1). Runtime room_words excludes current area name words unless sole match; Map projection adds connection-sentence exit nouns to aliases. Ambiguous cases still clarify. Matches existing movement model; no high-level semantic change. No brain edit required. Unresolved items unchanged. No bfdm-corpus correction needed.",
     "resulting_brain_commit": "b5bdb07b57cc14e779f1f6d0f00472d19f576ede",
     "reconciled_comment_id": 6598407850
   },

@@ -212,18 +212,22 @@ def cmd_init(args):
         rc, out, err, secs = _kit(['adventure', 'prepare', source, '--db', db, '--cache', cache])
         (run / 'setup' / 'prepare.json').write_text(out, encoding='utf-8')
         result = _json_or_none(out) or {}
-        if result.get('skim_request'):
-            (run / 'setup' / 'skim_request.json').write_text(
-                json.dumps(result['skim_request'], indent=1, ensure_ascii=False), encoding='utf-8')
-        skim_done = result.get('skim_status') == 'accepted'
         sheet_arg = _q(sheet) if sheet else '<sheet.json>'
         todo = ['Say table_line to the player (setup/prepare.json has the whole result).']
-        if not skim_done:
-            todo.append('Skim the opening: read %s, write %s, run: %s adventure skim --db %s --file %s '
-                        '(on scene_required fill scene from its private source_span and run it again).' % (
-                            run / 'setup' / 'skim_request.json', run / 'skim.json', kit_q, _q(db),
-                            _q(run / 'skim.json')))
-        todo.append('Start with the character: %s start --db %s --sheet %s' % (kit_q, _q(db), sheet_arg))
+        if result.get('legacy_start'):
+            todo.append('Legacy opening already accepted for this book: start with the character: %s start --db %s '
+                        '--sheet %s' % (kit_q, _q(db), sheet_arg))
+        elif result.get('map_state') == 'invalid':
+            todo.append('Preparation failed: %s. Record it as a setup failure.' % result.get('map_error'))
+        else:
+            if result.get('map_state') != 'ready':
+                todo.append('Prepare the Module Map: run %s adventure map-plan --db %s (map_command in '
+                            'setup/prepare.json names the batch), write the requested source-grounded fragment '
+                            'and submit it: %s adventure map-submit --db %s --batch <id> --input-file '
+                            '<fragment.json>. Repeat until map-status reports can_play.'
+                            % (kit_q, _q(db), kit_q, _q(db)))
+            todo.append('Start with the character: run %s adventure map-status --db %s, then its start_command '
+                        'with --sheet %s.' % (kit_q, _q(db), sheet_arg))
         (run / 'yes.txt').write_text('Yes.\n', encoding='utf-8')
         todo.append('When Kit says to say Yes, the player says it: %s prepare --one-pass --db %s --action-file %s '
                     '> %s 2>&1 (still setup), then record that file.' % (
@@ -232,7 +236,8 @@ def cmd_init(args):
                     + cmds['record'])
         todo.append('Then the first player line: ' + cmds['next'])
         summary = {'table_line': result.get('table_line'), 'cached': result.get('cached'),
-                   'skim_status': result.get('skim_status'), 'index_complete': result.get('index_complete'),
+                   'map_state': result.get('map_state'), 'map_command': result.get('map_command'),
+                   'index_complete': result.get('index_complete'),
                    'prepare_total_ms': result.get('total_ms')}
     else:
         rc, out, err, secs = _kit(['start', '--db', db, '--room', source, '--sheet', sheet, '--regression'])

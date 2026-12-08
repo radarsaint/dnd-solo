@@ -11,6 +11,35 @@ For current whole-book host preparation, use [HOST_GUIDE.md](../HOST_GUIDE.md) a
 
 ## Legacy host commands (not the default preparation route)
 
+### Interpretation authority
+
+Source quotations attest where text came from; they do not authorize discovery.
+Legacy situation readings may reduce initial compiler visibility, but cannot expose
+private facts or hidden actors. Explicit discovery events and actor outcomes remain
+authoritative. Initial compiler fact seeds are tracked separately; old snapshots
+without that provenance retain their known facts conservatively. Reinterpretation
+after a played turn requires explicit reconciliation rather than resetting outcomes.
+
+Exact actor IDs take precedence over name/group matching. An individual identity or
+statistics correction with multiple possible actors is refused. Every newly read
+addition remains a private `PROPOSED` candidate, outside the actor/speaker/combat
+inventory. Quotation wording never automatically admits a person. The private
+result lists proposals; its ordinary next command still continues preparation.
+
+After independently reconciling actual local presence, identity, visibility and
+statistics against the pinned source, the DM host may deliberately select
+`admit-source-actors --db <db> --actor <id>` (repeat `--actor` for selected IDs).
+This optional operation records a separate source-backed host-adoption event,
+checks source identity, refuses pending turns or already narrated/played scenes,
+and persists admitted IDs. It is not a quotation entailment verifier, an automatic
+admit-all step, or permission to move remote/depicted people into the encounter.
+Existing actors should be corrected by their exact IDs instead of duplicated under
+aliases. Old accepted snapshots retain their previously admitted inventory without
+being reclassified through new heuristics. The normal Module Map route uses its
+own structured source/location contract and does not need this legacy operation.
+The normal Map route continues to bypass legacy situation reading and opening actor
+pruning; its authored hidden actors still require committed discovery to become public.
+
 The earlier route used one ingest step, then the host skimmed. `ingest` reads the PDF (or pasted text) and writes the index.
 It does not choose the opening. The host reads the first pages and returns one JSON object
 to `adventure skim`. Python checks that the quote is a contiguous substring of that page

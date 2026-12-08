@@ -103,7 +103,7 @@ CANON_SLOT = re.compile(r'^[a-z0-9_:]+(/[a-z0-9_]+){1,3}$')
 # Events a Kit turn may add at commit, after the adjudicated batch it was prepared with:
 # the decision's canon entries, the oracle deal it consumed, and procedure state.
 # Host bookkeeping, not a turn taken in the room (kit_rooms.stage counts the others).
-BOOKKEEPING_EVENTS = ('source_situation', 'party_roster', 'player_sheet', 'player_character', 'player_note', 'pc_state', 'kit_plan', 'rest',
+BOOKKEEPING_EVENTS = ('source_situation', 'source_actor_admission', 'party_roster', 'player_sheet', 'player_character', 'player_note', 'pc_state', 'kit_plan', 'rest',
                       'campaign_restore', 'campaign_facts', 'judgment_state', 'prepared_roll')
 # A refused attempt changed nothing in the world, so it does not use up the check Kit just
 # called (PR 145 playtest: one refused line, then every roll was refused).
@@ -441,7 +441,7 @@ class Runtime:
             'resources': copy.deepcopy(source['resources']), 'rhythm': [],
             'kit': {'episodes': [], 'current_appraisal': None, 'player_notes': []},
             'roll_seed': secrets.token_hex(16),
-            'room': {'id': source.get('id'), 'path': str(room_path) if room_path else None, 'turns_in': {}},
+            'room': {'id': source.get('id'), 'path': str(room_path) if room_path else None, 'turns_in': {}, 'seeded_facts': []},
             'places': {},
         }
         from . import kit_judgment  # local: it imports this module's helpers
@@ -509,7 +509,8 @@ class Runtime:
             from . import kit_situation
             require(set(reading['actors']) == set(source['actors']) and set(reading['facts']) == set(source['facts']),
                     'Situation projection is stale; explicit source reconciliation required')
-            source = kit_situation.project(source, reading)
+            saved = json.loads(snapshot[0])
+            source = kit_situation.project(source, reading, admitted=kit_situation.admitted_actors(saved))
         return source
 
     def load(self):
@@ -537,6 +538,9 @@ class Runtime:
         for key, fact in source['facts'].items():
             if fact['area'] == state['area'] and fact['visible'] and key not in state['known_facts']:
                 state['known_facts'].append(key)
+                room = state.get('room') or {}
+                if 'seeded_facts' in room and not any(room.get('turns_in', {}).values()) and not state.get('source_situation'):
+                    room['seeded_facts'].append(key)
         for key, edge in source['exits'].items():
             if state['area'] in edge['areas'] and not edge['secret'] and key not in state['known_exits']:
                 state['known_exits'].append(key)
@@ -1063,12 +1067,18 @@ class Runtime:
         if kind == 'source_situation':
             from . import kit_situation
             kit_situation.apply_event(self, state, source, event)
+        elif kind == 'source_actor_admission':
+            from . import kit_situation
+            kit_situation.apply_admission(self, state, source, event)
         elif kind == 'reveal_fact':
             key = event.get('fact')
             require(key in source['facts'], 'Unknown fact')
             require(source['facts'][key]['area'] == state['area'], 'Remote reveal unsupported')
             if key not in state['known_facts']:
                 state['known_facts'].append(key)
+            seeds = (state.get('room') or {}).get('seeded_facts')
+            if seeds is not None and key in seeds:
+                seeds.remove(key)  # explicit observation is earned, even for a compiler seed
         elif kind == 'reveal_exit':
             key = event.get('exit')
             require(key in source['exits'], 'Unknown exit')
@@ -1089,6 +1099,9 @@ class Runtime:
                 state['visited'].append(state['area'])
             self._observe(state, source)
         elif kind == 'actor_status':
+            earned = state.setdefault('room', {}).setdefault('earned_actors', [])
+            if event.get('actor') not in earned:
+                earned.append(event.get('actor'))
             key = event.get('actor')
             require(key in state['actors'], 'Unknown actor')
             actor = state['actors'][key]
