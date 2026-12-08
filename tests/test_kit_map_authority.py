@@ -41,6 +41,16 @@ class MapAuthority(Book):
                                               'kind': 'person', 'hidden': False}]})
         self.assertEqual(self.room('2')['actors'], before)
 
+    def test_legacy_event_cannot_bypass_map_authority(self):
+        from runtime.state_context import InvalidChange
+        self.play('4')
+        before = copy.deepcopy(self.runtime.load())
+        with self.assertRaisesRegex(InvalidChange, 'Module Map owns'):
+            self.runtime.commit('legacy-injection', before[0],
+                                [{'type': 'source_situation', 'reading': {}, 'action': '',
+                                  'entry': True, 'evidence': 'Host interpretation.'}])
+        self.assertEqual(self.runtime.load(), before)
+
     def test_map_actor_exact_id_correction_does_not_touch_similar_actor(self):
         actors = self.room('2')['actors']
         before = copy.deepcopy(actors['thug_2'])

@@ -352,6 +352,8 @@ def complete(runtime,turn_id,output):
 
 def apply_event(runtime,state,source,event):
     from .state_context import Runtime
+    require(not source.get('_module_map'),
+            'The Module Map owns this location; legacy interpretation cannot replace it')
     req=request(runtime)
     reading=validate(event['reading'],req)
     require(not state.get('source_situation'),'An existing situation requires explicit reconciliation, not replacement')
