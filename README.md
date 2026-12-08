@@ -75,8 +75,11 @@ Ask Kit to save and keep the ZIP she offers. The host uses
 The live `kit.sqlite` database is **runtime-only**: it includes DM secrets and
 private decisions. It is not the file to share as a player save.
 
-Whole-adventure save/resume remains unfinished. Do not rely on it to preserve
-every NPC goal, clue and ongoing event yet.
+For Module Map games, the host also retains a separate **private DM checkpoint**.
+Continuing the same world on another host needs both files, with the checkpoint
+kept in the DM channel because it contains spoilers and adventure source.
+See [save and return instructions](docs/architecture/PLAYER_SAVE.md).
+Older player-only saves restart the room. Whole-adventure acceptance remains unfinished.
 
 ## Help build Kit
 
