@@ -2,7 +2,7 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 95,
+  "state_revision": 96,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
@@ -11,7 +11,7 @@
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "999c195910b9066ee9ca2ad396ca6e45b340e919",
+      "radarsaint/dnd-solo": "b4d5e44b610ad6f548443a19edc7c2df6413bc9a",
       "radarsaint/bfdm-corpus": "43fda0f8508c2f7eb177596307bc0c9b5da9da93"
     },
     "context_inbox": {
@@ -25,8 +25,8 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-08",
-    "scope": "Reviewed dnd-solo main after #260 merge (999c195910b9066ee9ca2ad396ca6e45b340e919); guides aligned with private checkpoint continuation; brain unchanged at b5bdb07b57cc14e779f1f6d0f00472d19f576ede; bfdm-corpus unchanged at 43fda0f8508c2f7eb177596307bc0c9b5da9da93; no new #115 comments beyond 6598407850. Accept of #260 documentation alignment.",
-    "result": "Accept: dnd-solo #260 aligns README, START_HERE, HOST_GUIDE and CUSTOM_GPT_SETUP with private DM checkpoint continuation for Module Map saves (full world restore) versus legacy player-only room-restart. Consistent with existing brain description of #251. No brain edit required. Unresolved items unchanged. No bfdm-corpus correction needed.",
+    "scope": "Reviewed dnd-solo main after #261 merge (b4d5e44b610ad6f548443a19edc7c2df6413bc9a); prepare now routes to Module Map by map_state in every case; brain unchanged at b5bdb07b57cc14e779f1f6d0f00472d19f576ede; bfdm-corpus unchanged at 43fda0f8508c2f7eb177596307bc0c9b5da9da93; no new #115 comments beyond 6598407850. Accept of #261 routing correction.",
+    "result": "Accept: dnd-solo #261 makes adventure prepare return the Module Map next step (map-plan, resume batch, start, or map_invalid) according to map_state, instead of the obsolete opening-skim path. Matches existing HOST_INSTRUCTIONS and the current whole-book Module Map model already described in the brain. Legacy accepted openings are preserved. No brain edit required. Unresolved items unchanged. No bfdm-corpus correction needed.",
     "resulting_brain_commit": "b5bdb07b57cc14e779f1f6d0f00472d19f576ede",
     "reconciled_comment_id": 6598407850
   },
