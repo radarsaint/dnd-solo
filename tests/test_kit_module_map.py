@@ -64,6 +64,41 @@ class Book(unittest.TestCase):
         return self.runtime.load()[1]
 
 
+class ExitChoice(Book):
+    """Which exit a travel line means, on Map rooms (#247): the most specific words win, a word of
+    the place the PC stands in names none of its exits, and the Map's checked connection sentence
+    (\"A door leads into the mill at area 3.\") names its exit. Never a wrong-location commit."""
+
+    def taken(self, loc, action):
+        from runtime.kit_agent import PendingRuling, RoomAdjudicator
+        self.plays = getattr(self, 'plays', 0) + 1
+        runtime = Runtime(str(Path(self.tmp) / ('exit%d.sqlite' % self.plays)))
+        self.addCleanup(runtime.close)
+        runtime.initialize(self.room(loc), 'here', room_path=str(self.rooms[loc]))
+        state = runtime.load()[1]
+        adjudicator = RoomAdjudicator(roll=lambda: 10, npc_roll=lambda: 10, source=runtime.source())
+        try:
+            return adjudicator._exit_taken(action, state)
+        except PendingRuling as exc:
+            return 'ask: %s' % exc
+
+    def test_the_door_into_the_mill_is_the_grinding_floor_not_the_mill_bridge(self):
+        self.assertEqual(self.taken('2', 'I go through the door into the mill.'), 'way_3')
+
+    def test_the_way_back_is_still_named_by_its_own_words(self):
+        for action in ('I go back across the bridge.', 'I head out the gate.', 'I go to Mill Bridge.'):
+            self.assertEqual(self.taken('2', action), 'way_1', action)
+
+    def test_destination_names_still_work(self):
+        self.assertEqual(self.taken('2', 'I go to Grinding Floor.'), 'way_3')
+        self.assertEqual(self.taken('1', 'I go to Mill Yard.'), 'way_2')
+
+    def test_the_map_connection_sentence_names_the_exit(self):
+        room = self.room('2')
+        self.assertIn('door', room['exits']['way_3']['aliases'])
+        self.assertNotIn('door', room['exits']['way_1']['aliases'])
+
+
 class Overlay(Book):
     def test_the_map_checks_clean_and_a_moved_quote_is_refused(self):
         doc = json.loads(MAP.read_text(encoding='utf-8'))

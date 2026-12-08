@@ -705,13 +705,18 @@ def room_words(source, state):
                      (fact.get('visible') or key in known)
                      for noun in list(fact['handling'].get('nouns') or ()) + list(fact['handling'].get('parts') or ()))
     exits, called_words = [], []
+    place = (source.get('areas') or {}).get(area) or {}
+    here_words = set(re.findall(r"[a-z]+", ' '.join(str(place.get(f) or '') for f in ('name', 'called')).casefold()))
     for key in state.get('known_exits') or ():
         edge = (source.get('exits') or {}).get(key) or {}
         if area not in edge.get('areas', ()):
             continue
-        for word in re.findall(r"[a-z]+", str(edge.get('name') or '').casefold()):
-            if word not in EXIT_STOPWORDS:
-                exits.append((word, key))
+        own = [word for word in re.findall(r"[a-z]+", str(edge.get('name') or '').casefold())
+               if word not in EXIT_STOPWORDS]
+        # A word of the place the PC stands in names none of its exits: in the Mill Yard, "the
+        # mill" is not the way to Mill Bridge (#247). Kept only when it is all the name has.
+        for word in [word for word in own if word not in here_words] or own:
+            exits.append((word, key))
         for word in edge.get('aliases') or ():
             word = str(word).casefold()
             if word and word not in EXIT_STOPWORDS:
