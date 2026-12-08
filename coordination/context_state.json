@@ -2,17 +2,17 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 99,
+  "state_revision": 100,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "9cdcc8bf5029e5bb4a4e16f42eb2b87651d1ba43",
+    "last_semantic_commit": "5734c08fcd8d5eff93a6e1704ce356b59afdc29c",
     "last_reviewed_on": "2026-12-08"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "72017b93e047f8c783506a01dacab3f52e336e76",
-      "radarsaint/bfdm-corpus": "fa2d68597dd1ca7f3430154cbf68790b2508cd78"
+      "radarsaint/dnd-solo": "5734c08fcd8d5eff93a6e1704ce356b59afdc29c",
+      "radarsaint/bfdm-corpus": "23fb253f9dc94dc62dd54e88172352b86771be65"
     },
     "context_inbox": {
       "repo": "radarsaint/dnd-solo",
@@ -25,9 +25,9 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-08",
-    "scope": "Triggered by bfdm-corpus PR #61 merge (withdraw BCS-000190 Kore-A: The Clock of Eternity, commit 4d2763105e0332a7f4c4e104a6cb876fd8eef530). Reviewed live mains dnd-solo 72017b93e047f8c783506a01dacab3f52e336e76 and bfdm-corpus fa2d68597dd1ca7f3430154cbf68790b2508cd78. No new #115 comments beyond 6598407850.",
-    "result": "Accept: BCS-000190 withdrawn as source-attribution error (not Brendon's work). Current catalog 194 identities through BCS-000195, 192 indexed containers. Tombstone at ingest/withdrawals/BCS-000190.md. Corpus research/STATUS.md and RESEARCH_STATE.json already record the withdrawal and updated counts. PROJECT_UNDERSTANDING.md does not assert the old presence or counts; it correctly defers corpus facts to live bfdm-corpus/main. No brain correction required. No unresolved semantic contradiction introduced.",
-    "resulting_brain_commit": "9cdcc8bf5029e5bb4a4e16f42eb2b87651d1ba43",
+    "scope": "Triggered by bfdm-corpus PR #64 merge (collaborator attribution clarification and retrieval guard, merge commit 23fb253f9dc94dc62dd54e88172352b86771be65). Reviewed live mains dnd-solo 5734c08fcd8d5eff93a6e1704ce356b59afdc29c and bfdm-corpus 23fb253f9dc94dc62dd54e88172352b86771be65. No new #115 comments beyond 6598407850.",
+    "result": "Accept: Owner clarification supersedes sole-creator/copyright attribution for eleven sources, retained as collaborative project evidence. Individual authorship/copyright unresolved. Source bodies and historical attestations preserved. Retrieval fails closed on withdrawn BCS-000190. Current catalog 194/192. Brain and PROJECT_CONTROL.md corrected to record the supersession. No unresolved semantic contradiction.",
+    "resulting_brain_commit": "5734c08fcd8d5eff93a6e1704ce356b59afdc29c",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
