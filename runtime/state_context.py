@@ -369,6 +369,8 @@ class Runtime:
         self.db.execute("PRAGMA foreign_keys = ON")
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS source (id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL);
+            -- Physical file routing for a privately restored game; not gameplay truth.
+            CREATE TABLE IF NOT EXISTS runtime_file_roots (old_root TEXT PRIMARY KEY, new_root TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS snapshots (revision INTEGER PRIMARY KEY, body TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS turns (id TEXT PRIMARY KEY, digest TEXT NOT NULL, revision INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS ledger (seq INTEGER PRIMARY KEY, turn_id TEXT NOT NULL REFERENCES turns(id), body TEXT NOT NULL);
@@ -398,6 +400,13 @@ class Runtime:
 
     def close(self):
         self.db.close()
+
+    def _file_paths(self, value):
+        roots = self.db.execute('SELECT old_root, new_root FROM runtime_file_roots').fetchall()
+        if roots:
+            from .kit_checkpoint import rebase
+            return rebase(value, roots)
+        return value
 
     def _check_source(self, source):
         """The room's graph and DM prep, checked before it is played (initialize and reload)."""
@@ -493,7 +502,7 @@ class Runtime:
     def source(self):
         row = self.db.execute('SELECT body FROM source WHERE id=1').fetchone()
         require(row is not None, 'Initialize a session first')
-        source = json.loads(row[0])
+        source = self._file_paths(json.loads(row[0]))
         snapshot = self.db.execute('SELECT body FROM snapshots ORDER BY revision DESC LIMIT 1').fetchone()
         reading = json.loads(snapshot[0]).get('source_situation') if snapshot else None
         if reading:
@@ -506,7 +515,7 @@ class Runtime:
     def load(self):
         row = self.db.execute('SELECT revision, body FROM snapshots ORDER BY revision DESC LIMIT 1').fetchone()
         require(row is not None, 'Initialize a session first')
-        state = upgrade_state(json.loads(row[1]))
+        state = self._file_paths(upgrade_state(json.loads(row[1])))
         claims = state.get('claims')
         if claims is not None and 'established' not in claims:
             # Older saves retained only 32 said records. Recover first definitions
@@ -613,8 +622,8 @@ class Runtime:
             raise HostSequenceError(
                 f'No pending Kit turn with that ID: {turn_id!r} was never prepared, or was abandoned. '
                 'Call prepare first and use the turn_id it returns.', 'prepare')
-        return {'revision': row[0], 'body': json.loads(row[1]),
-                'plan': json.loads(row[2]) if row[2] is not None else None}
+        return self._file_paths({'revision': row[0], 'body': json.loads(row[1]),
+                'plan': json.loads(row[2]) if row[2] is not None else None})
 
     def save_kit_packet(self, turn_id, packet):
         """Keep the full packet just issued for a pending turn, replacing an earlier one."""
@@ -627,7 +636,7 @@ class Runtime:
         """The full packet last issued for a turn that is still pending, else None."""
         row = self.db.execute('SELECT p.body FROM kit_packets p JOIN kit_pending k USING (turn_id) '
                               'WHERE p.turn_id=?', (turn_id,)).fetchone()
-        return json.loads(row[0]) if row else None
+        return self._file_paths(json.loads(row[0])) if row else None
 
     def discard_pending_kit_turn(self, turn_id):
         """Drop an uncommitted staged turn (nothing in the world or ledger changes)."""
