@@ -585,7 +585,7 @@ def fold_pc(source, state):
 
 
 def initial_room(source, ref=None):
-    return {'id': source.get('id'), 'path': str(ref) if ref else None, 'turns_in': {}}
+    return {'id': source.get('id'), 'path': str(ref) if ref else None, 'turns_in': {}, 'seeded_facts': []}
 
 
 def known_fact_ids(source, state):
