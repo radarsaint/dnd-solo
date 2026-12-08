@@ -577,6 +577,17 @@ class Projector:
             target = (link.get('adventure') or {}).get('location')
             if target:
                 exits_to[target] = key
+        # The Map's checked connection sentence ("A door leads into the mill at area 3.") names
+        # its way, even where the indexer quoted another sentence about that area (#247).
+        for c in (m['locations'].get(loc) or {}).get('connections') or ():
+            key = exits_to.get(c['to'])
+            quote = ((c.get('src') or {}).get('quote') or '') if isinstance(c.get('src'), dict) else ''
+            if not key or not quote:
+                continue
+            aliases = room['exits'][key].setdefault('aliases', [])
+            for word in re.findall(r'[a-z0-9]+', quote.casefold()):
+                if word in kit_adventure._EXIT_NOUNS and word not in aliases:
+                    aliases.append(word)
         # actors: the Map is the authority on who is here
         bound, actors = {}, {}
         for pid, p in people.items():
