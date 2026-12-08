@@ -1,1 +1,57 @@
-PLACEHOLDER_CHECKPOINT
+{
+  "schema": "kit_project_gardener_state/v1",
+  "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
+  "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
+  "state_revision": 98,
+  "semantic_brain": {
+    "repo": "radarsaint/dnd-solo",
+    "path": "docs/PROJECT_UNDERSTANDING.md",
+    "last_semantic_commit": "9cdcc8bf5029e5bb4a4e16f42eb2b87651d1ba43",
+    "last_reviewed_on": "2026-12-08"
+  },
+  "checkpoint": {
+    "reviewed_against_main": {
+      "radarsaint/dnd-solo": "9cdcc8bf5029e5bb4a4e16f42eb2b87651d1ba43",
+      "radarsaint/bfdm-corpus": "43fda0f8508c2f7eb177596307bc0c9b5da9da93"
+    },
+    "context_inbox": {
+      "repo": "radarsaint/dnd-solo",
+      "issue": 115,
+      "issue_state_at_checkpoint": "open",
+      "last_fully_reconciled_comment_id": 6598407850,
+      "comment_count_at_checkpoint": 18
+    }
+  },
+  "last_completed_pass": {
+    "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
+    "completed_on": "2026-12-08",
+    "scope": "Reviewed dnd-solo main after #257 merge (bf5bb589577cff2a6ea62bdfbaafaeb58d88976a) and subsequent #259 queue reconcile (01f46ac6658a51537790ea7e8f530962cdd43821); source authority, earned discoveries, and precise actor identity now on main; brain updated; bfdm-corpus unchanged at 43fda0f8508c2f7eb177596307bc0c9b5da9da93; no new #115 comments beyond 6598407850. Accept of #257 authority repair.",
+    "result": "Accept: dnd-solo #257 makes every new source-reading addition a private PROPOSED candidate (no native actor/speaker/combat/public disclosure from quotation matching). Optional DM-host admit-source-actors CLI adopts selected source-reconciled initial actors via recorded bookkeeping after pinned-source validation, refuses pending/narrated/played scenes, prevents name collisions, and never advances time or runs automatically. Exact actor IDs take precedence; ambiguous corrections refused. Compiler seeds correctable before play; explicit discoveries cannot be erased. Old snapshots preserve known facts and prior native inventory. Map route remains separate from legacy interpretation. No wording heuristic or entailment verifier claimed. No whole-adventure acceptance. Brain records the change. Unresolved items unchanged. No bfdm-corpus correction needed.",
+    "resulting_brain_commit": "9cdcc8bf5029e5bb4a4e16f42eb2b87651d1ba43",
+    "reconciled_comment_id": 6598407850
+  },
+  "active_pass": null,
+  "unresolved": [
+    "Independent continuity and actual destination-host acceptance remain unverified where not exercised. Historical #118 G5/G6 are evidence of earlier acceptance requirements, not prerequisites for ordinary work; current repository acceptance is #228.",
+    "2026-12-06 Project-visible file listing found eleven legacy resources, including the dated bridge-repair note. Project router records all eleven as historical. No UI detachment was performed or certified; account-wide membership is not established.",
+    "Legacy paid play is not a supported host route; any removal is separate product maintenance.",
+    "October #115 comment 6158450658 and closed unmerged #122 describe historical combat proposals. Main now offers structured combat_acts, has an open-ask path and public-event fallback; legacy clause splitting is opt-in. Existing tests cover many parts of the October plan, but exact current equivalence and experienced behavior are not certified. Reproduce specific remaining failures in owning product tasks rather than treating the entire October plan as unimplemented.",
+    "October #115 comment 6266120288 records accepted user ruling requirements. Current sheet intake identifies unsourced proficiencies, asks once without auto-ruling, and preserves settled proficiency sources; exact no-slot/upcast and equipment misuse/negotiated ruling behavior still requires targeted comparison. Do not treat the dated draft status as current.",
+    "Whole-book ingestion and Module Map preparation are implemented (#223); actual Mad Mage and other complete-adventure play remain unverified, not blocked solely by absence of preauthored room files.",
+    "Goldscale versus older in-play pricing formula discrepancy remains a product question until evidence or director decision resolves it.",
+    "Private DM checkpoints for Module Map host continuity are implemented (#251); honest complete-adventure acceptance, cross-room NPC movement and some continuity aspects remain open after #223; follow PROJECT_CONTROL.md and actual play evidence."
+  ],
+  "needs_review": [
+    "October combat and ruling requirements have been reclassified against current source, but exact product equivalence and independent play evidence remain open. No automatic cursor advance from this maintenance patch."
+  ],
+  "checkpoint_rules": {
+    "sha_advance_means": "REVIEW_REQUIRED_NOT_AUTOMATIC_SEMANTIC_STALENESS",
+    "advance_only_after": [
+      "RELEVANT_EVIDENCE_INSPECTED",
+      "SEMANTIC_IMPACT_DECIDED",
+      "REQUIRED_PROJECT_BRAIN_EDITS_DURABLY_WRITTEN",
+      "UNRESOLVED_CONTRADICTIONS_EXPLICITLY_RECORDED"
+    ],
+    "partial_pass_policy": "STOP_AT_LAST_COMPLETELY_RECONCILED_BOUNDARY"
+  }
+}
