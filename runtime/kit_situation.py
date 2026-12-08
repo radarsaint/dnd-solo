@@ -8,7 +8,7 @@ import hashlib
 import json
 import re
 from pathlib import Path
-from .state_context import require, encode, InvalidChange
+from .state_context import require, encode, InvalidChange, unperceived
 from . import kit_scene_contract as evidence
 from . import kit_timed_procedures
 
@@ -192,6 +192,13 @@ def validate(reading,req):
     require(isinstance(reading['facts'],dict) and set(reading['facts'])==set(req['facts']),
             'Account for every compiled fact audience')
     require(all(v in ('visible','private','uncertain') for v in reading['facts'].values()),'Invalid fact audience')
+    for key, audience in reading['facts'].items():
+        require(audience != 'visible' or req['facts'][key].get('visible') is True,
+                'Preparation cannot disclose a private fact; resolve discovery through an event')
+    for key, item in reading['actors'].items():
+        actor = req['actors'][key]
+        require(item.get('visibility') != 'visible' or not unperceived(actor),
+                'Preparation cannot reveal a hidden actor; resolve observation through an event')
     require(isinstance(reading['conditions'],list) and len(reading['conditions'])<=32,'Invalid situation conditions')
     for item in reading['conditions']:check_quote(item,req)
     require(isinstance(reading['unresolved'],list) and len(reading['unresolved'])<=16 and
@@ -208,12 +215,37 @@ def check_statistics(stats,req,name):
     return evidence.check_statistics(stats,name,lambda claim: check_quote(claim,req))
 
 
+def local_presence(item):
+    """Bounded local-placement attestation, not general natural-language entailment.
+
+    A quotation naming someone is insufficient. Only an unconditional named
+    placement explicitly anchored here can repair an omitted legacy actor.
+    Other readings remain private proposals; the whole-book Map has its own
+    structured location/knowledge contract.
+    """
+    name = evidence._norm(item.get('source_name') or item.get('name'))
+    def placed(claim):
+        text = evidence._norm(claim.get('quote'))
+        return (claim.get('unit') == 'local' and name and
+                re.search(r'\b' + re.escape(name) +
+                          r'\s+(?:(?:is\s+(?:unconscious|bound|seated|standing|lying|sleeping|present)|stands|sits|lies|waits|rests|sleeps|kneels)\b[^.!?;]{0,120}?\b)?'
+                          r'(?:here|in this (?:room|chamber|area|location))\b', text) and
+                not re.search(r'\b(?:if|unless|when|might|may|not|elsewhere|distant|another|hides|hidden|invisible|concealed|unseen)\b', text))
+    return (any(placed(c) for c in item.get('evidence', [])) and
+            (item.get('visibility') != 'visible' or
+             any(placed(c) for c in item.get('visibility_evidence', []))))
+
+
 def project(source,reading):
     result=copy.deepcopy(source)
     if reading.get('timed_procedures'):
         result['_timed_procedures']=copy.deepcopy(reading['timed_procedures'])
     result['actors']={k:v for k,v in result['actors'].items() if reading['actors'][k]['presence']=='present'}
+    result['_proposed_actors'] = {}
     for key,item in reading.get('additions',{}).items():
+        if not local_presence(item):
+            result['_proposed_actors'][key] = {'authority': 'PROPOSED', 'reading': copy.deepcopy(item)}
+            continue
         people=[{'id':key,'name':item['name'],'kind':item['kind'],
                  'hidden':item['visibility']!='visible'}]
         actors,ids,bound=evidence.bind_people(result['actors'],people,result['starting_area'],True)
@@ -242,7 +274,7 @@ def project(source,reading):
         elif item.get('visibility')=='unperceived':
             actor['visible']=False
     for key,fact in result['facts'].items():
-        fact['visible']=reading['facts'][key]=='visible'
+        fact['visible']=fact.get('visible') is True and reading['facts'][key]=='visible'
     if result.get('triggers'):
         triggers=[]
         for trigger in result['triggers']:
@@ -286,11 +318,14 @@ def prepare(runtime,action,turn_id,one_pass=True,entry=False):
 def accepted_result(runtime,event):
     import shlex
     q=shlex.quote(str(runtime.path))
+    proposed = sorted((runtime.source().get('_proposed_actors') or {}))
     return {'stage':'situation_accepted','committed':True,'fiction_changed':False,
+            'proposed_actors': proposed,
             'revision':runtime.load()[0],'resume_action':event['action'],'resume_entry':event['entry'],
             'next_command':'python3 -m runtime.kit_agent prepare --one-pass --world-response --db '+q+
                            (' --opening' if event['entry'] else ' --action-file a.txt'),
-            'next_step':'Continue the saved action (write resume_action to a.txt), or entry. Do not ask the player to repeat it. No player-facing line yet.'}
+            'next_step': ('Continue the saved action (write resume_action to a.txt), or entry. Do not ask the player to repeat it. No player-facing line yet.' +
+                          (' The proposed_actors are private, unadmitted readings: no placement, speaker or combat authority. Reconcile through source-backed Map preparation before using them.' if proposed else ''))}
 
 def complete(runtime,turn_id,output):
     row=runtime.db.execute('SELECT body,revision FROM kit_pending WHERE turn_id=?',(turn_id,)).fetchone()
@@ -322,6 +357,14 @@ def apply_event(runtime,state,source,event):
     require(not state.get('source_situation'),'An existing situation requires explicit reconciliation, not replacement')
     require(not any((state.get('room') or {}).get('turns_in',{}).values()),
             'Cannot retrospectively change narrated source facts; reconcile existing play explicitly')
+    earned_actors = set((state.get('room') or {}).get('earned_actors', []))
+    for key, actor in state['actors'].items():
+        original = source['actors'].get(key, {})
+        changed = any(actor.get(f) != original.get(f) for f in ('status', 'visible', 'hidden', 'invisible', 'concealed', 'unseen'))
+        if key in earned_actors or changed:
+            item = reading['actors'][key]
+            require(item['presence'] == 'present' and item.get('visibility', 'source') == 'source',
+                    'Preparation cannot retract an actor outcome or discovery; reconcile explicitly')
     projected=project(source,reading)
     runtime._check_source(projected)
     state['source_situation']=copy.deepcopy(reading)
@@ -345,7 +388,9 @@ def apply_event(runtime,state,source,event):
                     'Initial interpretation cannot undo an actor outcome; reconcile explicitly')
             for field in ('status','visible','hidden','invisible','concealed','unseen','conditions'):
                 if field in original:actor[field]=copy.deepcopy(original[field])
-    state['known_facts']=[k for k in state['known_facts'] if projected['facts'][k]['visible']]
+    # Old snapshots have no seed provenance: conservatively preserve their knowledge.
+    seeds = set((state.get('room') or {}).get('seeded_facts', []))
+    state['known_facts']=[k for k in state['known_facts'] if k not in seeds or projected['facts'][k]['visible']]
     Runtime._observe(state,projected)
     state['situation_resume']={'action':event['action'],'entry':event['entry']}
     source.clear()

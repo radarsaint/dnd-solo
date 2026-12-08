@@ -441,7 +441,7 @@ class Runtime:
             'resources': copy.deepcopy(source['resources']), 'rhythm': [],
             'kit': {'episodes': [], 'current_appraisal': None, 'player_notes': []},
             'roll_seed': secrets.token_hex(16),
-            'room': {'id': source.get('id'), 'path': str(room_path) if room_path else None, 'turns_in': {}},
+            'room': {'id': source.get('id'), 'path': str(room_path) if room_path else None, 'turns_in': {}, 'seeded_facts': []},
             'places': {},
         }
         from . import kit_judgment  # local: it imports this module's helpers
@@ -537,6 +537,9 @@ class Runtime:
         for key, fact in source['facts'].items():
             if fact['area'] == state['area'] and fact['visible'] and key not in state['known_facts']:
                 state['known_facts'].append(key)
+                room = state.get('room') or {}
+                if 'seeded_facts' in room and not any(room.get('turns_in', {}).values()) and not state.get('source_situation'):
+                    room['seeded_facts'].append(key)
         for key, edge in source['exits'].items():
             if state['area'] in edge['areas'] and not edge['secret'] and key not in state['known_exits']:
                 state['known_exits'].append(key)
@@ -1069,6 +1072,9 @@ class Runtime:
             require(source['facts'][key]['area'] == state['area'], 'Remote reveal unsupported')
             if key not in state['known_facts']:
                 state['known_facts'].append(key)
+            seeds = (state.get('room') or {}).get('seeded_facts')
+            if seeds is not None and key in seeds:
+                seeds.remove(key)  # explicit observation is earned, even for a compiler seed
         elif kind == 'reveal_exit':
             key = event.get('exit')
             require(key in source['exits'], 'Unknown exit')
@@ -1089,6 +1095,9 @@ class Runtime:
                 state['visited'].append(state['area'])
             self._observe(state, source)
         elif kind == 'actor_status':
+            earned = state.setdefault('room', {}).setdefault('earned_actors', [])
+            if event.get('actor') not in earned:
+                earned.append(event.get('actor'))
             key = event.get('actor')
             require(key in state['actors'], 'Unknown actor')
             actor = state['actors'][key]

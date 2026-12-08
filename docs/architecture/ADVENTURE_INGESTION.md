@@ -11,6 +11,27 @@ For current whole-book host preparation, use [HOST_GUIDE.md](../HOST_GUIDE.md) a
 
 ## Legacy host commands (not the default preparation route)
 
+### Interpretation authority
+
+Source quotations attest where text came from; they do not authorize discovery.
+Legacy situation readings may reduce initial compiler visibility, but cannot expose
+private facts or hidden actors. Explicit discovery events and actor outcomes remain
+authoritative. Initial compiler fact seeds are tracked separately; old snapshots
+without that provenance retain their known facts conservatively. Reinterpretation
+after a played turn requires explicit reconciliation rather than resetting outcomes.
+
+Exact actor IDs take precedence over name/group matching. An individual identity or
+statistics correction with multiple possible actors is refused. A missing actor is
+admitted only through the supported unconditional, named local-placement form
+(`here` or `in this room/chamber/area/location`) with exact local source evidence;
+visible admission also needs that evidence for visibility. Conditional, remote,
+hidden, or otherwise unverified mentions remain private `PROPOSED` readings, outside
+the actor/speaker/combat inventory. The private result lists these proposals. This
+bounded check is not a general natural-language entailment verifier. Use the normal
+structured Module Map preparation for source placements outside the legacy form.
+The normal Map route continues to bypass legacy situation reading and opening actor
+pruning; its authored hidden actors still require committed discovery to become public.
+
 The earlier route used one ingest step, then the host skimmed. `ingest` reads the PDF (or pasted text) and writes the index.
 It does not choose the opening. The host reads the first pages and returns one JSON object
 to `adventure skim`. Python checks that the quote is a contiguous substring of that page

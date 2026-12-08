@@ -10,7 +10,7 @@ import contextlib
 import io
 from unittest.mock import patch
 import test_kit_later_situation as helpers
-from runtime import kit_scene_contract, kit_combat, kit_agent
+from runtime import kit_scene_contract, kit_combat, kit_agent, kit_situation
 from runtime.state_context import InvalidChange
 
 
@@ -43,7 +43,8 @@ class Authority(unittest.TestCase):
         reading=self.reading();q=self.quote(self.packet['input'],helpers.REMOTE)
         reading['additions']={'venn':{'name':'Commander Venn','kind':'person','presence':'present',
             'goal':'','basis':'unknown','evidence':[q],'visibility':'visible','visibility_evidence':[q]}}
-        self.bridge.complete(self.packet['turn_id'],self.output(reading))
+        result=self.bridge.complete(self.packet['turn_id'],self.output(reading))
+        self.assertEqual(result['proposed_actors'],['venn'])
         source=self.runtime.source();state=self.runtime.load()[1]
         self.assertNotIn('venn',source['actors']);self.assertNotIn('venn',state['actors'])
         self.assertNotIn('venn',kit_combat.config(source).get('actors',{}))
@@ -54,9 +55,16 @@ class Authority(unittest.TestCase):
             kit_agent.check_hidden_actors('Narrator: Commander Venn stands in the room.',words)
 
     def test_preparation_does_not_retract_preexisting_player_knowledge(self):
+        # Initial compiler visibility is correctable; an explicitly observed fact is not.
+        key=next(k for k,f in self.runtime.source()['facts'].items() if not f.get('visible'))
+        self.runtime.commit('earned',self.runtime.load()[0],[{'type':'reveal_fact','fact':key,'evidence':'Resolved observation.'}])
+        self.bridge.abandon(self.packet['turn_id'])
+        self.packet=self.bridge.prepare(None,opening=True,one_pass=True,turn_id='after-discovery')
         before=set(self.runtime.load()[1]['known_facts'])
+        before-=set(self.runtime.load()[1]['room']['seeded_facts'])
         reading=self.reading();reading['facts']={key:'private' for key in reading['facts']}
-        self.bridge.complete(self.packet['turn_id'],self.output(reading))
+        with self.assertRaisesRegex(InvalidChange,'retrospectively'):
+            self.bridge.complete(self.packet['turn_id'],self.output(reading))
         self.assertTrue(before<=set(self.runtime.load()[1]['known_facts']))
 
     def test_hidden_actor_cannot_be_revealed_by_interpretation(self):
@@ -64,6 +72,44 @@ class Authority(unittest.TestCase):
         reading['actors'][key].update(visibility='visible',visibility_evidence=[self.quote(self.packet['input'],helpers.LOCAL)])
         with self.assertRaisesRegex(InvalidChange,'Preparation cannot reveal'):
             self.bridge.complete(self.packet['turn_id'],self.output(reading))
+
+    def test_initial_compiler_visibility_can_be_retracted_before_play(self):
+        seeds=set(self.runtime.load()[1]['room']['seeded_facts'])
+        self.assertTrue(seeds)
+        reading=self.reading();reading['facts']={key:'private' for key in reading['facts']}
+        self.bridge.complete(self.packet['turn_id'],self.output(reading))
+        self.assertFalse(seeds & set(self.runtime.load()[1]['known_facts']))
+
+    def test_old_snapshot_without_seed_provenance_keeps_known_facts(self):
+        state=copy.deepcopy(self.runtime.load()[1]);source=self.runtime.source()
+        state['room'].pop('seeded_facts')
+        known=set(state['known_facts'])
+        reading=self.reading();reading['facts']={key:'private' for key in reading['facts']}
+        kit_situation.apply_event(self.runtime,state,source,
+            {'reading':reading,'action':'','entry':True})
+        self.assertTrue(known<=set(state['known_facts']))
+
+    def test_genuinely_visible_initial_actor_can_be_corrected_to_unperceived(self):
+        case=helpers.LaterSituation()
+        self.addCleanup(case.doCleanups)
+        with patch.object(helpers,'SOURCE',helpers.SOURCE.replace(helpers.LOCAL,'> '+helpers.LOCAL)):
+            case.setUp()
+        reading=case.reading()
+        key=next(k for k,a in case.runtime.source()['actors'].items() if a.get('visible'))
+        reading['actors'][key].update(visibility='unperceived',visibility_evidence=[case.quote(case.packet['input'],helpers.LOCAL)])
+        case.bridge.complete(case.packet['turn_id'],case.output(reading))
+        self.assertFalse(case.runtime.load()[1]['actors'][key]['visible'])
+
+    def test_names_and_remote_or_conditional_mentions_are_not_local_placement(self):
+        for quote in ['Commander Venn posted the guards who stand here.',
+                      'If Commander Venn stands here, the guards obey.',
+                      'Commander Venn stands here but is invisible.',
+                      'Commander Venn is told the guards are here.']:
+            evidence={'unit':'local','quote':quote,'offset':0}
+            item={'name':'Commander Venn','visibility':'visible',
+                  'evidence':[evidence],'visibility_evidence':[evidence]}
+            with self.subTest(quote=quote):
+                self.assertFalse(kit_situation.local_presence(item))
 
 
 class Binding(unittest.TestCase):

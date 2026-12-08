@@ -6576,6 +6576,12 @@ def hidden_actor_words(source, state, body=None):
     seen = ' '.join(_word_list(json.dumps((body or {}).get('public_view') or {})) +
                     _word_list((body or {}).get('action') or ''))
     nouns, runs = set(), set()
+    for proposal in (source.get('_proposed_actors') or {}).values():
+        name = ((proposal.get('reading') or {}).get('source_name') or
+                (proposal.get('reading') or {}).get('name') or '')
+        words = [w for w in _word_list(name) if w not in _HIDDEN_STOP and len(w) > 2]
+        if words:
+            nouns.add(words[-1])
     for key, actor in (state.get('actors') or {}).items():
         spec = ((source.get('actors') or {}).get(key) or {})
         if not state_context.unperceived({**spec, **actor}):
