@@ -286,6 +286,15 @@ class MapSaveResume(Book):
         saved = kit_save.save(str(self.db))
         self.assertEqual(saved['continuity'], 'full_private_checkpoint')
 
+    def test_recap_survives_same_revision_restore_and_save_without_edits(self):
+        saved = kit_save.save(str(self.db), recap='We stopped on the bridge.', journal_mode='character')
+        db = Path(self.transport.name) / 'recap.sqlite'
+        kit_resume.resume(str(db), saved['zip'], private_checkpoint=saved['private_checkpoint'])
+        again = kit_save.save(str(db))
+        campaign = json.loads((Path(again['folder']) / 'campaign.json').read_text(encoding='utf-8'))
+        self.assertEqual(campaign['journal_mode'], 'character')
+        self.assertTrue(any(s.get('recap') == 'We stopped on the bridge.' for s in campaign['sessions']))
+
 
 if __name__ == '__main__':
     unittest.main()

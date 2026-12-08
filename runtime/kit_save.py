@@ -427,6 +427,8 @@ def merge(fresh, old, edited_campaign, mode):
             from . import kit_canon
             base['facts'] = kit_canon.merge_saved(fresh.get('facts'), old.get('facts'))
             sessions = [s for s in old.get('sessions') or () if s.get('revision') != fresh['export']['revision']]
+            previous = {s.get('revision'): s for s in old.get('sessions') or ()}
+            fresh['sessions'] = [{**previous.get(s.get('revision'), {}), **s} for s in fresh['sessions']]
             base['sessions'] = sessions + fresh['sessions']
             base['edits'] = list(old.get('edits') or ())
             base['journal_mode'] = old.get('journal_mode') or 'campaign'
