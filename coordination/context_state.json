@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 92,
+  "state_revision": 95,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "79848b4bc349760dc0ccc92f0ca59103dae91467",
-    "last_reviewed_on": "2026-12-07"
+    "last_semantic_commit": "b5bdb07b57cc14e779f1f6d0f00472d19f576ede",
+    "last_reviewed_on": "2026-12-08"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "79848b4bc349760dc0ccc92f0ca59103dae91467",
+      "radarsaint/dnd-solo": "999c195910b9066ee9ca2ad396ca6e45b340e919",
       "radarsaint/bfdm-corpus": "43fda0f8508c2f7eb177596307bc0c9b5da9da93"
     },
     "context_inbox": {
@@ -24,10 +24,10 @@
   },
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
-    "completed_on": "2026-12-07",
-    "scope": "Reviewed dnd-solo main after #255 merge (f6b72851431d58dd2bad550fd213d9d14cc17630, brain 79848b4bc349760dc0ccc92f0ca59103dae91467); bfdm-corpus unchanged at 43fda0f8508c2f7eb177596307bc0c9b5da9da93; no new #115 comments beyond 6598407850. Narrow accept of #156 recovery.",
-    "result": "Narrow accept: dnd-solo #255 recovers #156 structured command refusals onto current CLI. Narrow transplant of previously authored code; tests retained with temporary DB paths. No gameplay, product, or architectural change. Brain header and note updated on main. Unresolved items unchanged. No bfdm-corpus control correction needed.",
-    "resulting_brain_commit": "79848b4bc349760dc0ccc92f0ca59103dae91467",
+    "completed_on": "2026-12-08",
+    "scope": "Reviewed dnd-solo main after #260 merge (999c195910b9066ee9ca2ad396ca6e45b340e919); guides aligned with private checkpoint continuation; brain unchanged at b5bdb07b57cc14e779f1f6d0f00472d19f576ede; bfdm-corpus unchanged at 43fda0f8508c2f7eb177596307bc0c9b5da9da93; no new #115 comments beyond 6598407850. Accept of #260 documentation alignment.",
+    "result": "Accept: dnd-solo #260 aligns README, START_HERE, HOST_GUIDE and CUSTOM_GPT_SETUP with private DM checkpoint continuation for Module Map saves (full world restore) versus legacy player-only room-restart. Consistent with existing brain description of #251. No brain edit required. Unresolved items unchanged. No bfdm-corpus correction needed.",
+    "resulting_brain_commit": "b5bdb07b57cc14e779f1f6d0f00472d19f576ede",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
@@ -39,7 +39,7 @@
     "October #115 comment 6266120288 records accepted user ruling requirements. Current sheet intake identifies unsourced proficiencies, asks once without auto-ruling, and preserves settled proficiency sources; exact no-slot/upcast and equipment misuse/negotiated ruling behavior still requires targeted comparison. Do not treat the dated draft status as current.",
     "Whole-book ingestion and Module Map preparation are implemented (#223); actual Mad Mage and other complete-adventure play remain unverified, not blocked solely by absence of preauthored room files.",
     "Goldscale versus older in-play pricing formula discrepancy remains a product question until evidence or director decision resolves it.",
-    "Book-wide Map save/resume, cross-room NPC movement and honest complete-adventure acceptance remain open after #223; follow PROJECT_CONTROL.md and actual play evidence."
+    "Private DM checkpoints for Module Map host continuity are implemented (#251); honest complete-adventure acceptance, cross-room NPC movement and some continuity aspects remain open after #223; follow PROJECT_CONTROL.md and actual play evidence."
   ],
   "needs_review": [
     "October combat and ruling requirements have been reclassified against current source, but exact product equivalence and independent play evidence remain open. No automatic cursor advance from this maintenance patch."
