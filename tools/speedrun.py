@@ -152,7 +152,8 @@ def _kit(args, timeout=900):
     clock = time.perf_counter()
     try:
         done = subprocess.run([sys.executable, '-m', 'runtime.kit_agent'] + [str(a) for a in args],
-                              cwd=str(REPO), capture_output=True, text=True, timeout=timeout)
+                              cwd=str(REPO), capture_output=True, encoding='utf-8', errors='replace',
+                              timeout=timeout)  # Kit replies in UTF-8 on any console
         rc, out, err = done.returncode, done.stdout, done.stderr
     except subprocess.TimeoutExpired as exc:
         rc, out, err = 124, exc.stdout or '', 'timed out after %ss' % timeout
@@ -200,7 +201,7 @@ def cmd_init(args):
         'caps': {'setup_s': args.setup_cap, 'turn_s': args.turn_cap},
         'path': steps, 'cursor': 0, 'open': None, 'records': [], 'failures': [],
         'setup': {'kit_seconds': None, 'closed_at': None, 'seconds': None, 'over_cap': False, 'spoken': []},
-        'ended': False, 'end_reason': None, 'strict_stop': None, 'ending_reached': False,
+        'ended': False, 'end_reason': None, 'strict_stop': None, 'script_complete': False,
         'rolls': args.rolls, 'seed': args.seed, 'rolls_made': 0, 'pending_roll': None,
     }
     cmds = commands(state)
@@ -485,7 +486,8 @@ def cmd_record(args):
     state['records'].append(record)
     state['open'] = None
     if not rolled and (key_step.get('ending') is True or index == len(state['path']) - 1):
-        state['ending_reached'] = True
+        # The script is done. Whether the adventure ended is the runtime's to say (report, #248).
+        state['script_complete'] = True
     state['pending_roll'] = roll_call(record['spoken'])  # Kit's words decide; prepare's stage names results too
     save(state)
     print(json.dumps({'recorded': index + 1, 'of': len(state['path']), 'roll_answer': bool(rolled),
@@ -563,7 +565,56 @@ def cmd_continue(args):
 
 # ---- report --------------------------------------------------------------------------------
 
-def summarize(state):
+def expected_ending(key_ending):
+    """What the key says a won run ends on: {'kind'} and, when the key names one, {'id'}.
+    The book factory's keys give 'success' and 'failure' conditions; the run is meant to win."""
+    if not isinstance(key_ending, dict):
+        return {}
+    out = {}
+    kind = key_ending.get('kind') or ('success' if key_ending.get('success') else None)
+    if kind:
+        out['kind'] = str(kind)
+    if key_ending.get('id'):
+        out['id'] = str(key_ending['id'])
+    return out
+
+
+def runtime_ending(state):
+    """The ending as the save records it (kit_agent status, read-only), never the script's say-so
+    (#248). {'verified': True|False|None, 'reason', 'status', 'failures': [...]}; None is unknown."""
+    rc, out, err, _ = _kit(['status', '--db', state['db']], timeout=120)
+    data = _json_or_none(out)
+    if rc != 0 or not isinstance(data, dict):
+        return {'verified': False, 'reason': 'kit_agent status could not be read',
+                'failures': [{'kind': 'missing_status', 'reason': 'kit_agent status could not be read '
+                              '(exit %s): %s' % (rc, (err or out or '').strip()[:300])}]}
+    module = data.get('module')
+    evidence = {'committed_turns': data.get('committed_turns'), 'status': module}
+    if not isinstance(module, dict):
+        return dict(evidence, verified=None, failures=[],
+                    reason='no Module Map ending authority in this save (a fixture room or a legacy save)')
+    script_done = bool(state.get('script_complete', state.get('ending_reached')))
+    if module.get('status') != 'complete':
+        failures = [] if not script_done else [{
+            'kind': 'no_ending', 'reason': 'every scripted step was recorded, but the runtime records no '
+                                           'ending (module %s; reached %s)' % (
+                module.get('status'), ', '.join(module.get('locations_reached') or ()) or 'nothing')}]
+        return dict(evidence, verified=False, failures=failures, reason='the runtime records no ending')
+    want = expected_ending(state['key'].get('ending'))
+    wrong = [k for k in ('kind', 'id') if k in want and str(module.get('kind' if k == 'kind' else 'ending')) != want[k]]
+    if wrong:
+        return dict(evidence, verified=False, reason='the runtime ended on the wrong ending', failures=[{
+            'kind': 'wrong_ending', 'reason': 'the runtime ended on %s (%s); the key expects %s' % (
+                module.get('ending'), module.get('kind'), json.dumps(want))}])
+    if not want:
+        return dict(evidence, verified=None, failures=[],
+                    reason='the runtime ended on %s (%s), but the key names no kind or id to match' % (
+                        module.get('ending'), module.get('kind')))
+    return dict(evidence, verified=True, failures=[],
+                reason='the runtime ended on %s (%s), as the key expects' % (module.get('ending'), module.get('kind')))
+
+
+def summarize(state, ending=None):
     records = state['records']
     key_records = [r for r in records if not r.get('roll')]
     nudges = [f for f in state['failures'] if f.get('type') == 'nudge']
@@ -586,21 +637,34 @@ def summarize(state):
                      'over_cap': now() - state['open'].get('clock_from', state['open']['issued_at'])
                      > state['caps']['turn_s']}
     total = len(state['path'])
-    ending = bool(state['ending_reached'])
-    failures = len(state['failures'])
-    if ending and not failures:
+    ending = ending or {'verified': None, 'reason': 'not checked', 'failures': []}
+    script_done = bool(state.get('script_complete', state.get('ending_reached')))
+    all_failures = list(state['failures'])
+    for item in ending.get('failures') or ():
+        all_failures.append(dict(item, id=len(all_failures) + 1, type='ending', phase='report'))
+        by_kind[item['kind']] = by_kind.get(item['kind'], 0) + 1
+    failures = len(all_failures)
+    reached = ending.get('verified') is True
+    # CLEAN only when the save itself records the key's ending (#248): finishing the script is not it.
+    if reached and not failures:
         verdict = 'CLEAN: ending reached with no failures'
-    elif ending:
+    elif reached:
         verdict = 'ENDING REACHED with %d failure(s)' % failures
     elif state['ended'] and state['strict_stop']:
         verdict = 'STOPPED (strict) at step %d of %d' % (state['strict_stop']['step'], total)
+    elif script_done and ending.get('verified') is None:
+        verdict = 'ENDING NOT VERIFIED: script complete; %s' % ending.get('reason')
+    elif script_done:
+        verdict = 'NOT FINISHED: script complete, but %s' % ending.get('reason')
     else:
         verdict = 'NOT FINISHED: %d of %d steps recorded' % (len(key_records), total)
     return {
         'verdict': verdict, 'run_dir': state['run_dir'], 'source': state['source'], 'mode': state['mode'],
         'sheet': state['sheet'], 'key': state['key']['path'], 'key_ending': state['key'].get('ending'),
         'steps_total': total, 'steps_reached': len(key_records), 'roll_answers': len(records) - len(key_records),
-        'ending_reached': ending, 'rolls': state.get('rolls'), 'seed': state.get('seed'),
+        'ending_reached': reached, 'script_complete': script_done,
+        'ending_check': {k: v for k, v in ending.items() if k != 'failures'},
+        'rolls': state.get('rolls'), 'seed': state.get('seed'),
         'ended': state['ended'], 'end_reason': state['end_reason'], 'strict_stop': state['strict_stop'],
         'setup': {'seconds': state['setup'].get('seconds'), 'over_cap': state['setup'].get('over_cap'),
                   'kit_seconds': state['setup'].get('kit_seconds'), 'kit_exit': state['setup'].get('kit_rc'),
@@ -613,7 +677,7 @@ def summarize(state):
         'engine_lines': sum(1 for r in records if r.get('engine_line')),
         'silent_turns': sum(1 for r in records if not r.get('spoken')),
         'open_step': open_step,
-        'failures': state['failures'],
+        'failures': all_failures,
         'setup_spoken': state['setup']['spoken'],
         'transcript': records,
     }
@@ -630,8 +694,11 @@ def _quote_block(text):
 def render_md(summary):
     out = ['# Speedrun report', '', '**%s**' % summary['verdict'], '',
            '- Source: %s (%s); mode: %s' % (summary['source']['name'], summary['source']['kind'], summary['mode']),
-           '- Steps reached: %d of %d; ending reached: %s' % (summary['steps_reached'], summary['steps_total'],
-                                                               'yes' if summary['ending_reached'] else 'no')]
+           '- Steps reached: %d of %d; script complete: %s' % (
+               summary['steps_reached'], summary['steps_total'], 'yes' if summary['script_complete'] else 'no'),
+           '- Ending reached (runtime): %s; %s' % (
+               {True: 'yes', False: 'no', None: 'not verified'}[summary['ending_check'].get('verified')],
+               summary['ending_check'].get('reason'))]
     if summary['strict_stop']:
         out.append('- Strict run stopped at step %d (%s)' % (summary['strict_stop']['step'],
                                                               summary['strict_stop']['kind']))
@@ -705,7 +772,7 @@ def render_md(summary):
 
 def cmd_report(args):
     state = load(args.run_dir)
-    summary = summarize(state)
+    summary = summarize(state, runtime_ending(state))
     run = Path(state['run_dir'])
     (run / 'report.json').write_text(json.dumps(summary, indent=1, ensure_ascii=False), encoding='utf-8')
     (run / 'report.md').write_text(render_md(summary), encoding='utf-8')
