@@ -874,7 +874,14 @@ def _decode_text(raw, cmap):
         return ''.join(out)
     if raw.startswith(b'\xfe\xff') or raw.startswith(b'\xff\xfe'):
         return raw.decode('utf-16', errors='replace').lstrip('\ufeff')
-    return raw.decode('latin-1', errors='replace')
+    return raw.decode('latin-1', errors='replace').translate(_WINANSI_C1)
+
+
+# A simple font with no ToUnicode map is nearly always WinAnsiEncoding, where 0x80-0x9F are curly
+# quotes, dashes and the like; read as Latin-1 they were C1 control characters, so Book A's
+# "Please--they took my girl" reached the player as "Pleasethey" (#247 speedrun).
+_WINANSI_C1 = {code: bytes([code]).decode('cp1252') for code in range(0x80, 0xA0)
+               if code not in (0x81, 0x8D, 0x8F, 0x90, 0x9D)}
 
 
 def _face_italic(font, objects):
@@ -1204,13 +1211,47 @@ def _zone(y, height):
     return None
 
 
-def _boxed(chunk, rects, area):
-    for x0, y0, x1, y1 in rects:
+def _box_of(chunk, rects, area):
+    """The index of the first box (a filled rect, not a page-sized one) the chunk sits in, or None."""
+    for index, (x0, y0, x1, y1) in enumerate(rects):
         if (x1 - x0) * (y1 - y0) > BOX_MAX_AREA * max(area, 1):
             continue
         if (x0 - 3) <= chunk['x'] <= (x1 + 3) and (y0 - 3) <= chunk['y'] <= (y1 + 3):
-            return True
-    return False
+            return index
+    return None
+
+
+def _boxed(chunk, rects, area):
+    return _box_of(chunk, rects, area) is not None
+
+
+_TITLE_SMALL = frozenset('a an and as at by for from in of on or the to with'.split())
+
+
+def _title_line(text):
+    """A sidebar's heading: a short title-case line with no sentence punctuation ("What Aldous
+    Knows", "The Alarm Bell"). Read-aloud opens on prose, not on a title."""
+    words = re.findall(r"[A-Za-z][\w'’-]*", text)
+    if not words or len(words) > 8 or re.search(r'[.!?,;:]\s*$|[.!?;]\s', text.strip()):
+        return False
+    return all(w[0].isupper() or w.casefold() in _TITLE_SMALL for w in words) and words[0][0].isupper()
+
+
+def mark_boxes(chunks, rects, area):
+    """Set chunk['boxed'] for read-aloud. A box that opens on a title line is a sidebar (DM
+    notes, #247: Book A's "What Aldous Knows" was spoken in the opening), so its text is not
+    boxed read-aloud."""
+    members = {}
+    for chunk in chunks:
+        index = _box_of(chunk, rects, area)
+        chunk['boxed'] = index is not None
+        if index is not None:
+            members.setdefault(index, []).append(chunk)
+    for inside in members.values():
+        lines = _cluster(inside)
+        if len(lines) >= 2 and _title_line(' '.join(c['text'] for c in sorted(lines[0], key=lambda c: c['x']))):
+            for chunk in inside:
+                chunk['boxed'] = False
 
 
 def _split_columns(chunks):
@@ -1292,8 +1333,7 @@ def _layout(pages):
     bodies = []
     for page in pages:
         area = (page['width'] or 612) * (page['height'] or 792)
-        for chunk in page['chunks']:
-            chunk['boxed'] = _boxed(chunk, page['rects'], area)
+        mark_boxes(page['chunks'], page['rects'], area)
         lines = []
         for column in _split_columns(page['chunks']):
             for group in _cluster(column):
