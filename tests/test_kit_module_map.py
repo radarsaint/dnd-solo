@@ -474,9 +474,20 @@ class ArrivingInALocation(Book):
         self.assertIn('sister pays Brannoc', json.dumps(packet['input']['private'], ensure_ascii=False))
         bridge.abandon(packet['turn_id'])
         packet = bridge.prepare('I go to the mill yard.', one_pass=True)
-        dm = packet['input']['private']['dm_context']
-        self.assertEqual(dm['source_id'], self.room('2')['id'])
-        self.assertNotIn('sister pays Brannoc', json.dumps(dm, ensure_ascii=False))  # stays behind
+        private = packet['input']['private']
+        self.assertEqual(private['dm_context']['source_id'], self.room('2')['id'])
+        self.assertIn('Mill Yard', json.dumps(private['story_brief'], ensure_ascii=False))
+        # Codex review of #272: the whole private packet, not only dm_context. Nothing of the
+        # room left is in any block except the public dialogue history the player already heard.
+        for key, block in private.items():
+            if key == 'dialogue_history':
+                continue
+            text = json.dumps(block, ensure_ascii=False)
+            for word in ('sister pays', 'Brannoc', 'toll', 'mill_gang'):
+                self.assertNotIn(word, text, key)
+        # What commits events this turn is left out: those events land in the room left.
+        for key in ('agenda_here', 'claims_here'):
+            self.assertNotIn(key, private)
 
     def test_a_check_called_on_the_way_in_crosses_and_the_roll_answers_it(self):
         bridge = self._bridge()

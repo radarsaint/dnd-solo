@@ -5544,8 +5544,10 @@ def prepare_inputs(runtime, revision, state, action, resolution, use_memory, one
             'use_memory': use_memory,
             'public_history': public_history,
             'player_named': player_named(runtime, action),
-            'discernment_candidates': scene_candidates(context['dm_context'], runtime.source(), state,
-                                                        post_event_state)}
+            'discernment_candidates': (scene_candidates(context['dm_context'], arrival[0], arrival[1], arrival[1])
+                                       if arrival else
+                                       scene_candidates(context['dm_context'], runtime.source(), state,
+                                                        post_event_state))}
     if table_talk:
         # Kit answers the player herself; no NPC is the focus, so no actor ids are offered.
         body['discernment_candidates'] = {**body['discernment_candidates'], 'actor_bases': {'none': ['none']}}
@@ -5584,7 +5586,15 @@ def prepare_inputs(runtime, revision, state, action, resolution, use_memory, one
         body['detail_oracle'] = oracle
         planning_input['detail_oracle'] = kit_texture.model_view(oracle)
     source = runtime.source()
-    if source.get('claims') and not table_talk:
+    crossing = arrival is not None
+    if crossing:
+        # Crossing into another room file: every room-scoped block below is of the room ahead
+        # (Codex review of #272: the story brief and the rest still read the room left). What
+        # commits events this turn (claims said, agenda moves, due hooks, the entry reveal) is
+        # left out: those events land before the swap, in the room left, so they cannot name the
+        # room ahead's people or hooks. Kit narrates the arrival; the room acts from next turn.
+        source, post_event_state = arrival
+    if source.get('claims') and not table_talk and not crossing:
         # Not for table talk: a direct question to Kit is not answered from who knows what.
         # Private: each claim's knowers, the PC's band from the loaded sheet, the wink tier.
         packet = kit_claims.claims_here(source, post_event_state, post_event_state.get('player_sheet'))
@@ -5592,7 +5602,7 @@ def prepare_inputs(runtime, revision, state, action, resolution, use_memory, one
         planning_input['claims_here'] = packet
     if table_talk:
         body['table_talk'] = True  # meta mode at every check; no agenda move or story hook
-    agenda = None if table_talk else kit_agenda.agenda_here(source, post_event_state)
+    agenda = None if table_talk or crossing else kit_agenda.agenda_here(source, post_event_state)
     if agenda is not None:
         # Private: who here wants what, their available moves, clocks, and pacing.
         body['agenda_here'] = agenda
@@ -5686,12 +5696,13 @@ def prepare_inputs(runtime, revision, state, action, resolution, use_memory, one
     threads = kit_threads.view(post_event_state, kit_rooms.stage(source, post_event_state) == 'resolution')
     if threads and not table_talk:
         planning_input['open_threads'] = threads
-    due = kit_brief.due_hooks(source, post_event_state)
+    due = None if crossing else kit_brief.due_hooks(source, post_event_state)
     if due and not table_talk:
         body['story_due'] = due
         body['story_area'] = post_event_state['area']
-    reveal = kit_reveal.view(source, post_event_state, resolution.kind, table_talk,
-                             held=bool(body.get('held_description')) or bool(due), action=action)
+    reveal = None if crossing else kit_reveal.view(source, post_event_state, resolution.kind, table_talk,
+                                                   held=bool(body.get('held_description')) or bool(due),
+                                                   action=action)
     if reveal:
         # Private: room entry gives the obvious layer first, then hands the floor back (PR-H).
         # A due hook takes the entry instead: its NPC holds the floor (the challenge is the decision).
