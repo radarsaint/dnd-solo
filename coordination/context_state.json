@@ -2,17 +2,17 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 100,
+  "state_revision": 101,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "5734c08fcd8d5eff93a6e1704ce356b59afdc29c",
-    "last_reviewed_on": "2026-12-08"
+    "last_semantic_commit": "57d3b6ee136da7df44a2069ab51b6ec159810207",
+    "last_reviewed_on": "2026-12-09"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "5734c08fcd8d5eff93a6e1704ce356b59afdc29c",
-      "radarsaint/bfdm-corpus": "23fb253f9dc94dc62dd54e88172352b86771be65"
+      "radarsaint/dnd-solo": "57d3b6ee136da7df44a2069ab51b6ec159810207",
+      "radarsaint/bfdm-corpus": "667a8d21616abb156e0cc78f1f572ac2a22debaa"
     },
     "context_inbox": {
       "repo": "radarsaint/dnd-solo",
@@ -24,10 +24,10 @@
   },
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
-    "completed_on": "2026-12-08",
-    "scope": "Triggered by bfdm-corpus PR #64 merge (collaborator attribution clarification and retrieval guard, merge commit 23fb253f9dc94dc62dd54e88172352b86771be65). Reviewed live mains dnd-solo 5734c08fcd8d5eff93a6e1704ce356b59afdc29c and bfdm-corpus 23fb253f9dc94dc62dd54e88172352b86771be65. No new #115 comments beyond 6598407850.",
-    "result": "Accept: Owner clarification supersedes sole-creator/copyright attribution for eleven sources, retained as collaborative project evidence. Individual authorship/copyright unresolved. Source bodies and historical attestations preserved. Retrieval fails closed on withdrawn BCS-000190. Current catalog 194/192. Brain and PROJECT_CONTROL.md corrected to record the supersession. No unresolved semantic contradiction.",
-    "resulting_brain_commit": "5734c08fcd8d5eff93a6e1704ce356b59afdc29c",
+    "completed_on": "2026-12-09",
+    "scope": "Triggered by dnd-solo PR #263 merge (visible actors named by sealed feature trigger can be addressed, merge commit 015f469c65fdbd18bb2ecd09f1f487d392c5329a / fix d0d5f8d3ac52f0f1fdca6a7480baa881a828be9f). Reviewed live mains dnd-solo 57d3b6ee136da7df44a2069ab51b6ec159810207 and bfdm-corpus 667a8d21616abb156e0cc78f1f572ac2a22debaa. No new #115 comments beyond 6598407850.",
+    "result": "Narrow accept: sealed_terms no longer seals words of visible/seen trigger actors; only unperceived ones add to contents. Rest of check_sealed unchanged. No change to project model, North Star, KRABS, or durable collaborator beliefs. Brain reviewed-against SHAs updated in 57d3b6ee; no further brain prose required. No unresolved semantic contradiction from this change.",
+    "resulting_brain_commit": "57d3b6ee136da7df44a2069ab51b6ec159810207",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
