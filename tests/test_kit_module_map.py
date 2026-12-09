@@ -301,6 +301,82 @@ class Endings(Book):
         self.assertFalse(holds({'any': [{'judged': 'x'}, {'location_reached': '3'}]}, state))
 
 
+class JudgedEndings(Book):
+    """An ending whose condition is Kit's call (judged) is reached only by Kit declaring it in
+    decision.module_ending; the engine never detects one. Book A's only success ending is judged."""
+
+    def _bridge(self):
+        from runtime.kit_agent import KitChatBridge, RoomAdjudicator, start_session
+        session = str(Path(self.tmp) / 'judged.sqlite')
+        self.assertTrue(start_session(session, str(SHEET), room=str(self.rooms['1'])).get('committed'))
+        self.runtime = Runtime(session)
+        return KitChatBridge(self.runtime, RoomAdjudicator(roll=lambda: 10, npc_roll=lambda: 10))
+
+    def _complete(self, bridge, turn_id, decision):
+        return bridge.complete(turn_id, {'decision': decision, 'performance': {'segments': [
+            {'speaker': 'Narrator', 'text': 'The abbot counts the sacks and nods.'}]}})
+
+    def _status(self):
+        return kit_lifecycle.status(str(self.runtime.path))['module']
+
+    def test_the_packet_offers_the_judged_endings_and_kit_declares_one(self):
+        from runtime.kit_agent import PerformanceRejected
+        bridge = self._bridge()
+        packet = bridge.prepare('I tell Brannoc the grain is going back to the abbey.', one_pass=True)
+        module = packet['input']['private']['module']
+        self.assertFalse(module['complete'])
+        self.assertEqual([e['id'] for e in module['judged_endings']], ['grain_returned'])  # barge_gone is a clock
+        refused = ({'id': 'barge_gone', 'why': 'The barge has gone downstream now.'},  # detected, not judged
+                   {'id': 'grain_returned', 'why': 'ok'},  # no reason in play
+                   {'id': 'grain_returned'})
+        for decl in refused:
+            with self.subTest(decl=decl), self.assertRaises(PerformanceRejected):
+                self._complete(bridge, packet['turn_id'], {'module_ending': decl})
+            self.assertEqual(self._status()['status'], 'in_progress')
+        self._complete(bridge, packet['turn_id'], {'module_ending': {
+            'id': 'grain_returned', 'why': 'The PC delivered the abbey grain to the abbot this turn.'}})
+        module = self._status()
+        self.assertEqual((module['status'], module['ending'], module['kind']), ('complete', 'grain_returned', 'success'))
+        state = self.runtime.load()[1]
+        self.assertTrue(state['book']['ending']['judged'])
+        # The next packet says the adventure is over and offers nothing more to declare.
+        packet = bridge.prepare('I look around the yard.', one_pass=True)
+        module = packet['input']['private']['module']
+        self.assertTrue(module['complete'])
+        self.assertNotIn('judged_endings', module)
+        with self.assertRaises(PerformanceRejected):
+            self._complete(bridge, packet['turn_id'], {'module_ending': {
+                'id': 'grain_returned', 'why': 'Again, the grain is back home now.'}})
+
+    def test_no_declaration_no_ending(self):
+        bridge = self._bridge()
+        packet = bridge.prepare('I tell Brannoc the grain is going back to the abbey.', one_pass=True)
+        self._complete(bridge, packet['turn_id'], {})
+        self.assertEqual(self._status()['status'], 'in_progress')
+
+    def test_a_detected_ending_latched_first_stands(self):
+        self.play('1')
+        state = self.commit(ev('agenda_turn', acted=['mill_gang'], ticks={'barge_departure': 6}))
+        self.assertEqual(state['book']['ending']['id'], 'barge_gone')
+        self.assertEqual(kit_module_map.judged_offer(self.runtime.source(), state), [])
+        state = self.commit(ev('module_ending', ending='grain_returned'))  # a raw event cannot overwrite it
+        self.assertEqual(state['book']['ending']['id'], 'barge_gone')
+
+    def test_the_event_names_a_judged_ending_of_this_book(self):
+        from runtime.state_context import InvalidChange
+        self.play('1')
+        for name in ('barge_gone', 'no_such_ending'):
+            with self.subTest(name=name), self.assertRaises(InvalidChange):
+                self.commit(ev('module_ending', ending=name))
+
+    def test_needs_judgment_reads_nested_conditions(self):
+        needs = kit_module_map._needs_judgment
+        self.assertTrue(needs({'judged': 'x'}))
+        self.assertTrue(needs({'any': [{'location_reached': '3'}, {'all': [{'said': {'text': 'y'}}]}]}))
+        self.assertFalse(needs({'clock_full': 'barge_departure'}))
+        self.assertFalse(needs({'all': [{'location_reached': '4'}, {'clue_learned': 'k'}]}))
+
+
 class WorldResponseOn(Book):
     """E5: in a Map room world response is offered with no flag, and no situation stage runs."""
 

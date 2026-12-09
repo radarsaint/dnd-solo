@@ -34,6 +34,8 @@ The book's endings (E3) are evaluated over that session state after every commit
 ending met is latched in ``state['book']['ending']``: the next packet says so plainly
 (``input.private.module``) and ``status`` reports the module complete. Endings ``judged`` by
 Kit and book-level ``said`` conditions are not machine checks: they are never auto-detected.
+Before an ending, the packet lists them (``module.judged_endings``) and Kit declares one met in
+``decision.module_ending`` {id, why}; its ``module_ending`` event latches it the same way.
 
 Stdlib only; Python 3.8. No model calls.
 """
@@ -1040,6 +1042,71 @@ def packet_view(source, state):
         ending = {'id': met[0]['id'], 'kind': met[0]['kind'], 'text': met[0]['text']}
     return {'complete': True, 'ending': {k: ending[k] for k in ('id', 'kind', 'text')},
             'rule': ENDING_RULE.format(kind=ending['kind'], text=ending['text'])}
+
+
+# Endings the engine cannot detect: their condition is Kit's call (``judged``) or something said
+# in one room (``said``). Kit declares one in decision.module_ending when the committed fiction
+# meets it; the event latches it exactly as a detected ending (Book A's "Wren Fenn has been
+# brought back to the mill yard" could never be reached before).
+JUDGED_RULE = ('These endings are your call; the engine cannot detect them. When what has happened in '
+               'play (committed, not planned or hoped) meets one, declare decision.module_ending '
+               '{id, why}: why names what happened that meets it. Never declare one ahead of the fiction.')
+MODULE_ENDING_SCHEMA = {
+    'type': 'object', 'additionalProperties': False, 'required': ['id', 'why'],
+    'properties': {'id': {'type': 'string'}, 'why': {'type': 'string'}}}
+
+
+def _needs_judgment(when):
+    """True when a condition has a judged or said part: the engine never finds it met alone."""
+    if not isinstance(when, dict):
+        return False
+    if 'judged' in when or 'said' in when:
+        return True
+    return any(_needs_judgment(part) for key in ('any', 'all') for part in when.get(key) or ())
+
+
+def judged_offer(source, state):
+    """The book's endings Kit may declare met (none once an ending is latched)."""
+    mm = marker(source)
+    if not mm or (state.get(BOOK_KEY) or {}).get('ending'):
+        return []
+    block = mm.get('book') or {}
+    return [{'id': e['id'], 'kind': e['kind'], 'text': e['text']}
+            for e in block.get('endings') or () if _needs_judgment(e.get('when'))]
+
+
+def judged_view(source, state):
+    """The private packet's ``module`` block before any ending: the endings that are Kit's call."""
+    offer = judged_offer(source, state)
+    return {'complete': False, 'judged_endings': offer, 'rule': JUDGED_RULE} if offer else None
+
+
+def check_module_ending(decl, source, state):
+    from .state_context import require
+    require(isinstance(decl, dict) and set(decl) == {'id', 'why'}, 'module_ending is {id, why}')
+    offered = {e['id'] for e in judged_offer(source, state)}
+    require(decl['id'] in offered, 'module_ending names one of the packet\'s module.judged_endings'
+            + (' (%s)' % ', '.join(sorted(offered)) if offered else '; there are none to declare now'))
+    require(isinstance(decl['why'], str) and len(decl['why'].split()) >= 4,
+            'module_ending.why says what happened in play that meets the ending')
+
+
+def ending_event(decl, turn_id):
+    return {'type': 'module_ending', 'ending': decl['id'],
+            'evidence': ('Kit judged the ending met with turn %s: %s' % (turn_id, decl['why']))[:400]}
+
+
+def apply_ending(source, state, event):
+    """Latch a judged ending, as after_commit latches a detected one. The first ending stands."""
+    from .state_context import require
+    mm = marker(source)
+    require(mm is not None, 'module_ending needs a Module Map room')
+    found = [e for e in (mm.get('book') or {}).get('endings') or () if e['id'] == event.get('ending')]
+    require(found and _needs_judgment(found[0].get('when')), 'module_ending names a judged ending of this book')
+    book = book_state(state, mm)
+    if not book.get('ending'):
+        book['ending'] = {'id': found[0]['id'], 'kind': found[0]['kind'], 'text': found[0]['text'],
+                          'location': mm.get('location'), 'judged': True}
 
 
 def status_view(state):

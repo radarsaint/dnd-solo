@@ -3385,6 +3385,10 @@ PLAN_SCHEMA = {
         # The player's move as Kit read it (runtime/kit_moves.py), when it differs from the
         # engine's turn_spine read or adds the target. Optional.
         'world_response': kit_world_response.SCHEMA,
+        # A Module Map ending that is Kit's call (judged), met by what has happened in play:
+        # only an id the packet's module.judged_endings offers (runtime/kit_module_map.py).
+        'module_ending': {'type': 'object', 'additionalProperties': False, 'required': ['id', 'why'],
+                          'properties': {'id': {'type': 'string'}, 'why': {'type': 'string'}}},
         'player_move': {
             'type': 'object', 'additionalProperties': False, 'required': ['kind'],
             'properties': {
@@ -3402,11 +3406,12 @@ PLAN_SCHEMA = {
 # The strict API schema needs every property required.
 API_PLAN_SCHEMA = json.loads(json.dumps(PLAN_SCHEMA))
 OPTIONAL_PLAN_KEYS = ('claims', 'agenda', 'salience', 'roll_call', 'pc_state', 'pc_oddity', 'ask_player', 'risk_confirm', 'plan',
-                      'open_threads', 'observed_event', 'detail', 'reveal_entry', 'player_move', 'world_response') + tuple(kit_acts.SCHEMAS)  # the engine fills these when left out (PR3 a, c)
+                      'open_threads', 'observed_event', 'detail', 'reveal_entry', 'player_move', 'world_response',
+                      'module_ending') + tuple(kit_acts.SCHEMAS)  # the engine fills these when left out (PR3 a, c)
 # Strict mode cannot leave an object out, so the chat-only paths (a PC state change, an
 # oddity reaction, a question to the player) are not offered to the API model at all.
 CHAT_ONLY_PLAN_KEYS = ('pc_state', 'pc_oddity', 'ask_player', 'risk_confirm', 'plan', 'open_threads', 'reveal_entry',
-                       'player_move', 'world_response')
+                       'player_move', 'world_response', 'module_ending')
 for _key in CHAT_ONLY_PLAN_KEYS:
     API_PLAN_SCHEMA['properties'].pop(_key)
 # Strict mode: handles always carries reason ("none" on a declaration; kit_acts.NONE_REASONS on none).
@@ -4416,6 +4421,10 @@ def check_plan(plan, episodes, public_event, action_kind=None, candidates=None, 
     with part('decision.pc_state'):
         if plan.get('pc_state'):
             kit_agenda.check_pc_state(plan['pc_state'])
+    with part('decision.module_ending'):
+        if plan.get('module_ending'):
+            from . import kit_module_map
+            kit_module_map.check_module_ending(plan['module_ending'], source or {}, state or {})
     with part('decision.roll_call'):
         if plan.get('roll_call'):
             # A state the player declares this turn counts for this turn's roll.
@@ -5147,6 +5156,9 @@ def turn_events(runtime, body, plan, turn_id, record=None):
         events += kit_brief.threshold_events(runtime.source(), after, turn_id)
     if plan.get('pc_state'):
         events.append(kit_agenda.pc_state_event(plan['pc_state'], turn_id))
+    if plan.get('module_ending'):
+        from . import kit_module_map
+        events.append(kit_module_map.ending_event(plan['module_ending'], turn_id))
     if plan.get('risk_confirm'):
         events.append(kit_interstitial.risk_event(plan['risk_confirm'], turn_id))
     if plan.get('open_threads'):
@@ -5575,7 +5587,9 @@ def prepare_inputs(runtime, revision, state, action, resolution, use_memory, one
     if source.get('_module_map'):
         # Private: once the book's ending condition holds, this packet says so (E3).
         from . import kit_module_map
-        module = kit_module_map.packet_view(source, post_event_state)
+        # Before an ending: the ones that are Kit's call (judged), to declare in module_ending.
+        module = (kit_module_map.packet_view(source, post_event_state) or
+                  kit_module_map.judged_view(source, post_event_state))
         if module:
             planning_input['module'] = module
     standing = post_event_state.get('standing_check')
