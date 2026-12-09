@@ -222,11 +222,14 @@ class SpeedrunHarnessTests(unittest.TestCase):
         self.assertEqual(lines, ['I search the rubble in the south corner.', 'I go to the oak door and pull it open.'])
         self.sr('report')
         report = json.loads((self.run_dir / 'report.json').read_text(encoding='utf-8'))
-        self.assertTrue(report['ending_reached'])
+        # Every scripted step recorded is not an ending: a fixture room has no Module Map ending to
+        # read, so the harness cannot say one was reached (#248).
+        self.assertTrue(report['script_complete'])
+        self.assertFalse(report['ending_reached'])
         self.assertEqual(report['strict_stop']['step'], 1)
         self.assertEqual(report['mode'], 'nudged')
         self.assertEqual(report['failures_by_kind'], {'hang': 1})
-        self.assertEqual(report['verdict'], 'ENDING REACHED with 1 failure(s)')
+        self.assertEqual(report['verdict'], 'STOPPED (strict) at step 1 of 3')
         self.assertEqual(report['key_ending']['area'], 'cellar')
 
     def test_roll_calls_get_scripted_roll_answers(self):
@@ -329,6 +332,111 @@ class SpeedrunHarnessTests(unittest.TestCase):
     def test_harness_parses_as_python_3_8(self):
         path = ROOT / 'tools' / 'speedrun.py'
         ast.parse(path.read_text(encoding='utf-8'), filename=str(path), feature_version=(3, 8))
+
+
+class EndingsAreTheRuntimes(unittest.TestCase):
+    """#248: the verdict reads the ending the save records (kit_agent status), never the script.
+    Map endings come from the original Millrace Module Map fixture (tests/test_kit_module_map.py)."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.run_dir = Path(temp.name) / 'run'
+        self.said = Path(temp.name) / 'said.txt'
+        self.said.write_text('Narrator: You remain where you are.\n', encoding='utf-8')
+
+    def sr(self, *argv):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            code = speedrun.main([str(a) for a in argv] + ['--run-dir', str(self.run_dir)])
+        return code, out.getvalue().strip()
+
+    def play_script(self, mode='nudged', nudge=False):
+        """init on the fixture room, then record the same uncommitted line for every step: the
+        script completes while nothing in the game moves (the Dec 6 reproduction)."""
+        self.assertEqual(self.sr('init', '--room', ROOM, '--key', KEY, '--sheet', SHEET, '--mode', mode)[0], 0)
+        self.assertEqual(self.sr('record', '--spoken-file', self.said)[0], 0)
+        while self.sr('next')[1] != 'DONE':
+            if nudge:
+                self.assertEqual(self.sr('nudge', '--kind', 'missing_link', '--reason', 'the host had to help')[0], 0)
+                nudge = False
+            self.assertEqual(self.sr('record', '--spoken-file', self.said)[0], 0)
+
+    def map_save(self, barge_ticks=0):
+        """A played Millrace Map save; six ticks fill the barge clock, which ends the book (failure)."""
+        sys.path.insert(0, str(ROOT / 'tests'))
+        from test_kit_module_map import Book, ev
+        book = Book('setUp')
+        book.setUp()
+        self.addCleanup(book.tearDown)
+        runtime = book.play('1')
+        book.commit(ev('beat', tags=['observe']))  # a played turn: the session's book record exists
+        if barge_ticks:
+            book.commit(ev('agenda_turn', acted=['mill_gang'], ticks={'barge_departure': barge_ticks}))
+        path = str(runtime.path)
+        runtime.close()
+        book.runtime = None
+        return path
+
+    def report(self, db=None, key_ending=None):
+        if db is not None:
+            state = speedrun.load(self.run_dir)
+            state['db'] = db
+            state['key']['ending'] = key_ending
+            speedrun.save(state)
+        self.assertEqual(self.sr('report')[0], 0)
+        return json.loads((self.run_dir / 'report.json').read_text(encoding='utf-8'))
+
+    def assertNotClean(self, report):
+        self.assertFalse(report['verdict'].startswith('CLEAN'), report['verdict'])
+
+    def test_the_dec_6_reproduction_is_not_clean(self):
+        self.play_script('strict')
+        report = self.report()
+        self.assertTrue(report['script_complete'])
+        self.assertFalse(report['ending_reached'])
+        self.assertNotClean(report)
+        self.assertIn('no Module Map ending authority', report['verdict'])
+
+    def test_a_finished_script_with_no_ending_committed(self):
+        self.play_script()
+        report = self.report(self.map_save(), {'success': 'The grain is back at the abbey.'})
+        self.assertNotClean(report)
+        self.assertTrue(report['verdict'].startswith('NOT FINISHED: script complete'), report['verdict'])
+        self.assertEqual(report['failures_by_kind'], {'no_ending': 1})
+        self.assertEqual(report['ending_check']['status']['status'], 'in_progress')
+
+    def test_the_wrong_ending(self):
+        self.play_script()
+        report = self.report(self.map_save(barge_ticks=6), {'success': 'The grain is back at the abbey.'})
+        self.assertNotClean(report)
+        self.assertEqual(report['failures_by_kind'], {'wrong_ending': 1})
+        self.assertIn('barge_gone', json.dumps(report['failures']))
+
+    def test_the_expected_ending_committed_is_clean(self):
+        self.play_script()
+        report = self.report(self.map_save(barge_ticks=6), {'id': 'barge_gone', 'kind': 'failure'})
+        self.assertEqual(report['verdict'], 'CLEAN: ending reached with no failures')
+        self.assertTrue(report['ending_reached'])
+        self.assertEqual(report['ending_check']['status']['ending'], 'barge_gone')
+
+    def test_a_nudge_keeps_a_reached_ending_from_clean(self):
+        self.play_script(nudge=True)
+        report = self.report(self.map_save(barge_ticks=6), {'id': 'barge_gone', 'kind': 'failure'})
+        self.assertEqual(report['verdict'], 'ENDING REACHED with 1 failure(s)')
+
+    def test_an_ending_the_key_cannot_match_is_not_verified(self):
+        self.play_script()
+        report = self.report(self.map_save(barge_ticks=6), 'The story ends somehow.')
+        self.assertNotClean(report)
+        self.assertIsNone(report['ending_check']['verified'])
+
+    def test_missing_status_is_a_failure(self):
+        self.play_script()
+        with mock.patch.object(speedrun, '_kit', return_value=(1, '', 'database is locked', 0.1)):
+            report = self.report()
+        self.assertNotClean(report)
+        self.assertEqual(report['failures_by_kind'], {'missing_status': 1})
 
 
 if __name__ == '__main__':

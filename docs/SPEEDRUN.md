@@ -111,19 +111,35 @@ Every nudge is a failure. It records the step, the player's line and Kit's last 
 
 ## 3. Report
 
-**Known acceptance defect ([#248](https://github.com/radarsaint/dnd-solo/issues/248)):** the current harness can report `CLEAN` after recording the final scripted step even if no runtime turn committed and the adventure never progressed. Until that repair is integrated and verified, use this report for timings, transcripts and diagnostic evidence only. Independently verify authoritative committed state and the expected ending; a `CLEAN` label by itself does not meet [#28](https://github.com/radarsaint/dnd-solo/issues/28).
-
 ```
 python3 $REPO/tools/speedrun.py report --run-dir $RUN
 ```
 
-Writes `$RUN/report.md` and `$RUN/report.json`: the verdict, steps reached, whether the ending was
-reached, the strict stop point, setup time, per-turn latency, failures and nudges by kind, rejections,
-engine fallback lines, and the full transcript (player line, then what Kit showed, then the key's
-expectation). Verdicts: `CLEAN` (ending reached, no failures), `ENDING REACHED with N failure(s)`,
-`STOPPED (strict) at step N`, `NOT FINISHED`. Failure kinds besides the nudges: `cap` (setup or a turn over
-its cap), `silent` (the player saw nothing for a turn), `leak` with `"type": "auto"` (a rules number or
-host tool name in a recorded line), `setup_error` (`init`'s Kit command failed).
+Writes `$RUN/report.md` and `$RUN/report.json`: the verdict, steps reached, whether the script is
+complete, whether the adventure's ending was reached, the strict stop point, setup time, per-turn latency,
+failures and nudges by kind, rejections, engine fallback lines, and the full transcript (player line, then
+what Kit showed, then the key's expectation).
+
+**The ending is the runtime's, not the script's ([#248](https://github.com/radarsaint/dnd-solo/issues/248)).**
+Recording the last scripted step only marks the script complete. `report` reads the save with
+`kit_agent status` (read-only) and checks the ending the Module Map latched against the key's `ending`:
+its `kind` (a key with a `success` condition expects `success`) and its `id` when the key names one. The
+result is in `ending_check` (`verified`: true, false, or null when it cannot be checked, with the reason
+and the status read).
+
+Verdicts: `CLEAN` (the runtime recorded the key's ending, and no failures), `ENDING REACHED with N
+failure(s)`, `STOPPED (strict) at step N`, `ENDING NOT VERIFIED` (the script is complete but there is no
+ending to check: a fixture room or legacy save has no Module Map ending, or the key names no kind or id),
+`NOT FINISHED` (steps left, or the script is complete but the runtime records no ending). Failure kinds
+besides the nudges: `cap` (setup or a turn over its cap), `silent` (the player saw nothing for a turn),
+`leak` with `"type": "auto"` (a rules number or host tool name in a recorded line), `setup_error`
+(`init`'s Kit command failed), and at report time `no_ending` (script complete, no ending committed),
+`wrong_ending` (the runtime ended on another ending than the key's), `missing_status` (`kit_agent status`
+could not be read).
+
+A Module Map ending whose condition is `judged` (Kit's call, such as Book A's "Wren is brought back to
+the mill yard") is not detected automatically, so until Kit can commit a judged ending such a run
+reports `NOT FINISHED` even when the story ended; the transcript shows it.
 
 ## The key file
 
@@ -137,8 +153,10 @@ Written by the book factory (one per book, kept outside the repo). The harness n
 ```
 
 The book factory's names work too: `intent` for `say`, `expected_dm` for `expect`, and a step's
-`check` is shown in the report. Any other field is kept and ignored. The ending counts as reached
-when the step marked `"ending": true` is recorded, or the last step if none is marked.
+`check` is shown in the report. Any other field is kept and ignored. The script is complete when the
+step marked `"ending": true` is recorded, or the last step if none is marked; whether the ending was
+reached is read from the save (section 3). `ending` may carry `kind` (`success`/`failure`) and `id` (the
+Map ending id) to match; the book factory's `success` condition means `kind: success`.
 
 ## Self-test
 
