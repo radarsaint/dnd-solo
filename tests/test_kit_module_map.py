@@ -376,6 +376,7 @@ class MapRoomTurns(Book):
         self.assertNotEqual(kit_moves.classify('I cross my arms and wait.'), 'move')
         self.assertNotEqual(kit_moves.classify('I load my crossbow.'), 'move')
 
+
 class VisibleActorsAreNotSealed(Book):
     """#246: a sealed feature's trigger may name actors the PC already sees (room 2's cart wakes
     the thugs standing in the yard). Addressing or describing them is not a peek inside it."""
