@@ -430,5 +430,21 @@ class VisibleActorsAreNotSealed(Book):
             kit_agent.check_sealed('Narrator: A ratcatcher crouches behind the wheel.', {feature: terms})
 
 
+class RollTotalsAreNotStarts(Book):
+    """#247 (Codex's Book A speedrun): the index offers each area number as a start pick, so a roll
+    total typed mid-game ("6") came back as "use start 6" instead of answering the called roll."""
+
+    def test_a_number_is_a_start_pick_only_before_play(self):
+        from runtime import kit_skim
+        from runtime.kit_agent import start_session
+        runtime = Runtime(str(self.db))
+        self.assertEqual(kit_skim.named_start(runtime, '3')['stage'], 'use_start')  # nothing played yet
+        runtime.close()
+        self.assertTrue(start_session(str(self.db), str(SHEET), room=str(self.rooms['1'])).get('committed'))
+        self.runtime = Runtime(str(self.db))
+        for line in ('3', '4', 'Room 2', 'Chapter 1: The Millrace Toll'):
+            self.assertIsNone(kit_skim.named_start(self.runtime, line), line)
+
+
 if __name__ == '__main__':
     unittest.main()

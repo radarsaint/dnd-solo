@@ -3526,6 +3526,22 @@ def _area_facts(source, area, visible):
     return out
 
 
+def _played(runtime):
+    """True once the session's opening has been played. After that a short line is a turn (a
+    roll total such as "6", a letter, a name), never a start title: Codex's Book A speedrun
+    answered a called Stealth roll with "6" and it came back as "use start 6" (#247). The skim's
+    burst_spoken never marks a Module Map game, so the save itself is asked."""
+    load = getattr(runtime, 'load', None)
+    if load is None:
+        return False
+    try:
+        _revision, state = load()
+    except Exception:
+        return False
+    room = (state or {}).get('room') or {}
+    return bool(room.get('opened') or any((room.get('turns_in') or {}).values()))
+
+
 def named_start(runtime, action):
     """A title typed before the opening is a start command, not a ruling."""
     text = normalize(action or '').strip(' .!')
@@ -3536,7 +3552,7 @@ def named_start(runtime, action):
     except Exception:
         return None
     data = _read(path)
-    if data.get('burst_spoken'):
+    if data.get('burst_spoken') or _played(runtime):
         return None
     folded = text.casefold()
     if re.fullmatch(r'[a-z]', folded):
