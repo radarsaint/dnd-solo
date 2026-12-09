@@ -171,6 +171,7 @@ Classes:
 | `plan` (12) | `kit_plan` event, fed back next turn | optional (carries over) | USEFUL-OPTIONAL | merge into `memory.plan` |
 | `open_threads` (5) | threads event; router "due" status | optional | USEFUL-OPTIONAL | merge into `memory.threads` |
 | `world_response` (3) | starts combat / reveals actors / waits | optional, only offered with `--world-response` | ESSENTIAL (the world moves) | merge into `world.response`; engine default (Box 3) |
+| `module_ending` (2) | `module_ending` event: latches a Module Map ending that is Kit's call (`judged`); only an id offered in `input.private.module.judged_endings` | optional, chat only | ESSENTIAL (a judged ending is otherwise unreachable) | merge into `world.ending` |
 | `player_move` (3) | overrides the engine's read; stance (agency) | optional | USEFUL-OPTIONAL | merge into `pc.move` |
 | `handles` (3) | a declared feature manipulation fires triggers and reveals | **required when offered**; "none" must carry a reason enum | ESSENTIAL (a real act) | merge into `acts.handles`; left out = none, no reason needed |
 | `downed` (1) | foes act on a downed PC | required when offered | ESSENTIAL | merge into `acts.downed` |
