@@ -181,8 +181,7 @@ class PdfplumberReader(PdfReader):
         bodies = []
         for page in pages:
             area = page['width'] * page['height']
-            for chunk in page['chunks']:
-                chunk['boxed'] = kit_pdf._boxed(chunk, page['rects'], area)
+            kit_pdf.mark_boxes(page['chunks'], page['rects'], area)
             bodies.append('\n'.join(order_page(page['chunks'], page['width'])))
         return '\f'.join(bodies)
 
@@ -200,7 +199,7 @@ def register(reader, first=False):
 
 
 # Bump when a reader's output changes, so prep caches made by the old output are not reused.
-READER_REVISION = 1
+READER_REVISION = 2  # 2: titled sidebars are not read-aloud (#247)
 
 
 def cache_tag():
