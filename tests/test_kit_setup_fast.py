@@ -241,5 +241,28 @@ class SceneShape(unittest.TestCase):
         self.assertEqual(set(shape['people'][0]['knowledge'][0]), {'quote', 'status'})
 
 
+class RepliesAreUtf8OnAnyConsole(unittest.TestCase):
+    """A Windows console's cp1252 made Kit's JSON come out in that code page, and crash on any
+    character outside it (Codex's Book A speedrun: map-plan, UnicodeEncodeError)."""
+
+    def test_map_plan_on_a_cp1252_console_is_utf8_json(self):
+        import os
+        import subprocess
+        import sys
+        root = Path(__file__).resolve().parents[1]
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        db = Path(tmp.name) / 'kit.sqlite'
+        book = root / 'tests' / 'fixtures' / 'books' / 'book_a_millrace_hollow.pdf'
+        env = dict(os.environ, PYTHONIOENCODING='cp1252', PYTHONUTF8='0')
+        for argv in (['adventure', 'prepare', str(book), '--db', str(db), '--cache', str(Path(tmp.name) / 'cache')],
+                     ['adventure', 'map-plan', '--db', str(db)]):
+            done = subprocess.run([sys.executable, '-m', 'runtime.kit_agent'] + argv, cwd=str(root), env=env,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=300)
+            self.assertEqual(done.returncode, 0, done.stderr.decode('utf-8', 'replace'))
+        reply = json.loads(done.stdout.decode('utf-8'))  # cp1252 bytes are not UTF-8
+        self.assertIn('·', json.dumps(reply, ensure_ascii=False), 'the book title carries a middle dot')
+
+
 if __name__ == '__main__':
     unittest.main()

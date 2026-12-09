@@ -9143,11 +9143,25 @@ def _argv_value(argv, name):
     return None
 
 
+def _utf8_stdio():
+    """Kit's replies are UTF-8 JSON whatever the console. A Windows console defaults to cp1252:
+    the reply came out in that code page (unreadable as UTF-8 JSON) and any character outside it
+    crashed the print (Codex's Book A speedrun: map-plan died with UnicodeEncodeError)."""
+    for stream in (sys.stdout, sys.stderr):
+        encoding = (getattr(stream, 'encoding', None) or '').replace('-', '').replace('_', '').lower()
+        if encoding != 'utf8' and hasattr(stream, 'reconfigure'):
+            try:
+                stream.reconfigure(encoding='utf-8')
+            except (ValueError, OSError):  # a stream that already has output pending, or none
+                pass
+
+
 def main():
     """The CLI, with one telemetry record per call (runtime/kit_telemetry.py). The reply on
     stdout is byte for byte what _main prints; telemetry only appends to <db>.telemetry.jsonl."""
     import contextlib
     import io
+    _utf8_stdio()
     if sys.argv[1:2] == ['telemetry']:
         return _telemetry_cli(sys.argv[2:])
     argv, host, session = _telemetry_flags(sys.argv[1:])
