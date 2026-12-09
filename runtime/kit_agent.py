@@ -6439,6 +6439,15 @@ def sealed_terms(source, state):
     if not source:
         return {}
     facts = source.get('facts') or {}
+    spec_actors = source.get('actors') or {}
+    # A trigger may name actors the PC already sees (a cart that wakes the thugs standing by it,
+    # #246): only the unperceived ones are behind the seal, and a word a seen actor's name uses
+    # is never sealed, so the PC can still address and see them.
+    merged = {key: {**(spec_actors.get(key) or {}), **actor}
+              for key, actor in (state.get('actors') or {}).items() if isinstance(actor, dict)}
+    seen_words = {w for actor in merged.values()
+                  if actor.get('status') not in state_context.GONE_STATUSES and not state_context.unperceived(actor)
+                  for w in _word_list(actor.get('name') or '')}
     out = {}
     for feature, info in kit_triggers.disturb_targets(source, state).items():
         handling = (facts.get(feature) or {}).get('handling') or {}
@@ -6449,8 +6458,11 @@ def sealed_terms(source, state):
         for trigger in kit_triggers.pending(source, state):
             if trigger['on'].get('disturb') == feature:
                 for key in trigger['actors']:
-                    name = ((source.get('actors') or {}).get(key) or {}).get('name') or ''
-                    contents += [w for w in _word_list(name) if len(w) > 3 and w not in _HIDDEN_STOP]
+                    actor = merged.get(key) or spec_actors.get(key) or {}
+                    if not state_context.unperceived(actor):
+                        continue
+                    contents += [w for w in _word_list(actor.get('name') or '')
+                                 if len(w) > 3 and w not in _HIDDEN_STOP and w not in seen_words]
         names = sorted({feature.casefold(), *[w for w in info.get('words') or () if w not in contents]})
         out[feature] = {'names': names, 'parts': list(info.get('parts') or ()),
                         'interior': list(INTERIOR_DEFAULTS) + [str(w).casefold() for w in handling.get('interior') or ()],
