@@ -18,6 +18,11 @@ The current version is in `VERSION`.
 - **Map-first preparation and exit choice (#247):** #261 merged at `b4d5e44`; `adventure prepare` routes to the Module Map (`map_state` not_started/partial/ready/invalid) and never offers the legacy skim unless a save already chose it. #262 merged at `fc035bf`; a travel line naming an exit ("the door into the mill") takes that exit, not one sharing the room's own name.
 - **Queue reconciliation:** #259 records the recovered and integrated work while preserving whole-adventure acceptance as unfinished. No new private-source import, paid-model run, or complete-campaign quality acceptance is implied.
 
+## Development update — 8 December 2026
+
+- **Windows CLI encoding repaired:** Claude's #267 merged at `dcc3713`. Every CLI reply now uses UTF-8 on stdout and stderr, including JSON with non-ASCII text. The regression test forces a cp1252 console and checks `adventure prepare` and `map-plan` replies decode as UTF-8. This covers both the reported print crash and the quieter cp1252-bytes/UTF-8-reader mismatch.
+- **Windows baseline still needs its own pass:** #267 addresses console encoding; it does not resolve the separately reported local failures involving the `python3` command, SQLite file locks, path quoting, and PDF-reader differences. Linux CI passing does not establish that those Windows cases work. Reproduce and classify them against an unchanged `main` baseline before deciding which need code fixes or platform-specific test setup.
+
 ## v0.17.0
 
 - Source-attested encounter interpretation at later imported locations: restore omitted people, distinguish remote mentions, preserve inferred motives as interpretations, and retain full governing conditions and compiler limitations in Kit's private turn context.
