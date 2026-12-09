@@ -319,5 +319,58 @@ class WorldResponseOn(Book):
             bridge.abandon(packet['turn_id'])
 
 
+class VisibleActorsAreNotSealed(Book):
+    """#246: a sealed feature's trigger may name actors the PC already sees (room 2's cart wakes
+    the thugs standing in the yard). Addressing or describing them is not a peek inside it."""
+
+    def _bridge(self, loc):
+        from runtime.kit_agent import KitChatBridge, RoomAdjudicator, start_session
+        session = str(Path(self.tmp) / ('s%s.sqlite' % loc))
+        self.assertTrue(start_session(session, str(SHEET), room=str(self.rooms[loc])).get('committed'))
+        self.runtime = Runtime(session)
+        return KitChatBridge(self.runtime, RoomAdjudicator(roll=lambda: 10, npc_roll=lambda: 10))
+
+    def _say(self, bridge, action, text):
+        packet = bridge.prepare(action, one_pass=True)
+        self.assertEqual(packet.get('stage'), 'one_pass', packet)
+        return bridge.complete(packet['turn_id'], {'decision': {}, 'performance': {'segments': [
+            {'speaker': 'Narrator', 'text': text}, {'speaker': 'Kit', 'text': 'What do you do next?'}]}})
+
+    def test_the_visible_thugs_can_be_addressed(self):
+        done = self._say(self._bridge('2'), 'I ask the thugs about the cart.',
+                         'The thugs turn their attention toward you.')
+        self.assertFalse(done.get('engine_line'), done)
+        self.assertNotIn('secrecy', done.get('rejection_kinds') or (), done)
+        self.assertIn('The thugs turn their attention toward you.', done['spoken'])
+
+    def test_sealed_terms_keep_only_unseen_actors(self):
+        from runtime import kit_agent
+        runtime = self.play('2')
+        state = runtime.load()[1]
+        sealed = kit_agent.sealed_terms(runtime.source(), state)
+        self.assertTrue(sealed, 'room 2 has a watched feature')
+        visible = {w for key, actor in state['actors'].items()
+                   for w in kit_agent._word_list(actor.get('name') or '')
+                   if actor.get('visible') is not False and actor.get('status') == 'alive'}
+        for feature, terms in sealed.items():
+            self.assertFalse(visible & set(terms['contents']), (feature, terms['contents']))
+
+    def test_a_hidden_trigger_actor_stays_sealed(self):
+        from runtime import kit_agent
+        runtime = self.play('2')
+        state = runtime.load()[1]
+        source = runtime.source()
+        feature = next(iter(kit_agent.sealed_terms(source, state)))
+        from runtime import kit_triggers
+        trigger = next(t for t in kit_triggers.pending(source, state) if t['on'].get('disturb') == feature)
+        key = trigger['actors'][0]
+        for actor in (source['actors'][key], state['actors'][key]):
+            actor['status'], actor['visible'], actor['name'] = 'hidden', False, 'Lurking Ratcatcher'
+        terms = kit_agent.sealed_terms(source, state)[feature]
+        self.assertIn('ratcatcher', terms['contents'])
+        with self.assertRaises(kit_agent.InvalidChange):
+            kit_agent.check_sealed('Narrator: A ratcatcher crouches behind the wheel.', {feature: terms})
+
+
 if __name__ == '__main__':
     unittest.main()
