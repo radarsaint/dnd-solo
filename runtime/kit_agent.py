@@ -758,7 +758,10 @@ GOING_BACK = _lazy.regex(r"\b(?:back|return|returns|retrace[sd]?|retracing|the w
 
 # Moving, in any tense: "Nik steps through the iron door", "she went out" (watchroom playtest).
 MOVING = _lazy.regex(r"\b(?:make for|makes for|leave|leaves|leaving|left|go|goes|going|went|walk|walks|walked|walking|move|moves|"
-                    r"moved|moving|step|steps|stepped|stepping)\b")
+                    r"moved|moving|step|steps|stepped|stepping|"
+                    # with an exit named: "I cross the bridge to the mill yard" (#247)
+                    r"cross|crosses|crossed|crossing|travel|travels|travelled|traveled|travelling|traveling|"
+                    r"makes? (?:my|our|his|her|their) way)\b")
 # Going in with no exit named: "I step in", "Nik goes inside". The exit chooser takes the
 # one exit from here that leads into the room.
 GOING_IN = _lazy.regex(r"\b(?:go|goes|went|step|steps|stepped|walk|walks|walked|head|heads|come|comes|move|moves|"
@@ -4742,7 +4745,9 @@ def assign_roll_call_policy(body, source):
         return frozen
     if body.get('held_description'):
         policy = 'deliver'
-    elif body.get('kind') == 'check_request' and str((source or {}).get('id') or '').startswith('adv-'):
+    elif body.get('kind') == 'check_request' and str((source or {}).get('id') or '').startswith('adv-') \
+            and not (isinstance(source, dict) and isinstance(source.get('_module_map'), dict)):
+        # A Module Map room's clues decide what a search finds (#247): no skim fork there.
         area = ((body.get('public_view') or {}).get('area'))
         from . import kit_skim
         rows = kit_skim._crumb_rows(source, area)

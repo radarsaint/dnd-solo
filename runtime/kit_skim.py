@@ -2812,6 +2812,12 @@ def _note_people(runtime, chunk):
             })
 
 
+def legacy_scene(source):
+    """False for a Module Map room (#247): its clues, not the skim's Check and Find rows, say what
+    a search can find, so a room with no such row is not a dead end that only offers a fork."""
+    return not (isinstance(source, dict) and isinstance(source.get('_module_map'), dict))
+
+
 def fork_check(runtime, body):
     """A look or a search with no Check speaks the fork. It does not call a roll."""
     if (body or {}).get('kind') != 'check_request':
@@ -2821,7 +2827,7 @@ def fork_check(runtime, body):
         revision, state = runtime.load()
     except Exception:
         return None
-    if not str((source or {}).get('id') or '').startswith('adv-'):
+    if not str((source or {}).get('id') or '').startswith('adv-') or legacy_scene(source) is False:
         return None
     if any(event.get('type') in ('combat_state', 'trigger_fired') for event in body.get('events') or []):
         return None
@@ -2852,7 +2858,7 @@ def rescue_roll(runtime, action):
         revision, state = runtime.load()
     except Exception:
         return None
-    if not str((source or {}).get('id') or '').startswith('adv-'):
+    if not str((source or {}).get('id') or '').startswith('adv-') or legacy_scene(source) is False:
         return None
     if state.get('pending_check') or (state.get('combat') or {}).get('status') == 'running':
         return None

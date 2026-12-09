@@ -141,7 +141,12 @@ _REST_RE = _lazy.regex(r"(?i)\b(?:short rest|long rest|take a rest|make camp|set
 _FIGHT_RE = _lazy.regex(r"(?i)\b(?:attack\w*|stab\w*|slash\w*|shoot\w*|fire (?:at|an arrow)|swing\w* at|"
                        r"strike\w*|punch\w*|initiative|cast \w+(?: \w+)? at)\b")
 _MOVE_RE = _lazy.regex(r"(?i)\b(?:go(?:es)? (?:to|into|through|back|down|up|north|south|east|west|in)|"
-                      r"head\w* (?:to|for|into|back|north|south|east|west)|walk\w* (?:to|into|through)|"
+                      r"head\w* (?:to|for|into|back|north|south|east|west)|"
+                      r"walk\w* (?:to|into|through|across|along|down|up|back)|"
+                      # crossing a place to get somewhere ("I cross the bridge to the mill yard",
+                      # #247), not crossing his arms or a crossbow
+                      r"cross(?:es|ed|ing)? (?:the|over|to|into|back)\b(?! (?:my|his|her|their) )|"
+                      r"make (?:my|our|his|her|their) way|"
                       r"enter\w*|leave|travel\w*|follow (?:the )?(?:trail|road|path|tracks)|"
                       r"climb\w* (?:up|down|into))\b")
 _TALK_RE = _lazy.regex(r"(?i)[\"\u201c]|\b(?:i (?:say|ask|tell|call out|shout|greet|whisper)|ask (?:him|her|them)|"

@@ -319,6 +319,64 @@ class WorldResponseOn(Book):
             bridge.abandon(packet['turn_id'])
 
 
+class MapRoomTurns(Book):
+    """#247 at the host boundary: a search in a Map room with nothing hidden is an ordinary turn,
+    not a stalling fork, and crossing a named way is travel."""
+
+    def _bridge(self, loc, roll=10):
+        from runtime.kit_agent import KitChatBridge, RoomAdjudicator, start_session
+        session = str(Path(self.tmp) / ('t%s.sqlite' % loc))
+        self.assertTrue(start_session(session, str(SHEET), room=str(self.rooms[loc])).get('committed'))
+        self.runtime = Runtime(session)
+        return KitChatBridge(self.runtime, RoomAdjudicator(roll=lambda: roll, npc_roll=lambda: 10))
+
+    def _turn(self, bridge, action):
+        packet = bridge.prepare(action, one_pass=True)
+        self.assertEqual(packet.get('stage'), 'one_pass', packet)
+        body = json.loads(self.runtime.db.execute('SELECT body FROM kit_pending WHERE turn_id=?',
+                                                  (packet['turn_id'],)).fetchone()[0])
+        bridge.complete(packet['turn_id'], {'decision': {}, 'performance': {'segments': [
+            {'speaker': 'Narrator', 'text': 'You do it.'}]}})
+        return [e['type'] for e in body.get('events') or ()], self.runtime.load()[1]
+
+    def test_searching_where_nothing_is_hidden_is_a_turn_not_a_fork(self):
+        bridge = self._bridge('1', roll=1)
+        for action in ('I search the toll booth.', 'I search the bridge.'):
+            events, state = self._turn(bridge, action)
+            self.assertNotIn('claim_learned', events)
+            self.assertNotIn('reveal_exit', events)
+            self.assertEqual(self.runtime.source()['id'], self.room('1')['id'])
+
+    def test_crossing_to_a_named_place_travels_there(self):
+        for action in ('I cross the bridge to the mill yard.', 'I walk across the bridge.',
+                       'I make my way to the mill yard.'):
+            with self.subTest(action=action):
+                if self.runtime is not None:
+                    self.runtime.close()
+                self.setUp()
+                events, _ = self._turn(self._bridge('1'), action)
+                self.assertIn('move', events)
+                self.assertEqual(self.runtime.source()['id'], self.room('2')['id'])
+
+    def test_crossing_without_a_way_stays_put(self):
+        bridge = self._bridge('1')
+        from runtime.kit_agent import PendingRuling
+        for action in ('I cross my arms and wait.', 'I load my crossbow.'):
+            try:
+                events, _ = self._turn(bridge, action)
+            except PendingRuling:
+                events = []  # refused for a ruling: no turn, and certainly no travel
+            self.assertNotIn('move', events)
+            self.assertEqual(self.runtime.source()['id'], self.room('1')['id'])
+
+    def test_the_move_classifier_reads_crossing_as_movement(self):
+        from runtime import kit_moves
+        self.assertEqual(kit_moves.classify('I cross the bridge to the mill yard.'), 'move')
+        self.assertEqual(kit_moves.classify('I walk across the bridge.'), 'move')
+        self.assertNotEqual(kit_moves.classify('I cross my arms and wait.'), 'move')
+        self.assertNotEqual(kit_moves.classify('I load my crossbow.'), 'move')
+
+
 class VisibleActorsAreNotSealed(Book):
     """#246: a sealed feature's trigger may name actors the PC already sees (room 2's cart wakes
     the thugs standing in the yard). Addressing or describing them is not a peek inside it."""
