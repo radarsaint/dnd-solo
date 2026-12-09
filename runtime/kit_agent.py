@@ -5421,6 +5421,7 @@ def check_decision(runtime, plan, memory, body, performance=None):
     # The people in the scene are the ones there once the event lands: walking in, the PC
     # meets them this turn (watchroom playtest).
     scene = after_event(runtime, body)
+    arrival = arrival_preview(runtime, runtime.load()[0], body.get('events') or [])  # another room file ahead
     problems = DecisionProblems()
     part = problems.part
     with part('decision.world_response'):
@@ -5435,10 +5436,10 @@ def check_decision(runtime, plan, memory, body, performance=None):
                established=established_text(runtime, body), oracle=body.get('detail_oracle'),
                claims_packet=body.get('claims_here'), table_talk=bool(body.get('table_talk')),
                problems=problems, performance=performance, held=held,
-               roll_scope=arrival_preview(runtime, runtime.load()[0], body.get('events') or []))
+               roll_scope=arrival)
+    sets, phrases = leak_guards(source, arrival_leak_guards(arrival))
     with part('decision.public_brief'):
-        check_brief_public(plan['public_brief'], body['public_view'], body['action'],
-                           kit_guards.leak_sets(source), kit_guards.leak_phrases(source))
+        check_brief_public(plan['public_brief'], body['public_view'], body['action'], sets, phrases)
     with part('decision.roll_call'):
         check_short_beat(plan, body, runtime.load()[1])
     kit_decision.default_acts(plan, body.get('acts'))
@@ -5464,8 +5465,7 @@ def check_decision(runtime, plan, memory, body, performance=None):
     with part('decision.detail'):
         # A public invention reaches the performer and the player: same leak checks as the brief.
         for item in kit_detail.public_inventions(plan['detail']):
-            check_brief_public({'invention': item['fact']}, body['public_view'], body['action'],
-                               kit_guards.leak_sets(source), kit_guards.leak_phrases(source))
+            check_brief_public({'invention': item['fact']}, body['public_view'], body['action'], sets, phrases)
     problems.raise_any()
     return problems.notes
 
@@ -6261,8 +6261,9 @@ def guard_context(source, body):
     heard_only = tuple(labels.get(item.get('actor'), item.get('actor')) for item in tease.get('heard') or ()
                        if item.get('actor') not in (None, '', 'none') and
                        (((source or {}).get('actors') or {}).get(item.get('actor')) or {}).get('location') != area)
-    return {'leak_sets': kit_guards.leak_sets(source),
-            'leak_phrases': {**kit_guards.leak_phrases(source), 'player_said': list(body.get('player_named') or ())},
+    sets, phrases = leak_guards(source, body.get('arrival_guards'))
+    return {'leak_sets': sets,
+            'leak_phrases': {**phrases, 'player_said': list(body.get('player_named') or ())},
             'numeric_facts': facts,
             'procedure_configs': configs,
             'no_refreshment': bool(((source or {}).get('areas') or {}).get(_area_id(source, view) or '', {})
@@ -6378,6 +6379,24 @@ def arrival_preview(runtime, revision, events):
         return None  # _check_onward refused the move at prepare; the commit refuses it again
 
 
+def leak_guards(source, arrival_guards=None):
+    """(leak_sets, leak_phrases) for a turn: the room's own, plus the room ahead's on a turn that
+    crosses into another room file (its private facts are in Kit's context that turn, so its
+    literal and paraphrase guards apply too; Codex review of #272)."""
+    sets, phrases = kit_guards.leak_sets(source), kit_guards.leak_phrases(source)
+    if arrival_guards:
+        sets = sets + list(arrival_guards.get('leak_sets') or ())
+        ahead = arrival_guards.get('leak_phrases') or {}
+        phrases = {key: sorted(set(phrases.get(key) or ()) | set(ahead.get(key) or ())) for key in phrases}
+    return sets, phrases
+
+
+def arrival_leak_guards(arrival):
+    if not arrival:
+        return None
+    return {'leak_sets': kit_guards.leak_sets(arrival[0]), 'leak_phrases': kit_guards.leak_phrases(arrival[0])}
+
+
 def _declare_existing(runtime, adjudicator, body, plan):
     """``body`` plus the engine's outcome of the acts Kit declared (runtime/kit_acts.py): the
     handled feature's line, what it holds, the trigger it sets off; the downed PC's foes'
@@ -6394,8 +6413,10 @@ def _declare_existing(runtime, adjudicator, body, plan):
     sealed = {} if (acts or {}).get('handles') else sealed_terms(runtime.source(), after)
     arrival = arrival_preview(runtime, revision, body['events'])
     if arrival:
-        # Arriving in another room file: what is still hidden or sealed there is guarded too.
+        # Arriving in another room file: what is still hidden or sealed there is guarded too,
+        # and its literal and paraphrase leak guards (guard_context).
         sealed = {**sealed, **({} if (acts or {}).get('handles') else sealed_terms(*arrival))}
+        body = {**body, 'arrival_guards': arrival_leak_guards(arrival)}
     _, before = runtime.load()
     looked = threshold_look(runtime.source(), before, body.get('events'))
     if looked:

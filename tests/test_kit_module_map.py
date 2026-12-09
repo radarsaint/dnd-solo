@@ -458,9 +458,12 @@ class ArrivingInALocation(Book):
     Module Map way, Kit's private context is the room arrived in, not the room left, and a check
     she calls on the way in survives the room swap, so the player's bare roll answers it."""
 
-    def _bridge(self):
+    def _bridge(self, fresh=False):
         from runtime.kit_agent import KitChatBridge, RoomAdjudicator, start_session
-        session = str(Path(self.tmp) / 'arrive.sqlite')
+        session = Path(self.tmp) / 'arrive.sqlite'
+        if fresh and session.exists():
+            session.unlink()
+        session = str(session)
         self.assertTrue(start_session(session, str(SHEET), room=str(self.rooms['1'])).get('committed'))
         self.runtime = Runtime(session)
         return KitChatBridge(self.runtime, RoomAdjudicator(roll=lambda: 10, npc_roll=lambda: 10))
@@ -490,6 +493,52 @@ class ArrivingInALocation(Book):
         self.assertEqual(answered.get('stage'), 'prepared_committed', answered)
         self.assertEqual(answered['check_outcome'], {'result': 'pass'})
         self.assertIsNone(self.runtime.load()[1].get('pending_check'))
+
+    def test_an_answered_check_is_not_left_behind_in_the_room_left(self):
+        # Codex review of #272 (P2): the crossed check was copied, so the archived room kept a twin
+        # that came back on return and let a second roll answer it again.
+        bridge = self._bridge()
+        packet = bridge.prepare('I go to the mill yard and study the cart.', one_pass=True)
+        bridge.complete(packet['turn_id'], {'decision': {'roll_call': {
+            'skill': 'Perception', 'mode': 'normal', 'target': 'none',
+            'cause': {'kind': 'normal', 'ref': 'cart', 'roots': []}}},
+            'performance': {'segments': [{'speaker': 'Kit', 'text': 'Roll me Perception.'}]}})
+        self.assertEqual(bridge.prepare('17', one_pass=True).get('stage'), 'prepared_committed')
+        for line in ('I go into the mill yard.', 'I go back to the toll bridge.'):  # doorstep model
+            packet = bridge.prepare(line, one_pass=True)
+            bridge.complete(packet['turn_id'], {'decision': {}, 'performance': {'segments': [
+                {'speaker': 'Narrator', 'text': 'You walk on.'}]}})
+        self.assertEqual(self.runtime.source()['id'], self.room('1')['id'])
+        _, state = self.runtime.load()
+        self.assertIsNone(state.get('pending_check'))
+        self.assertIsNone(state.get('prepared_roll'))
+
+    def test_the_room_aheads_leak_guards_apply_on_the_way_in(self):
+        # Codex review of #272 (P1): the room ahead's private facts are in Kit's context on the
+        # crossing turn, so its literal leak guard applies; two words slip the three-word guard.
+        path = self.rooms['2']
+        room = json.loads(path.read_text(encoding='utf-8'))
+        room['leak_phrases'] = {'phrases': ['false bottom']}
+        path.write_text(json.dumps(room), encoding='utf-8')
+        for line, leaks in (('You cross the plank bridge into the yard, where a mastiff on a long chain '
+                             'watches the gate.', False),
+                            ('You cross the plank bridge into the yard. The cart there has a false bottom, '
+                             'plain as day.', True)):
+            with self.subTest(leaks=leaks):
+                if self.runtime is not None:
+                    self.runtime.close()
+                    self.runtime = None
+                bridge = self._bridge(fresh=True)
+                packet = bridge.prepare('I go to the mill yard.', one_pass=True)
+                result = bridge.complete(packet['turn_id'], {'decision': {}, 'performance': {'segments': [
+                    {'speaker': 'Narrator', 'text': line}]}})
+                spoken = self.runtime.recent_kit_turns(limit=1)[0]['spoken']
+                if leaks:
+                    self.assertEqual(result.get('rejection_kinds'), ['secrecy'], result.get('last_rejection'))
+                    self.assertNotIn('false bottom', spoken)
+                else:
+                    self.assertFalse(result.get('rejection_kinds'), result.get('last_rejection'))
+                    self.assertIn('mastiff', spoken)
 
     def test_a_target_in_the_room_left_does_not_cross(self):
         bridge = self._bridge()
