@@ -9,7 +9,7 @@ This is the durable product rationale, not mandatory startup reading. Current de
 **Canonical location:** `radarsaint/dnd-solo/docs/PROJECT_UNDERSTANDING.md`  
 **Sibling repository:** `radarsaint/bfdm-corpus`  
 **Last substantive refresh:** 2026-12-08 (bfdm-corpus #64 collaborator attribution clarification for eleven sources; prior source authority #257)
-**Context reviewed against:** `dnd-solo/main @ 972e04b6baf700c8fca9c3ae60360dcec9f1a3d2`; `bfdm-corpus/main @ 23fb253f9dc94dc62dd54e88172352b86771be65`
+**Context reviewed against:** `dnd-solo/main @ 015f469c65fdbd18bb2ecd09f1f487d392c5329a`; `bfdm-corpus/main @ 667a8d21616abb156e0cc78f1f572ac2a22debaa`
 
 
 
