@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 110,
+  "state_revision": 111,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "795a2645f65a9526e2353d5cd563342cf32a0574",
+    "last_semantic_commit": "ae70abdbd63be01c5d3ae91826e7a9298dcb7268",
     "last_reviewed_on": "2026-12-10"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "795a2645f65a9526e2353d5cd563342cf32a0574",
+      "radarsaint/dnd-solo": "ae70abdbd63be01c5d3ae91826e7a9298dcb7268",
       "radarsaint/bfdm-corpus": "667a8d21616abb156e0cc78f1f572ac2a22debaa"
     },
     "context_inbox": {
@@ -25,9 +25,9 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-10",
-    "scope": "Triggered by dnd-solo PR #280 merge (The player hears Kit: roll outcomes, rulings and in-scene speech, merge commit b7d9d61f70ff66875dd4a17517a82ea8c980f275). Reviewed live main after previous checkpoint 9f1213cb. No new #115 comments beyond 6598407850.",
-    "result": "Accept: Kit's roll_call.outcomes supply her pass/fail lines so the player hears Kit instead of engine lines; kit_ruling turns are hers without engine prompt printed above; quoted speech is in-scene so present NPCs hear and answer. Advances that the text Kit generates is the game; the engine is her memory and her floor. Brain updated. No change to North Star or KRABS. No unresolved semantic contradiction.",
-    "resulting_brain_commit": "795a2645f65a9526e2353d5cd563342cf32a0574",
+    "scope": "Triggered by dnd-solo PR #282 merge (Prep asks for learned_text on a clue the PC can find, merge commit 56c6983784e4c25619f15b534e43dcd1d84c6adc). Reviewed live main after previous checkpoint 795a2645. No new #115 comments beyond 6598407850.",
+    "result": "Narrow accept: map-submit notes every findable clue (found_at) missing learned_text so the player does not hear the book's DM prose truth. Host example shows learned_text. Note, not error; existing Maps load. Advances player-facing clue text in the same direction as Kit telling facts. Brain updated. No change to North Star or KRABS. No unresolved semantic contradiction.",
+    "resulting_brain_commit": "ae70abdbd63be01c5d3ae91826e7a9298dcb7268",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
