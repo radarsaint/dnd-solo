@@ -2499,7 +2499,9 @@ class RoomAdjudicator:
         current = state.get('combat') or {}
         fighting = current.get('status') in ('awaiting_initiative', 'running')
         owed = (current.get('awaiting') or {}).get('kind') in ('roll_call', 'kit_call')
-        if not act and not (fighting and (kit_rolls.initiative(action) is not None or owed)):
+        init_owed = current.get('status') == 'awaiting_initiative'
+        answered = kit_rolls.initiative(action) is not None or             (init_owed and kit_rolls.initiative_answer(action) is not None)
+        if not act and not (fighting and (answered or owed)):
             return None
         fight = self._fight(action, revision, state)
         before = copy.deepcopy(state.get('combat'))

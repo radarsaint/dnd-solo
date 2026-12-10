@@ -630,12 +630,18 @@ def _join_wrapped(text):
     return '\f'.join(pages)
 
 
-def prepare_source(text):
-    """Running headers off, read-aloud marked. The index and the saved source are this text."""
+def prepare_source(text, boxes_read=False):
+    """Running headers off, read-aloud marked. The index and the saved source are this text.
+
+    ``boxes_read``: a layout reader already marked read-aloud from the book's own boxes and
+    cues; the guesser (``mark_read_aloud``) would only add DM text to it, so it is skipped."""
     text = text.replace('\r\n', '\n').replace('\r', '\n')
     text = _join_wrapped(text)
     text = _unwrap_headers(text)
-    text = mark_read_aloud(strip_running_matter(text))
+    text = strip_running_matter(text)
+    if boxes_read:
+        return text
+    text = mark_read_aloud(text)
     from . import kit_scenes
     return kit_scenes.mark_scene_lines(text)
 
@@ -1130,6 +1136,10 @@ AC_RE = re.compile(r'Armor Class (\d+)')
 HP_RE = re.compile(r'Hit Points (\d+)')
 ATTACK_RE = re.compile(r'([A-Z][A-Za-z\' ]{1,30})\. (?:Melee|Ranged) (?:Weapon|Spell) Attack: \+(\d+) to hit[^.]*?'
                        r'(?:\.[^.]*?)*?Hit: (\d+) \([^)]*\) ([a-z]+) damage')
+# Intro and starter books print damage as dice alone ("Hit: 1d6 slashing damage"); the
+# damage is then the dice's 5e average, rounded down, plus any modifier.
+ATTACK_DICE_RE = re.compile(r'([A-Z][A-Za-z\' ]{1,30})\. (?:Melee|Ranged) (?:Weapon|Spell) Attack: \+(\d+) to hit[^.]*?'
+                            r'(?:\.[^.]*?)*?Hit: (\d+)d(\d+)(?:\s*([+−-])\s*(\d+))? ([a-z]+) damage')
 UNSUPPORTED_RE = re.compile(r'^(Multiattack|Spellcasting|Innate Spellcasting|Legendary Actions?|[A-Z][\w ]*\(Recharge[^)]*\))',
                             re.M)
 COUNTS = {'a': 1, 'an': 1, 'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5, 'six': 6}
@@ -1138,11 +1148,23 @@ DISTURB_RE = re.compile(r"anyone who (?:touches|disturbs|opens|moves|takes|reads
 
 
 def stat_block_span(text, entry):
-    """(start, end) of the book's stat block: its name through the first blank line after Hit Points."""
+    """(start, end) of the book's stat block: its name through its last attack line (the end of
+    that paragraph), never into the next creature's Armor Class. A reader that keeps paragraph
+    breaks puts blank lines between Hit Points, the traits and Actions, so the first blank line
+    after Hit Points is not the end of the block. With no attack line, the block ends at the
+    first blank line after Hit Points."""
     start = entry['offset']
     window = text[start:start + 1600]
     hp = re.search(r'hit points\s+\d+', window, re.I)
     search_from = hp.end() if hp else 0
+    nxt = re.search(r'(?im)^[ \t>]*(?:armor|armour)\s+class\s+\d+', window[search_from:])
+    if nxt:
+        window = window[:search_from + nxt.start()]
+    attacks = [m.end() for rx in (ATTACK_RE, ATTACK_DICE_RE) for m in rx.finditer(window, search_from)]
+    if attacks:
+        rel = window.find('\n\n', max(attacks))
+        end = start + (rel if rel >= 0 else len(window))
+        return start, min(len(text), end)
     rel = window.find('\n\n', search_from)
     end = start + (rel if rel >= 0 else len(window))
     return start, min(len(text), end)
@@ -1164,6 +1186,11 @@ def parse_stat_block(text, entry):
         choices.append(({'name': match.group(1).strip().lower(), 'to_hit': int(match.group(2)),
                          'damage': int(match.group(3)), 'type': match.group(4)},
                         {'offset': start + match.start(), 'quote': match.group(0)}))
+    for match in ATTACK_DICE_RE.finditer(block):
+        choices.append(({'name': match.group(1).strip().lower(), 'to_hit': int(match.group(2)),
+                         'damage': _dice_average(match.group(0)), 'type': match.group(7)},
+                        {'offset': start + match.start(), 'quote': match.group(0)}))
+    choices.sort(key=lambda item: item[1]['offset'])
     unsupported = [m.group(1) for m in UNSUPPORTED_RE.finditer(block)]
     if not (ac and hp and choices):
         problems.append('no Armor Class, Hit Points and attack line the engine can use')
@@ -1260,13 +1287,17 @@ def _creatures(span, base, stat_blocks):
     return out
 
 
-def import_adventure(db, text=None, pdf=None, title=None, reader='auto', complete=True):
+def import_adventure(db, text=None, pdf=None, title=None, reader='auto', complete=True, read_by=None):
     """Write the private source and its index next to the save. Returns the import report."""
     if text is None and pdf is None:
         raise IngestError(['give --text-file (extracted text) or --pdf'])
+    _how = read_by
     if text is None:
         text, _how = read_pdf(pdf, reader=reader)
-    text = prepare_source(text)
+    from . import kit_readers
+    boxes_read = (_how in {r.name for r in kit_readers.READERS}
+                  and bool(re.search(r'(?m)^> ', text)))
+    text = prepare_source(text, boxes_read=boxes_read)
     index = build_index(text, title)
     # Places are optional. A book with none still imports: the host skim emits scenes
     # from the titles it read. An empty index is not a reason to drop the source.
@@ -1900,9 +1931,23 @@ def _actor_problems(room, fields, flat, index, text, loc):
                 problems.append(f'actors.{key}.stat_block.{field} offset does not identify its source quote')
             numbers = [value] if isinstance(value, int) else \
                 [value.get('to_hit'), value.get('damage')] if isinstance(value, dict) else [None]
-            if not all(isinstance(v, int) and re.search(rf'(?<![\d]){v}(?![\d])', quote) for v in numbers):
+            derived = _dice_average(stat_where.get('quote', ''))
+            if not all(isinstance(v, int) and (re.search(rf'(?<![\d]){v}(?![\d])', quote)
+                                               or (i == 1 and v == derived))
+                       for i, v in enumerate(numbers)):
                 problems.append(f'actors.{key}.stat_block.{field} states a number its quote does not')
     return problems
+
+
+def _dice_average(quote):
+    """The 5e average of a dice-only attack line ("Hit: 1d6 slashing damage" -> 3), or None.
+    The number is not printed; it is fixed by the dice that are."""
+    match = ATTACK_DICE_RE.search(str(quote or ''))
+    if not match:
+        return None
+    count, sides = int(match.group(3)), int(match.group(4))
+    bonus = int(match.group(6) or 0) * (-1 if match.group(5) in ('-', '−') else 1)
+    return max(1, count * (sides + 1) // 2 + bonus)
 
 
 def _canon_key(key, locations):
@@ -2124,7 +2169,7 @@ def ingest_adventure(db, text=None, pdf=None, title=None, reader='auto'):
         # Pasted text is already present: retain and index the entire manuscript.
         # Unlike a PDF, no extraction step can hold up the opening.
         how = 'text'
-    report = import_adventure(db, text=text, title=title, complete=(pdf is None))
+    report = import_adventure(db, text=text, title=title, complete=(pdf is None), read_by=how)
     if pdf is not None:
         report['source_pdf_sha256'] = preserved['sha256']
     from . import kit_labels
@@ -2237,7 +2282,7 @@ def deepen_index(db, reader='auto'):
     if reader == 'auto' and shutil.which('pdftotext'):
         reader = 'pdftotext'
     text, how = read_pdf(path, reader=reader)
-    report = import_adventure(db, text=text, complete=True)
+    report = import_adventure(db, text=text, complete=True, read_by=how)
     # The accepted skim, if any, is untouched. Source-versioned room links still
     # reference the exact earlier source and never silently migrate to this one.
     from . import kit_links, kit_rulings
