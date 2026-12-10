@@ -13,12 +13,17 @@ permissions:
 
 jobs:
   python38:
-    name: Python ${{ matrix.python }}
+    name: Python ${{ matrix.python }}${{ matrix.label }}
     runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
       matrix:
-        python: ['3.8', '3.15']
+        # A host installs requirements.txt (the PDF layout reader). One job keeps the stdlib
+        # fallback covered for a host that has not.
+        include:
+          - {python: '3.8', deps: full, label: ''}
+          - {python: '3.15', deps: full, label: ''}
+          - {python: '3.15', deps: stdlib, label: ' (stdlib only)'}
     timeout-minutes: 25
     env:
       GIT_LFS_SKIP_SMUDGE: '1'
@@ -40,6 +45,11 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq poppler-utils
           pdftotext -v
+      - name: Install the host's Python requirements (PDF layout reader)
+        if: matrix.deps == 'full'
+        run: |
+          python -m pip install -q -r requirements.txt
+          python -c "from runtime import kit_readers; assert kit_readers.available_readers() == ['pdfplumber'], kit_readers.available_readers()"
       - name: Import the complete runtime and check minimum-version compatibility
         run: |
           python --version
