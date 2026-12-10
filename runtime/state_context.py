@@ -814,7 +814,8 @@ class Runtime:
                 called = [e['check'] for e in events if e.get('type') == 'pending_check' and e.get('check')]
                 carried = {key: state.pop(key) for key in ('pending_check', 'prepared_roll')
                            if called and state.get(key)}  # moved, not copied: the room left keeps no answered twin
-                new_source, state = kit_rooms.arrive(source, state, link)
+                inside = any(e.get('type') == 'move' and e.get('into') is True for e in events)
+                new_source, state = kit_rooms.arrive(source, state, link, inside=inside)
                 if carried.get('pending_check'):
                     # A check called on the turn that crosses the way is aimed at the room
                     # arrived in (the decision was checked against it): it goes with the PC.

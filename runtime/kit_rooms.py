@@ -477,7 +477,18 @@ def _same_file(a, b):
     return room_path(a).resolve() == room_path(b).resolve()
 
 
-def arrive(old_source, state, link):
+def inward(source, area):
+    """Where the PC stands when Kit's go puts him inside (kit_acts go.into): past a threshold
+    area, by an open (not secret) way, into the room's own starting area. Else ``area``."""
+    start = source.get('starting_area')
+    if area == start or not (source['areas'].get(area) or {}).get('outside') or start not in source['areas']:
+        return area
+    ways = [e for e in (source.get('exits') or {}).values()
+            if area in (e.get('areas') or ()) and start in (e.get('areas') or ()) and not e.get('secret')]
+    return start if ways else area
+
+
+def arrive(old_source, state, link, inside=False):
     """(the linked room, the state on arrival in it): the room loaded and checked, the room
     left archived, the arrival area observed, and the new room's context within its caps."""
     from .state_context import Runtime
@@ -488,8 +499,10 @@ def arrive(old_source, state, link):
         raise RoomMountError(link['room'], [f"room id {source.get('id')!r} is already used by another room file"])
     from .kit_adventure import resolved_arrival
     arrival=resolved_arrival(link,source)
+    if inside:  # Kit's words put the PC inside, not on the doorstep
+        arrival = inward(source, arrival)
     new = mounted_state(old_source, state, source, arrival, link['room'])
-    if arrival!=link['area']:
+    if arrival!=link['area'] and not inside:
         new['room']['arrival_compatibility']={'requested':link['area'],'resolved':arrival,
             'basis':'Pinned indexed one-way connection; legacy reciprocal anchor absent.'}
     Runtime._observe(new, source)

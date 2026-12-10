@@ -1435,7 +1435,7 @@ class RoomAdjudicator:
         blocked = self._exit_blocked(key, state, revision)
         if blocked:
             return blocked
-        event = {'type': 'move', 'exit': key,
+        event = {'type': 'move', 'exit': key, **({'into': True} if decl.get('into') is True else {}),
                  'evidence': f'Player declared: {action[:300]}. Kit declared go {key} ({decl.get("how") or "walk"}).'}
         return self._still_sensing(Resolution('exit', self._exit_text(key, state, 'go'), [event]), key, state)
 
@@ -6527,7 +6527,8 @@ def arrival_preview(runtime, revision, events):
     if not link:
         return None
     try:
-        return kit_rooms.arrive(source, after, link)
+        return kit_rooms.arrive(source, after, link,
+                                inside=any(e.get('type') == 'move' and e.get('into') is True for e in events))
     except kit_rooms.RoomMountError:
         return None  # _check_onward refused the move at prepare; the commit refuses it again
 
@@ -6585,6 +6586,15 @@ def _declare_existing(runtime, adjudicator, body, plan):
         # Kit named the exit (kit_acts go): unless the engine's own read already took it, the move
         # replaces that read, on the state before this turn (docs/rebuild/KIT_NAMES_THE_MOVE.md).
         went = next((e.get('exit') for e in body['events'] if e.get('type') == 'move'), None)
+        if went == acts['go']['exit'] and acts['go'].get('into') is True:
+            # the engine read the same way; Kit's words say where he stops (inside, not the doorstep)
+            body = {**body, 'events': [{**e, 'into': True} if e.get('type') == 'move' else e
+                                       for e in body['events']]}
+            revision, _ = runtime.load()
+            arrival = arrival_preview(runtime, revision, body['events'])
+            if arrival:
+                sealed = {**sealed, **({} if acts.get('handles') else sealed_terms(*arrival))}
+                body = {**body, 'arrival_guards': arrival_leak_guards(arrival)}
         if went != acts['go']['exit']:
             revision, before = runtime.load()
             moved = adjudicator.resolve(body['action'], revision, before, choice={'go': acts['go']})
