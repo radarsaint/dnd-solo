@@ -252,5 +252,28 @@ class FightTests(unittest.TestCase):
             kit_voice.check_turn_mode({'turn_mode': 'description'}, 'combat_round', False)
 
 
+
+class RollAnswersTheCall(unittest.TestCase):
+    """A purchased-book playtest: the engine asked for the longsword's attack roll, the player
+    answered 'I rolled 18 to hit, and 9 slashing damage.', and it landed as an unarmed strike."""
+
+    STATE = {'area': 'here', 'actors': {'foe': {'location': 'here', 'status': 'alive', 'visible': True}},
+             'combat': {'status': 'running', 'order': ['pc', 'foe'], 'next': 0,
+                        'pending': {'kind': 'attack', 'target': 'foe', 'weapon': 'longsword', 'needs': 'attack'}}}
+    SOURCE = {'id': 'r', 'actors': {'foe': {'name': 'foe'}}, 'combat': {'actors': {'foe': {'ac': 12, 'hp': 7}}}}
+
+    def test_a_roll_naming_no_weapon_is_the_called_weapon(self):
+        for parse in (kit_combat.main_parse, kit_combat.parse_one):
+            act = parse('I rolled 18 to hit, and 9 slashing damage.', self.SOURCE, json.loads(json.dumps(self.STATE)))
+            self.assertEqual((act['weapon'], act['unarmed'], act['target']), ('longsword', False, 'foe'), parse.__name__)
+
+    def test_a_named_weapon_or_no_call_is_unchanged(self):
+        state = json.loads(json.dumps(self.STATE))
+        for parse in (kit_combat.main_parse, kit_combat.parse_one):  # the player's own act wins
+            self.assertTrue(parse('I punch it: 15 to hit, 3 damage.', self.SOURCE, state)['unarmed'], parse.__name__)
+        state['combat']['pending'] = None
+        self.assertTrue(kit_combat.main_parse('I rolled 18 to hit, and 9 damage.', self.SOURCE, state)['unarmed'])
+
+
 if __name__ == '__main__':
     unittest.main()

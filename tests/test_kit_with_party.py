@@ -89,5 +89,18 @@ class FollowsInsideARoom(unittest.TestCase):
         self.assertEqual(state['actors']['dog']['location'], 'b')
 
 
+
+class BlowsMissTheParty(unittest.TestCase):
+    """A purchased-book playtest: 'I cut at the nearest one' in an ambush chose the creature
+    travelling with the PC, which is not in the fight, and the turn crashed."""
+
+    def test_an_unnamed_blow_never_lands_on_a_traveller_or_companion(self):
+        from runtime import kit_combat
+        state = {'with_party': {'dog': {'card': {}, 'from_room': 'r1'}}, 'party': {'ally': {}}}
+        for line in ('I cut at the nearest one.', 'I hit him.'):
+            self.assertEqual(kit_combat._default_target(line, {}, state, ['dog', 'ally', 'foe']), 'foe', line)
+        self.assertIsNone(kit_combat._default_target('I cut at the nearest one.', {}, state, ['dog']))
+
+
 if __name__ == '__main__':
     unittest.main()
