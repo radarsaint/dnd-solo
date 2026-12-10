@@ -1,6 +1,8 @@
-# Optional. Kit runs on the standard library alone; with this installed, adventure PDFs are
-# read by pdfplumber (MIT) for column and box reading order (runtime/kit_readers.py).
-# Without it, Kit falls back to its stdlib reader. Install: python3 -m pip install -r requirements.txt
+# Install before preparing a PDF. Kit's engine runs on the standard library alone, but published
+# adventure PDFs (two columns, boxed read-aloud, sidebars) are read correctly only by the layout
+# reader: pdfplumber (MIT), in runtime/kit_readers.py. Without it Kit falls back to its stdlib
+# reader, and `adventure prepare` returns `layout_reader` with the install command.
+# Install: python3 -m pip install -r requirements.txt
 pdfplumber>=0.10
 # Optional. Typo repair before Kit reads what the player is trying to do (runtime/kit_lexicon.py):
 # pyspellchecker (MIT) knows real English words, rapidfuzz (MIT) measures typo distance. Without them

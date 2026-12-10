@@ -481,6 +481,22 @@ def available_readers():
     return [r.name for r in READERS if r.available()]
 
 
+def install_hint():
+    """None when the layout reader is installed. Otherwise what the host runs so published PDFs
+    (two columns, boxed read-aloud, sidebars) are read in order: the stdlib fallback reads
+    such books badly, so a host should install it before preparing a PDF."""
+    if available_readers():
+        return None
+    import sys
+    from pathlib import Path
+    requirements = Path(__file__).resolve().parents[1] / 'requirements.txt'
+    return {'missing': 'pdfplumber',
+            'install_command': '"%s" -m pip install -r "%s"' % (sys.executable, requirements),
+            'why': 'This PDF was read without the layout reader. Published books (two columns, '
+                   'boxed read-aloud, sidebars) need it. Install it, then run prepare again: '
+                   'the book is read fresh.'}
+
+
 def read_with_readers(path, max_pages=None, names=None):
     """``(text, name)`` from the first registered reader that yields usable text, else
     ``(None, None)``. A reader that raises is skipped (the caller's fallback runs)."""
