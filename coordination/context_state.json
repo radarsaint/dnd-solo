@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 113,
+  "state_revision": 114,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "54c302020f1e0d1b17ea50ef708f6cbd881a0c5c",
+    "last_semantic_commit": "959b3f947265f829b2348091dc43158e0f9d84d9",
     "last_reviewed_on": "2026-12-10"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "54c302020f1e0d1b17ea50ef708f6cbd881a0c5c",
+      "radarsaint/dnd-solo": "959b3f947265f829b2348091dc43158e0f9d84d9",
       "radarsaint/bfdm-corpus": "667a8d21616abb156e0cc78f1f572ac2a22debaa"
     },
     "context_inbox": {
@@ -25,9 +25,9 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-10",
-    "scope": "Triggered by dnd-solo PR #285 merge (Kit's go says where the PC stops: into puts him inside, merge commit e43bed2515cc65ca975326f0efe3e692ddeb7116 / main tip ab516e72cd4df202e0edd26094c17f2e2c19d3dc). No new #115 comments beyond 6598407850. BFDM main unchanged.",
-    "result": "Narrow accept #285: go takes into:true when Kit's words put the PC inside; engine enforces open non-secret way past threshold into starting area, else doorstep stands. Brain updated. No change to North Star or KRABS. No unresolved semantic contradiction.",
-    "resulting_brain_commit": "54c302020f1e0d1b17ea50ef708f6cbd881a0c5c",
+    "scope": "Triggered by dnd-solo PR #286 merge (Kit reads the blow: a called roll is answered with the call in view, merge commit f917e7f3f554241bbae475f194f68b9ce8c8902e / main tip ced0c415cf339edb2b942d045e18f588bb3dfd2c). No new #115 comments beyond 6598407850. BFDM main unchanged.",
+    "result": "Narrow accept #286: called attack roll is recorded as refused attempt so Kit's packet shows the call and she declares the blow in combat_acts (weapon and target as meant); engine checks her call. Removes _called_weapon and BODY_BLOW. Travellers without fight place not offered as targets. Supersedes non-working live half of #284. Brain updated. No change to North Star or KRABS. No unresolved semantic contradiction.",
+    "resulting_brain_commit": "959b3f947265f829b2348091dc43158e0f9d84d9",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
