@@ -50,6 +50,8 @@ New fields:
 | `check` | any non-combat turn | `{"skill", "target": <present actor/feature id or none>, "roll": <player's stated roll, verbatim, or null>}` | `kit_rolls.stated_skill` routing; a missing roll is a `roll_call` |
 | `talk` | an actor is present | `{"to": <present actor id or none>}` | the `addressed` / `ADDRESS_WORDS` read |
 
+Each field also takes `"ask"` (see below).
+
 `roll_call` (Kit calls a skill on a target) already exists. The gap is resolution by skill:
 Animal Handling on a creature resolves like Persuasion on a person, against the creature's
 flat number, and moves its attitude.
@@ -58,6 +60,22 @@ flat number, and moves its attitude.
 hostile starts combat, so a fight is the player's choice and never a property of the room.
 
 Anything else, no field: Kit narrates and nothing in state changes. "You do that." goes away.
+
+## When Kit isn't sure, she asks
+
+Some fuzz is real ambiguity, not a parsing gap, and a DM settles it by asking: "Up the trail,
+or back toward town?", "Calm it, or grab it?" Any offered field may be answered with `ask`
+instead of a declaration. Kit then puts the question in `ask_player`, the existing key, which
+already commits nothing. The player's reply is the next turn, read against the same offer.
+
+- Kit asks only when the answer would change the outcome and neither the situation nor the
+  player settles it. She doesn't ask what is obvious, and never asks just to confirm. A DM
+  who asks too often is a nudge machine too.
+- This replaces the engine's dead ends. "This physical action needs a ruling beyond the test
+  slice" becomes either Kit's ruling or Kit's question, never a refusal the player has to work
+  around.
+- The eval set scores this too: asking on a line that was clear counts as a miss, as does
+  guessing on a line that wasn't.
 
 ## What stays deterministic
 
