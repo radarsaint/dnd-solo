@@ -6,8 +6,10 @@ This is the durable product rationale, not mandatory startup reading. Current de
 
 **Status:** canonical on `dnd-solo/main` after Brendon-approved merges of #113 and #117 on 2026-10-08.
 **Canonical location:** `radarsaint/dnd-solo/docs/PROJECT_UNDERSTANDING.md`
-**Last substantive refresh:** 2026-12-10 (dnd-solo #281 Kit declares with_party; prior #279 Kit declares go)
-**Context reviewed against:** `dnd-solo/main @ 8ca44d55987f710947f1eb1b58a141caa81697b0`; `bfdm-corpus/main @ 667a8d21616abb156e0cc78f1f572ac2a22debaa`
+**Last substantive refresh:** 2026-12-10 (dnd-solo #280 Kit tells the roll, rulings and in-scene speech; prior #281 Kit declares with_party)
+**Context reviewed against:** `dnd-solo/main @ b7d9d61f70ff66875dd4a17517a82ea8c980f275`; `bfdm-corpus/main @ 667a8d21616abb156e0cc78f1f572ac2a22debaa`
+
+**2026-12-10 Kit tells the roll, rulings and in-scene speech (merged #280 / b7d9d61f70ff66875dd4a17517a82ea8c980f275):** When Kit calls a check, roll_call.outcomes supplies her own one-line pass and fail narration. The roll settles in one light commit with no model call; the player hears Kit's line (secrecy checks apply) instead of an engine line. A kit_ruling turn is Kit's; the engine prompt is no longer printed above her narration. Quoted speech is in the scene: words in quotation marks skip knowledge lookup and rules-question routes so present NPCs hear and can answer. Advances the direction that the text Kit generates is the game; the engine is her memory and her floor. No change to North Star or KRABS.
 
 **2026-12-10 Kit declares with_party (merged #281 / 8ca44d55987f710947f1eb1b58a141caa81697b0):** Kit can declare `with_party: {joins: [...], leaves: [...]}` so narration of attachment or departure sticks. A joiner must be here, seen and alive; a leaver must be travelling. Followers move with the PC through exits into the next room (and back), remain present and seen, and their card (name, stats, wants, knowledge) is merged into each room's source so the brief and other readers know them. The room left keeps no twin. A leaver stays where they left; if the book does not have them, the card stays tied to that room so a revisit still knows them. Campaign save does not yet carry travellers; resume should rebuild from the book rather than the player's save. Narrow accept of structured declaration making Kit's words stick for party members. Other movement and continuity aspects remain open. No change to North Star or KRABS.
 
