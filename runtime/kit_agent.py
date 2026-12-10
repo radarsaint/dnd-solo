@@ -46,6 +46,7 @@ urllib = _LazyUrllib()
 from . import _lazy
 from . import state_context
 from . import kit_attitude
+from . import kit_with_party
 from . import kit_brief
 from . import kit_reactions
 from . import kit_save
@@ -3470,6 +3471,8 @@ PLAN_SCHEMA = {
         'salience': kit_agenda.SALIENCE_SCHEMA,
         # A roll called with advantage/disadvantage cites a condition true right now.
         'roll_call': kit_agenda.ROLL_CALL_SCHEMA,
+        # Someone present joins the PC and travels on, or leaves (runtime/kit_with_party.py).
+        'with_party': kit_with_party.SCHEMA,
         # What the PC holds, wears, and has running now, when the situation or the
         # player's words change it. The player's declared state wins.
         'pc_state': kit_agenda.PC_STATE_SCHEMA,
@@ -3514,7 +3517,7 @@ PLAN_SCHEMA = {
 API_PLAN_SCHEMA = json.loads(json.dumps(PLAN_SCHEMA))
 OPTIONAL_PLAN_KEYS = ('claims', 'agenda', 'salience', 'roll_call', 'pc_state', 'pc_oddity', 'ask_player', 'risk_confirm', 'plan',
                       'open_threads', 'observed_event', 'detail', 'reveal_entry', 'player_move', 'world_response',
-                      'module_ending') + tuple(kit_acts.SCHEMAS)  # the engine fills these when left out (PR3 a, c)
+                      'module_ending', 'with_party') + tuple(kit_acts.SCHEMAS)  # the engine fills these when left out (PR3 a, c)
 # Strict mode cannot leave an object out, so the chat-only paths (a PC state change, an
 # oddity reaction, a question to the player) are not offered to the API model at all.
 CHAT_ONLY_PLAN_KEYS = ('pc_state', 'pc_oddity', 'ask_player', 'risk_confirm', 'plan', 'open_threads', 'reveal_entry',
@@ -4090,7 +4093,9 @@ PRIVATE_INSTRUCTIONS = (
     'or disadvantage needs a reason true now (held, equipped, active, or a position); owning is '
     'not holding. Record it in roll_call; the performance names the mode and the cause ref. '
     'Calling for a roll, set roll_call (target: who or what, or none); the player\u2019s bare roll '
-    'next turn answers it.'
+    'next turn answers it. When someone here joins the PC and goes where the PC goes (a creature '
+    'that follows, a guide who comes along) or stops travelling with them, set with_party '
+    '{"joins": [actor ids]} or {"leaves": [...]}, so your words stick.'
 )
 
 PUBLIC_INSTRUCTIONS = (
@@ -4535,6 +4540,9 @@ def check_plan(plan, episodes, public_event, action_kind=None, candidates=None, 
         if plan.get('module_ending'):
             from . import kit_module_map
             kit_module_map.check_module_ending(plan['module_ending'], source or {}, state or {})
+    with part('decision.with_party'):
+        if plan.get('with_party'):
+            kit_with_party.check(plan['with_party'], source or {}, state or {})
     with part('decision.roll_call'):
         if plan.get('roll_call'):
             # A state the player declares this turn counts for this turn's roll.
@@ -5274,6 +5282,9 @@ def turn_events(runtime, body, plan, turn_id, record=None):
         events.append(kit_interstitial.risk_event(plan['risk_confirm'], turn_id))
     if plan.get('open_threads'):
         events.append(kit_threads.event(plan['open_threads'], turn_id, runtime.load()[1].get('area')))
+    party = kit_with_party.event(plan.get('with_party'), runtime.source(), runtime.load()[1], turn_id)
+    if party:
+        events.append(party)
     pending = kit_agenda.pending_check_event(plan.get('roll_call'), turn_id) if plan.get('roll_call') else None
     if pending and pending.get('check') and body.get('action'):
         # The line the check answers, so a knowledge roll can resolve into what the PC recalls.

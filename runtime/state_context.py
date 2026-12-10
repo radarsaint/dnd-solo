@@ -177,7 +177,9 @@ COMMIT_APPENDED_EVENTS = ('canon_entry', 'oracle_draw', 'claim_said', 'agenda_tu
                           # claim that reveals a way makes it known (E2): kit_claims.said_events.
                           'claim_learned', 'reveal_exit', 'reveal_fact',
                           # A Module Map ending that is Kit's call, declared in the decision.
-                          'module_ending')
+                          'module_ending',
+                          # Someone joins or leaves the party, declared in the decision.
+                          'with_party')
 # A turn whose decision asks the player a question resolves nothing: its only event is a
 # rhythm beat tagged 'asked' whose evidence is the question.
 ASKED_EVENT_PREFIX = 'Kit asks before resolving: '
@@ -519,6 +521,10 @@ class Runtime:
                     'Situation projection is stale; explicit source reconciliation required')
             saved = json.loads(snapshot[0])
             source = kit_situation.project(source, reading, admitted=kit_situation.admitted_actors(saved))
+        if snapshot:
+            # Whoever travels with the PC is known to every room it enters (runtime/kit_with_party.py).
+            from . import kit_with_party
+            source = kit_with_party.into_source(source, json.loads(snapshot[0]))
         return source
 
     def load(self):
@@ -1129,6 +1135,8 @@ class Runtime:
                 state.pop('standing_check', None)  # a new area ends a standing attempt
             if state['area'] not in state['visited']:
                 state['visited'].append(state['area'])
+            from . import kit_with_party
+            kit_with_party.follow_move(state)  # whoever travels with the PC comes along
             self._observe(state, source)
         elif kind == 'actor_status':
             earned = state.setdefault('room', {}).setdefault('earned_actors', [])
@@ -1614,6 +1622,9 @@ class Runtime:
             require(isinstance(spell, str) and 0 < len(spell) <= 40 and type(until) is int and until >= 0,
                     'spell_running needs a spell name and an until time')
             state.setdefault('spells_running', {})[spell.casefold()] = until
+        elif kind == 'with_party':
+            from . import kit_with_party
+            kit_with_party.apply(state, source, event)
         else:
             raise InvalidChange(f'Unsupported event: {kind}')
 
