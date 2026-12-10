@@ -2,12 +2,14 @@
 
 This is the durable product rationale, not mandatory startup reading. Current development starts in CONTRIBUTING.md; COORDINATION.md defines authority by domain. Current product status and useful next work are in PROJECT_CONTROL.md. Dated implementation and coordination changes are preserved in Git history and their merged PRs rather than repeated here as a second progress log.
 
-**December 2026 product state:** The whole-book rebuild (#223) connects host-authored Module Maps to existing world engines. First honest whole-adventure runs still failed; current open work includes remaining movement aspects (voluntary followers now travel via with_party declaration), narration/event consistency, dialogue, roll binding, clues (map prep notes missing learned_text; a found clue with learned_text on a hidden fact now records the player's words), clocks, truthful endings, cross-room NPC movement beyond voluntary travellers, and whole-adventure acceptance. Private DM checkpoints (#251) preserve world state for Module Map games.
+**December 2026 product state:** The whole-book rebuild (#223) connects host-authored Module Maps to existing world engines. First honest whole-adventure runs still failed; current open work includes remaining movement aspects (voluntary followers now travel via with_party declaration; go can declare into to pass a threshold), narration/event consistency, dialogue, roll binding, clues (map prep notes missing learned_text; a found clue with learned_text on a hidden fact now records the player's words), clocks, truthful endings, cross-room NPC movement beyond voluntary travellers, and whole-adventure acceptance. Private DM checkpoints (#251) preserve world state for Module Map games.
 
 **Status:** canonical on `dnd-solo/main` after Brendon-approved merges of #113 and #117 on 2026-10-08.
 **Canonical location:** `radarsaint/dnd-solo/docs/PROJECT_UNDERSTANDING.md`
-**Last substantive refresh:** 2026-12-10 (dnd-solo #283 clue fact carries learned_text; #284 unnamed blows miss party and rolls answer calls; prior #282 map prep notes)
-**Context reviewed against:** `dnd-solo/main @ cbd268e51afdfb4355bb2ea54db6facf3fd7eff1`; `bfdm-corpus/main @ 667a8d21616abb156e0cc78f1f572ac2a22debaa`
+**Last substantive refresh:** 2026-12-10 (dnd-solo #285 go into puts PC inside; prior #283/#284)
+**Context reviewed against:** `dnd-solo/main @ ab516e72cd4df202e0edd26094c17f2e2c19d3dc`; `bfdm-corpus/main @ 667a8d21616abb156e0cc78f1f572ac2a22debaa`
+
+**2026-12-10 Kit's go says where the PC stops: into puts him inside (merged #285 / e43bed2515cc65ca975326f0efe3e692ddeb7116):** `go` takes `into: true` when Kit's words put the PC inside the place reached. The engine checks it: `kit_rooms.inward` moves the PC past a threshold area only by an open, non-secret way into the room's starting area; otherwise the doorstep stands. Both paths carry it (exit replace or match). Arrival preview matches the commit. Without `into`, arrival stays at the threshold. Narrow accept; makes Kit's narration of entering stick when the way is open. No change to North Star or KRABS.
 
 **2026-12-10 found clue records player's words (merged #283 / c191c845950eacd44afa88f2c5df5f322673693c):** When a clue has learned_text and its rooted fact is hidden, the fact carries learned_text. Learning the clue therefore commits the player's words to known facts instead of the DM prose in truth. A visible read-aloud fact is left unchanged. Complements the #282 prep note. Narrow accept of consistent player-facing clue text. No change to North Star or KRABS.
 
