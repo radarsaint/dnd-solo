@@ -6501,6 +6501,11 @@ def _entering(source, body):
         _area_id(source, body.get('public_view')) in inside
 
 
+# Decision keys that are Kit's own call on the player's act: a check, a question back, who
+# travels, the PC's state, the world's answer.
+KITS_CALLS = ('roll_call', 'ask_player', 'with_party', 'pc_state', 'world_response')
+
+
 def mains_if_undeclared(body, plan):
     """#122: main's pending ruling for a message offered to Kit as combat_acts when her decision
     declares none: the key omitted, null or []. An omitted required key is no declaration, so it
@@ -6509,6 +6514,11 @@ def mains_if_undeclared(body, plan):
     field = 'go' if (offers.get('go') or {}).get('fallback') else 'combat_acts'
     fallback = (offers.get(field) or {}).get('fallback')
     if not fallback or not isinstance(plan, dict) or kit_acts.declared(plan, field) is not None:
+        return None
+    if field == 'go' and any(plan.get(key) for key in KITS_CALLS):
+        # The engine's fallback says the act needs the DM's call; Kit made it (a purchased-book
+        # playtest: "I feed it some dried meat", she declared the creature joins). Leaving go out
+        # only says the PC stays. Her call stands; the engine checks what she declared.
         return None
     exc = PendingRuling(fallback['message'], attempt=fallback['attempt'])
     if fallback.get('player_line'):
