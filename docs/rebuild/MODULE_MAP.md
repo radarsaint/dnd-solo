@@ -169,8 +169,18 @@ but no engine acts on it.
     "<id>": {"location", "people": ["<person>"], "awareness": "ambush|alert|unaware|asleep|parley",
              "trigger": {"on":"enter","src"} | {"on":"disturb","feature":Span,"nouns":[..],"src"} | {"on":"none"},
              "starts_combat": bool, "surprise"?: {"stealth": int|null} | {"dc": Dc}, "reveal"?: Text, "leader"?,
+             "check"?: {"skill", "dc": Dc},
              "on_combat_start"?: [{"kind":"warn_and_return","person","to":"<loc>","after_rounds","src"}]}
   },
+```
+
+An encounter is a moment with people in it, not a kind of scene. `starts_combat` is true only when the
+book's own text has them attack on their own (an ambush); any encounter becomes a fight when the player
+starts one. `check` is a roll the book asks for before the moment ("make a Perception check", with its
+stated DC, on an `enter` trigger): the roll resolves against that DC and the moment arrives either way.
+The room's read-aloud from the trigger's `src` sentence on is held until the trigger fires.
+
+```jsonc
   "clues": {
     "<id>": {"about": "<kind>:<thing>/<facet>", "truth": Sourced, "exposure": "hidden|perceivable|public",
              "found_at"?: [{"location", "how": "search|talk|recall|passive", "skills": [Skill], "dc"?: Dc, "words": [..]}],
@@ -211,7 +221,7 @@ roots to cite this room's facts, actors or claims.
 | `p.morale` | `combat.actors[key] = {...resolved stat line, retreat: {when: flees_when, toward: exit_to(morale.toward), exit: same, text: line}}`. Also `retreat_condition` = line. | Only for statted people. `exit_to(loc)` = the exit whose stub area `room_link` names `loc`. |
 | `encounters[e].leader` | `combat.leader`, `combat.underlings` | |
 | `connections[].guarded_by` | `actors[key].guards = [exit id]` | Needs stats (the loader refuses an unstatted guard) |
-| `encounters[e]` with `trigger.on != none` at `L` | `triggers[]: {id: e, on: {enter: "here"} or {disturb: fact(feature)}, actors, starts_combat, surprise, reveal: reveal.text}` | A Map encounter **replaces** any compiled trigger for the same actors. For a disturb trigger, the feature fact gets `handling.nouns` ∪ `nouns`. Never `_deferred`. `surprise.dc` uses `dc.value`. |
+| `encounters[e]` with `trigger.on != none` at `L` | `triggers[]: {id: e, on: {enter: "here"} or {disturb: fact(feature)}, actors, starts_combat, surprise, reveal: reveal.text, check?: {skill, dc: dc.value}, reveals: [read-aloud facts from src on]}` | A Map encounter **replaces** any compiled trigger for the same actors. For a disturb trigger, the feature fact gets `handling.nouns` ∪ `nouns`. Never `_deferred`. `surprise.dc` uses `dc.value`. |
 | `encounters[e].on_combat_start` | `_timed_procedures[]: {id: e_n, kind: warn_and_return, actor: first key of person, destination_unit: "book", destination_room: "adv-<sha8>-<slug(to)>", after_rounds, evidence: {unit: "book", offset, quote}}` | The runner must be in the encounter, so the fight includes them (`kit_timed_procedures.start` requires it). |
 | `clues[c]` that has a `found_at` at `L`, **or** whose knower is at `L` | `claims[c]: {about, truth: truth.text, source: "adventure", exposure, roots, fact?, holders?, pc_check, pc_checks?, pc_access, dc?, concealer?, conceal_skill?, subject_words, learned_text?, fingerprint?, reveals_exit?}` | Found here: `fact` = fact(truth.src), and `pc_check(s)` / `subject_words` / `dc` come from that `found_at`. `pc_access` = `passive` if how is `passive`, else `roll`. Known here but found elsewhere: no `fact` (so it shows in every area of the room), `pc_check: insight`, `pc_access: roll`. `roots` = [fact] + holder keys. `holders` = knowers at `L` → band. `concealed_by` at `L` gives `concealer`/`conceal_skill` (DC = their flat 10 + skill). `reveals_connection` from `L` gives `reveals_exit: exit_to(to)` (inert until E2). |
 | hidden clues' `guard_words` | `leak_phrases.phrases` | |

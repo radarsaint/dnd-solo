@@ -150,7 +150,9 @@ def combat_view(state):
 # quiet DC adjustment for creative use of the scene (Brendon: about -2) with its reason. Not
 # applied anywhere yet.
 PENDING_CHECK_OPTIONAL = {'exit', 'dc_adjust', 'reason', 'threshold', 'held', 'dc', 'action', 'notice_trigger', 'asked',
-                          'open_ask'}
+                          'open_ask', 'check_trigger'}
+# ``check_trigger``: the room trigger whose moment the book asks a check before (runtime/kit_triggers.py
+# ``check``); the roll resolves against the book's DC, then the trigger fires either way.
 # ``action``: the act a check the engine itself called waits on (the act needs the PC's roll and
 # the engine never rolls for them); the player's roll resolves it (LET_IT_RIDE.md).
 # A standing check (Let It Ride): an established result that holds while the PC keeps at the same
@@ -1327,6 +1329,10 @@ class Runtime:
                                         check['notice_trigger'] in {
                                             trig.get('id') for trig in (source.get('triggers') or ())
                                             if isinstance(trig, dict) and trig.get('notice') is True})) and
+                                      ('check_trigger' not in check or
+                                       check['check_trigger'] in {
+                                           trig.get('id') for trig in (source.get('triggers') or ())
+                                           if isinstance(trig, dict) and isinstance(trig.get('check'), dict)}) and
                                       pc_sheet.SKILLS.get(check['skill']) == check['ability'] and
                                       isinstance(check['target'], str) and isinstance(check['called_turn'], str)),
                     'pending_check is {skill, ability, target, called_turn[, exit, threshold, held, dc, dc_adjust, reason, action, asked, open_ask]} or None')

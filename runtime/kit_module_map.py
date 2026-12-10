@@ -708,6 +708,8 @@ class Projector:
                 trigger['surprise'] = {'dc': s['dc']['value']} if 'dc' in s else {'stealth': s['stealth']}
             if enc.get('reveal'):
                 trigger['reveal'] = enc['reveal']['text']
+            if enc.get('check'):
+                trigger['check'] = {'skill': enc['check']['skill'], 'dc': enc['check']['dc']['value']}
             triggers.append(trigger)
             for n, proc in enumerate(enc.get('on_combat_start') or (), 1):
                 procs.append({'id': '%s_%d' % (eid, n), 'kind': 'warn_and_return', 'actor': bound[proc['person']][0],

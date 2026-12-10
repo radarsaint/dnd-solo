@@ -32,12 +32,12 @@ scene_discernment and the bridge's speakers all skip them).
 import hashlib
 import re
 
-from . import kit_rolls
+from . import kit_rolls, pc_sheet
 from .state_context import require, reveal_actor, unperceived
 
 KINDS = ('disturb', 'enter')
 FEATURE_KINDS = ('move_feature', 'inspect_feature', 'enter_feature')
-FIELDS = {'id', 'on', 'starts_combat', 'actors', 'surprise', 'reveal', 'notice', 'reveals'}
+FIELDS = {'id', 'on', 'starts_combat', 'actors', 'surprise', 'reveal', 'notice', 'reveals', 'check'}
 
 
 def compile_triggers(source):
@@ -83,6 +83,11 @@ def compile_triggers(source):
         require(isinstance(reveals, list) and all(
             isinstance(key, str) and isinstance((source.get('facts') or {}).get(key), dict) for key in reveals),
             f'trigger {tid}: reveals lists the room facts it shows when it fires')
+        check = trigger.get('check')
+        require(check is None or (isinstance(check, dict) and set(check) == {'skill', 'dc'} and
+                                  check['skill'] in pc_sheet.SKILLS and type(check['dc']) is int and
+                                  1 <= check['dc'] <= 40),
+                f'trigger {tid}: check is {{"skill": <skill>, "dc": n}}, the roll the book asks before it fires')
     return triggers
 
 
@@ -265,6 +270,32 @@ def entered(source, state, result):
         kind, target = next(iter(trigger['on'].items()))
         if kind == 'enter' and target == here:
             return trigger, here
+    return None
+
+
+def book_check(source, state):
+    """The pending ``enter`` trigger here whose moment the book asks a check before, or None."""
+    here = state.get('area')
+    for trigger in pending(source, state):
+        if isinstance(trigger.get('check'), dict) and not trigger.get('_deferred') and \
+                next(iter(trigger['on'].items())) == ('enter', here):
+            return trigger
+    return None
+
+
+def check_roll(action, skill):
+    """The total a message gives for the book's check: a bare number ("14", "I got a 14"), a roll
+    labelled with the skill, or a lone unlabelled roll. None when it gives none."""
+    text = str(action or '').strip()
+    bare = re.fullmatch(r'(?:i\s+)?(?:rolled|roll|got)?\s*(?:an?\s+)?(\d{1,2})\s*[.!]?', text, re.I)
+    if bare:
+        return int(bare.group(1))
+    stated = [roll for roll in kit_rolls.rolls(text) if roll.label in (None, skill)]
+    labelled = [roll for roll in stated if roll.label == skill]
+    if labelled:
+        return labelled[0].total
+    if len(stated) == 1 and len(text.split()) <= 6:
+        return stated[0].total
     return None
 
 

@@ -1220,6 +1220,14 @@ class RoomAdjudicator:
         return result
 
     def _resolve_open(self, action, revision, state, addressed, choice):
+        book = kit_triggers.book_check(self.source or {}, state) if not is_ooc(action) else None
+        if book and not state.get('pending_check'):
+            total = kit_triggers.check_roll(action, book['check']['skill'])
+            if total is not None:
+                # The book asked for this roll before its moment ("tell me the total"): the
+                # number answers it, even before the engine has called it.
+                return self._book_check_outcome(Resolution('observe', '', []), book, state.get('area'),
+                                                total, action, revision, state)
         try:
             try:
                 result = self._resolve(action, revision, state, addressed)
@@ -1325,7 +1333,9 @@ class RoomAdjudicator:
             # handles (runtime/kit_acts.py), resolved at commit by declared_handling.
             # No trigger in this scene: a look does not invent a fight.
             fired = kit_triggers.entered(self.source, state, result)
-            if fired:
+            if fired and isinstance(fired[0].get('check'), dict) and not state.get('pending_check'):
+                result = self._call_book_check(result, fired[0], action, revision)
+            elif fired:
                 result = self._spring(result, *fired, action, revision, state)
         if result.kind != 'exit' and choice is None:
             result = self._also_named_move(result, action, state)
@@ -2015,6 +2025,34 @@ class RoomAdjudicator:
         events = [e for e in result.events if e.get('type') not in ('combat_state', 'scene_state')] + fight.events()
         return dataclasses.replace(result, kind='combat_round', events=events,
                                    public_event=f'{result.public_event} {fight.public()}'.strip())
+
+    def _call_book_check(self, result, trigger, action, revision):
+        """The book asks a check before this trigger's moment: call it, bound to the trigger."""
+        skill, dc = trigger['check']['skill'], trigger['check']['dc']
+        check = {'skill': skill, 'ability': pc_sheet.SKILLS[skill], 'target': 'none',
+                 'called_turn': f'revision {revision}', 'check_trigger': trigger['id'], 'dc': dc}
+        events = list(result.events) + [
+            {'type': 'beat', 'tags': ['check_called'],
+             'evidence': f'Player declared: {(action or "")[:300]}. The book asks for a {skill} check '
+                         f'before {trigger["id"]}.'},
+            {'type': 'pending_check', 'check': check,
+             'evidence': f'{skill.replace("_", " ").title()}, as the book asks, before {trigger["id"]}.'}]
+        public = (result.public_event + ' Roll %s.' % skill.replace('_', ' ').title()).strip()
+        return Resolution('check_called', public, events)
+
+    def _book_check_outcome(self, result, trigger, area, total, action, revision, state, clear=None):
+        """Resolve the book's check against its DC, then the trigger fires either way: the moment
+        arrives; the roll decides how the PC meets it."""
+        skill, dc = trigger['check']['skill'], trigger['check']['dc']
+        passed = kit_rolls.meets_or_beats(total, dc)
+        label = skill.replace('_', ' ').title()
+        beat = {'type': 'beat', 'tags': ['check_resolved', 'success' if passed else 'failure'],
+                'evidence': f'Player declared: {(action or "")[:300]}. The book asks for {label} DC {dc} before '
+                            f'{trigger["id"]}: {total}, {"success" if passed else "failure"}.'}
+        events = list(result.events) + [beat] + ([clear] if clear else [])
+        public = (result.public_event + f' {label} {total}: {"success" if passed else "failure"}.').strip()
+        calm = {k: v for k, v in state.items() if k != 'pending_check'}
+        return self._spring(Resolution('observe', public, events), trigger, area, action, revision, calm)
 
     def _spring(self, result, trigger, area, action, revision, state, surprise_override=None):
         """A room trigger fires on this resolution (runtime/kit_triggers.py): its hidden actors
@@ -2854,6 +2892,12 @@ class RoomAdjudicator:
         clear = {'type': 'pending_check', 'check': None,
                  'evidence': f'The {skill} check called on turn {pending["called_turn"]} is rolled.'}
         target, area = pending['target'], state.get('area')
+        if pending.get('check_trigger'):
+            trigger = next((t for t in (self.source or {}).get('triggers') or ()
+                            if t.get('id') == pending['check_trigger']), None)
+            if trigger is not None:
+                return self._book_check_outcome(Resolution('observe', '', []), trigger, area, total,
+                                                action, revision, state, clear)
         if pending.get('exit'):
             return self._resolve_held_exit(pending, roll_text, revision, state)
         if pending.get('action') and (self.source or {}).get('_opening_verified') and \
