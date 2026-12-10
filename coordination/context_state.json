@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 108,
+  "state_revision": 109,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "18d8cb3d73ad7abc0a2f0e5b3ef9ade9c08150c7",
+    "last_semantic_commit": "9f1213cb093e77c773bb49f16808dc96e481d111",
     "last_reviewed_on": "2026-12-10"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "18d8cb3d73ad7abc0a2f0e5b3ef9ade9c08150c7",
+      "radarsaint/dnd-solo": "9f1213cb093e77c773bb49f16808dc96e481d111",
       "radarsaint/bfdm-corpus": "667a8d21616abb156e0cc78f1f572ac2a22debaa"
     },
     "context_inbox": {
@@ -25,9 +25,9 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-10",
-    "scope": "Triggered by dnd-solo PR #279 merge (Kit declares go: a move is a turn, not a refusal, merge commit a89b81cd5dee213cdc0176127d8a906a0d43fd4f). Reviewed live main after previous checkpoint c204409c. No new #115 comments beyond 6598407850.",
-    "result": "Narrow accept: Kit can now declare go: {exit, how} for known exits out of combat. Standing offer; engine resolves on pre-turn state. Pending-ruling lines with a way out become turns offering go (fallback to original refusal). Declared go commits one move. Reduces false refusals on ordinary travel. Brain updated. No change to North Star or KRABS. No unresolved semantic contradiction.",
-    "resulting_brain_commit": "18d8cb3d73ad7abc0a2f0e5b3ef9ade9c08150c7",
+    "scope": "Triggered by dnd-solo PR #281 merge (Who travels with the party: Kit declares with_party, merge commit 8ca44d55987f710947f1eb1b58a141caa81697b0). Reviewed live main after previous checkpoint 18d8cb3d. No new #115 comments beyond 6598407850.",
+    "result": "Narrow accept: Kit can now declare with_party: {joins, leaves} so narration of attachment or departure sticks. Joiners must be here/seen/alive; leavers travelling. Followers travel with the PC, present and seen in subsequent rooms, cards merged into room source. Room left keeps no twin. Leaver stays; card retained if book lacks them. Campaign save does not yet carry travellers (resume rebuild from book). Addresses part of cross-room movement for voluntary followers. Brain updated. No change to North Star or KRABS. No unresolved semantic contradiction.",
+    "resulting_brain_commit": "9f1213cb093e77c773bb49f16808dc96e481d111",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
@@ -39,7 +39,7 @@
     "October #115 comment 6266120288 records accepted user ruling requirements. Current sheet intake identifies unsourced proficiencies, asks once without auto-ruling, and preserves settled proficiency sources; exact no-slot/upcast and equipment misuse/negotiated ruling behavior still requires targeted comparison. Do not treat the dated draft status as current.",
     "Whole-book ingestion and Module Map preparation are implemented (#223); actual Mad Mage and other complete-adventure play remain unverified, not blocked solely by absence of preauthored room files.",
     "Goldscale versus older in-play pricing formula discrepancy remains a product question until evidence or director decision resolves it.",
-    "Private DM checkpoints for Module Map host continuity are implemented (#251); honest complete-adventure acceptance, cross-room NPC movement and some continuity aspects remain open after #223; follow PROJECT_CONTROL.md and actual play evidence."
+    "Private DM checkpoints for Module Map host continuity are implemented (#251); honest complete-adventure acceptance, some cross-room NPC movement beyond voluntary travellers, and some continuity aspects remain open after #223; follow PROJECT_CONTROL.md and actual play evidence. Campaign save does not yet carry with_party travellers."
   ],
   "needs_review": [
     "October combat and ruling requirements have been reclassified against current source, but exact product equivalence and independent play evidence remain open. No automatic cursor advance from this maintenance patch."
