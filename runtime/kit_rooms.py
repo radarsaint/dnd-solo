@@ -53,7 +53,8 @@ SESSION_KEYS = ('schema_version', 'kit', 'player_character', 'player_sheet', 'pc
                 'elapsed_seconds', 'rooms', 'carried', 'scene_id', 'scenes_closed', 'memory_trimmed',
                 'pc_conditions', 'pc_condition_terms', 'campaign_log', 'pc_resources',
                 'sheet_import', 'long_rests', 'party', 'places', 'source_warnings',
-                'book')  # book: a Module Map book's session-wide state (runtime/kit_module_map.py, E1)
+                'book',  # book: a Module Map book's session-wide state (runtime/kit_module_map.py, E1)
+                'with_party', 'party_stayed')  # who travels with the PC (runtime/kit_with_party.py)
 
 
 class RoomMountError(InvalidChange):
@@ -649,6 +650,8 @@ def mounted_state(old_source, state, new_source, area, ref):
     rooms = copy.deepcopy(state.get('rooms') or {})
     left = {key: copy.deepcopy(value) for key, value in state.items() if key not in SESSION_KEYS}
     left['room'] = dict(left.get('room') or initial_room(old_source), folded=totals)
+    from . import kit_with_party
+    kit_with_party.leave_room(left, state)  # travellers are not left behind in the room left
     rooms[old_source.get('id')] = {'resolution': resolution(old_source, state), 'state': left}
     new = {key: copy.deepcopy(value) for key, value in state.items() if key in SESSION_KEYS}
     # Kit's private memory of a room stays with the room (its secrets are guarded only by its
@@ -689,6 +692,7 @@ def mounted_state(old_source, state, new_source, area, ref):
     new['area'] = area
     kit_scenes.enter_place(new, new_source.get('id'), bool(new_source.get('_repeatable')))
     kit_scenes.apply_actors(new, new_source)
+    kit_with_party.arrive(new, area)  # whoever travels with the PC is here
     new['room'] = {k: v for k, v in (new.get('room') or {}).items() if k != 'came_by'}  # came from another room
     if area not in new['visited']:
         new['visited'].append(area)
