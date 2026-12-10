@@ -35,8 +35,11 @@ Every field follows the `kit_acts` pattern unchanged:
 
 - **Offer** (`body['acts'][field]`, at prepare): what may be declared this turn, as ids, plus
   an optional router `hint`. A hint never fires anything by itself.
-- **Declaration** (`plan[field]`): Kit's call. When a field is offered she must answer it, a
-  declaration or `none`. She cannot narrate the thing happening and leave the field out.
+- **Declaration** (`plan[field]`): Kit's call, a declaration or `none`. A field may be left
+  out, as `combat_acts` may (#122): then the engine's own read stands, and where that read was a
+  refusal, the refusal is main's, word for word, at complete (`mains_if_undeclared`). Kit must
+  not narrate the move happening and leave the field out; the commit checks that narration and
+  state agree.
 - **Check**: validated against the offer. A bad id is an `InvalidChange` Kit can fix.
 - **Resolution**: on the state before this turn, replacing the router's read (as
   `combat_acts` does at `_declare_existing`). The engine's outcome is appended as a
@@ -56,26 +59,40 @@ Each field also takes `"ask"` (see below).
 Animal Handling on a creature resolves like Persuasion on a person, against the creature's
 flat number, and moves its attitude.
 
-`combat_acts` remains how a fight starts. An attack declared on a creature that isn't
-hostile starts combat, so a fight is the player's choice and never a property of the room.
+A fight is the player's choice, never a property of the room. Today `combat_acts` is offered
+only once a fight is `awaiting_initiative` or `running` (`kit_combat_acts.offer`), so starting
+one still depends on the English read in `kit_agent._resolve_physical` (Codex review on this
+PR). That is part of this work: out of a fight, with a creature present, the turn offers
+`combat_acts` too, and an attack Kit declares on a creature that isn't hostile starts the fight
+and rolls initiative. Talking to it, calming it, sneaking past it or leaving stay open on the
+same turn; none of them is a combat act.
 
 Anything else, no field: Kit narrates and nothing in state changes. "You do that." goes away.
 
-## When Kit isn't sure, she asks
+## Kit asks: to clear up a move, and to invite play
 
-Some fuzz is real ambiguity, not a parsing gap, and a DM settles it by asking: "Up the trail,
-or back toward town?", "Calm it, or grab it?" Any offered field may be answered with `ask`
-instead of a declaration. Kit then puts the question in `ask_player`, the existing key, which
-already commits nothing. The player's reply is the next turn, read against the same offer.
+A DM's questions do two jobs (Brendon, 2026-12-09: "asking helps with rp. its a good habit to
+have as a dm. not just for clarification, but for participation encouragement. its not
+precisely a tennis match where player plays and kit resolves."). Exploration is a pillar of
+play, not filler between fights.
 
-- Kit asks only when the answer would change the outcome and neither the situation nor the
-  player settles it. She doesn't ask what is obvious, and never asks just to confirm. A DM
-  who asks too often is a nudge machine too.
-- This replaces the engine's dead ends. "This physical action needs a ruling beyond the test
-  slice" becomes either Kit's ruling or Kit's question, never a refusal the player has to work
-  around.
-- The eval set scores this too: asking on a line that was clear counts as a miss, as does
-  guessing on a line that wasn't.
+- **Clarification.** Some fuzz is real ambiguity, not a parsing gap: "Up the trail, or back
+  toward town?", "Calm it, or grab it?" Kit asks when the answer would change the outcome and
+  neither the situation nor the player settles it.
+- **Participation.** "How do you calm it?", "What does Nik look for first?", "What does your
+  character make of the carvings?" These invite roleplay and exploration. They are craft, used
+  with judgment and pacing, not a failure to resolve.
+
+Any offered field may be answered with `ask` instead of a declaration. Kit puts the question in
+`ask_player`, the existing key, which commits nothing. The player's reply is the next turn,
+read against the same offer.
+
+This replaces the engine's dead ends. "This physical action needs a ruling beyond the test
+slice" becomes Kit's ruling or Kit's question, never a refusal the player has to work around.
+
+The eval set does not score a question as a miss. It scores what the question does: a
+clarifying ask on a line that was clear is a miss, and so is a guess on a line that wasn't; a
+participation ask is judged on whether it opens play.
 
 ## What stays deterministic
 
