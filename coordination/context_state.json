@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 106,
+  "state_revision": 107,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "c8710a8237558bcc0566b73845fad03ce89e7d48",
+    "last_semantic_commit": "93caa8b5bb2d36741ae5cc45bf9db90f1d976d35",
     "last_reviewed_on": "2026-12-10"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "dc2960cf8522cad12edd3c29b58f315e7deb0ebb",
+      "radarsaint/dnd-solo": "c204409cff1012bcf4f7ac987badbb96b9d430f9",
       "radarsaint/bfdm-corpus": "667a8d21616abb156e0cc78f1f572ac2a22debaa"
     },
     "context_inbox": {
@@ -25,9 +25,9 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-10",
-    "scope": "Triggered by dnd-solo PR #272 merge (Crossing a Map way: Kit reads the room ahead, and a check called on the way in survives, merge commit dc2960cf8522cad12edd3c29b58f315e7deb0ebb). Reviewed live main after previous checkpoint 218ede34. No new #115 comments beyond 6598407850.",
-    "result": "Narrow accept: On Module Map crossing turns, arrival_preview ensures Kit's private context, roll targets, guards, and room-scoped packet read the room ahead. Checks called on the crossing turn move with the PC. Fixes context leak and PendingRuling on surviving rolls. Arrival remains doorstep. Brain updated with note and reviewed SHA. No change to North Star, KRABS, or other durable model. No unresolved semantic contradiction.",
-    "resulting_brain_commit": "c8710a8237558bcc0566b73845fad03ce89e7d48",
+    "scope": "Triggered by dnd-solo PR #273 merge (Read a purchased PDF by its own typesetting; run its fights, merge commit 59fb66fe8ae39174c9f5ab8ee20a571c545e79ee). Reviewed live main after previous checkpoint dc2960cf. No new #115 comments beyond 6598407850.",
+    "result": "Narrow accept: Layout reader now learns the purchased book's typesetting conventions for body, headings, running heads/footers, and read-aloud boxes from the author's own cues. Skips guessers when boxes are marked. Improves dice-only stat block parsing and bare initiative roll acceptance. Verified on official purchased adventure. Brain updated with note. No change to North Star or KRABS. No unresolved semantic contradiction.",
+    "resulting_brain_commit": "93caa8b5bb2d36741ae5cc45bf9db90f1d976d35",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
