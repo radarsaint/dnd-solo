@@ -85,6 +85,23 @@ class DeclaredPendingRulingCommitsNothing(unittest.TestCase):
             arena.runtime.pending_kit_turn('t')
 
 
+class TheCallReachesKit(unittest.TestCase):
+    """A purchased-book playtest, live: other turns were prepared and still waiting (#150: they stay
+    current), then Kit declared a blow with no roll. The call was queued behind them, so the bare
+    roll that answered it was read without the call in view. A queued attempt is shown too."""
+
+    def test_with_other_turns_waiting_the_call_is_in_kits_view(self):
+        arena = kiln(self, warlock(hp=60, gear=['dagger']))
+        bridge = KitChatBridge(arena.runtime, arena.adjudicator)
+        bridge.prepare('Dagger at the imp.', 'a', one_pass=True)
+        bridge.prepare('I look around.', 'b', one_pass=True)  # a stays current (#150)
+        packet = bridge.prepare('Dagger at the imp.', 'c', one_pass=True)
+        with self.assertRaises(PendingRuling):
+            bridge.complete('c', {'decision': plan_for(packet, combat_acts=NO_ROLL), **SPOKEN})
+        answer = bridge.prepare('15 to hit, 3 damage.', 'd', one_pass=True)
+        self.assertIn('Roll the attack', json.dumps(answer['input']['private']))
+
+
 class OmittedIsUndeclared(unittest.TestCase):
     def test_an_omitted_required_key_is_mains_pending_ruling(self):
         arena, bridge, packet = offered(self)

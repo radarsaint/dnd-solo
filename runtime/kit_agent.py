@@ -5848,7 +5848,9 @@ def prepare_inputs(runtime, revision, state, action, resolution, use_memory, one
         # Private: what Kit may declare this turn (handles...), validated against this offer.
         body['acts'] = resolution.offers
         planning_input['acts'] = kit_acts.model_view(resolution.offers)
-    attempts = state.get('refused_attempts', [])[-REFUSED_ATTEMPTS_SHOWN:]
+    # Queued ones too (#150: held while another prepared turn stays current): the player saw
+    # them, and a called roll's answer is read with the call in view.
+    attempts = (state.get('refused_attempts', []) + runtime.queued_attempts())[-REFUSED_ATTEMPTS_SHOWN:]
     if attempts:
         # Public: the player saw these pending rulings. Both stages may refer to them.
         body['refused_attempts'] = attempts
