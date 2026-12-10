@@ -2608,9 +2608,11 @@ class RoomAdjudicator:
         public, events = fight.resolve(act)
         if fight.needs_roll and not fight.reveals:
             # Nothing happened yet: the blow waits on its Avrae roll. The fight's start
-            # (initiative) waits with it, so no turn is committed.
+            # (initiative) waits with it, so no turn is committed. The call joins the public history
+            # (attempt): the roll that answers it is read by Kit, who sees what was called for and
+            # declares the blow (combat_acts) with the weapon and target the player meant.
             fight.fight = before
-            raise PendingRuling(f'{public.replace(" Roll initiative.", "")} No turn was committed.')
+            raise PendingRuling(f'{public.replace(" Roll initiative.", "")} No turn was committed.', attempt=True)
         if not public:
             return None
         return self._fight_resolution(fight, public, events, action, state)
@@ -5846,7 +5848,9 @@ def prepare_inputs(runtime, revision, state, action, resolution, use_memory, one
         # Private: what Kit may declare this turn (handles...), validated against this offer.
         body['acts'] = resolution.offers
         planning_input['acts'] = kit_acts.model_view(resolution.offers)
-    attempts = state.get('refused_attempts', [])[-REFUSED_ATTEMPTS_SHOWN:]
+    # Queued ones too (#150: held while another prepared turn stays current): the player saw
+    # them, and a called roll's answer is read with the call in view.
+    attempts = (state.get('refused_attempts', []) + runtime.queued_attempts())[-REFUSED_ATTEMPTS_SHOWN:]
     if attempts:
         # Public: the player saw these pending rulings. Both stages may refer to them.
         body['refused_attempts'] = attempts

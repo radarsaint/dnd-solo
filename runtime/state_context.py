@@ -1047,6 +1047,11 @@ class Runtime:
             return None
         return self._commit_attempts(revision, [(action, ruling)])
 
+    def queued_attempts(self):
+        """Refused attempts held behind a waiting turn, not yet committed: [{action, ruling}]."""
+        rows = self.db.execute('SELECT action, ruling FROM queued_attempts ORDER BY seq').fetchall()
+        return [{'action': action, 'ruling': ruling, 'queued': True} for action, ruling in rows]
+
     def flush_queued_attempts(self):
         """Commit queued refused attempts when no prepared turn is waiting at the current
         revision. Returns the new revision, or None when nothing was flushed."""

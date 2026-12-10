@@ -5,6 +5,7 @@ commits the legal ones and voices why the rest did not happen. Plus the wiring: 
 offer and the decision schema, the way #97's handles are. Rooms: kiln, rope bridge, shrine
 (never 6c). Every die is pinned; the engine never rolls for the PC; the actor wins ties."""
 import copy
+import json
 import itertools
 import unittest
 
@@ -322,6 +323,25 @@ class OfferAndSchema(unittest.TestCase):
             plan['combat_acts'] = combat_acts
         speech = {'segments': [{'speaker': 'Narrator', 'text': 'You move.'}]}
         return packet, bridge.complete(turn_id, {'decision': plan, 'performance': speech})
+
+    def test_a_called_roll_is_answered_by_kits_reading_not_a_word_list(self):
+        # A purchased-book playtest: the engine called for a weapon's attack roll; the bare roll
+        # that answered it landed as an unarmed strike (on another foe, here). The call is in
+        # the public history, so Kit reads the answer and declares the blow the player meant.
+        from runtime.kit_agent import PendingRuling
+        arena = kiln(self, without_shield(wizard(hp=60)))
+        bridge = KitChatBridge(arena.runtime, arena.adjudicator)
+        with self.assertRaises(PendingRuling) as called:
+            bridge.prepare('I stab the imp with my dagger.', 'c0', one_pass=True)
+        self.assertIn('dagger', str(called.exception))
+        before = dict(arena.fight['hp'])
+        packet, _ = self.turn(arena, '15 to hit, 3 damage.', [
+            A('attack', 1, target='imp', weapon='dagger', roll='15 to hit, 3 piercing', says='the dagger, at the imp')])
+        heard = json.dumps(packet['input']['private'])
+        self.assertIn('stab the imp with my dagger', heard)  # what was called for, in Kit's view
+        hp = arena.runtime.load()[1]['combat']['hp']
+        self.assertEqual(hp['imp'], before['imp'] - 3)
+        self.assertEqual(hp['archer'], before['archer'])
 
     def test_a_running_fight_offers_combat_acts_at_prepare(self):
         arena = kiln(self, absorber())

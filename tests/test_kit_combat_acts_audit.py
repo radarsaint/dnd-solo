@@ -24,6 +24,18 @@ def snapshot(runtime):
     return revision, json.dumps(state, sort_keys=True), json.dumps(runtime.recent_kit_turns(limit=5), sort_keys=True)
 
 
+def only_the_call_recorded(test, before, runtime):
+    """The ask changed nothing in the world and no Kit turn; the call joined the public history
+    (a refused attempt) so the roll that answers it is read by Kit with the call in view."""
+    _, state = runtime.load()
+    was = json.loads(before[1])
+    test.assertEqual(json.dumps(runtime.recent_kit_turns(limit=5), sort_keys=True), before[2])
+    test.assertEqual(state.get('combat'), was.get('combat'))
+    added = state['refused_attempts'][len(was.get('refused_attempts') or ()):]
+    test.assertEqual(len(added), 1)
+    test.assertIn('Roll the attack', added[0]['ruling'])
+
+
 def offered(test):
     arena = kiln(test, warlock(hp=60, gear=['dagger']))
     bridge = KitChatBridge(arena.runtime, arena.adjudicator)
@@ -33,6 +45,8 @@ def offered(test):
 
 
 class DeclaredPendingRulingCommitsNothing(unittest.TestCase):
+    """Nothing in the world and no Kit turn; only the call, in the public history."""
+
     def test_an_avrae_ask_raises_and_commits_no_beat(self):
         arena, bridge, packet = offered(self)
         before = snapshot(arena.runtime)
@@ -41,7 +55,7 @@ class DeclaredPendingRulingCommitsNothing(unittest.TestCase):
         self.assertIn('Roll the attack', str(caught.exception))
         self.assertNotIn('Avrae', str(caught.exception))
         self.assertFalse(pending_ruling_result(caught.exception)['committed'])
-        self.assertEqual(snapshot(arena.runtime), before, 'an ask records nothing, as main\'s prepare')
+        only_the_call_recorded(self, before, arena.runtime)
         with self.assertRaises(HostSequenceError):  # the staged turn is gone
             arena.runtime.pending_kit_turn('t')
 
@@ -66,9 +80,26 @@ class DeclaredPendingRulingCommitsNothing(unittest.TestCase):
         bridge.decide('t', plan_for({'input': {'private': packet['input']}}, combat_acts=NO_ROLL))
         with self.assertRaises(PendingRuling):
             bridge.finish('t', SPOKEN['performance'])
-        self.assertEqual(snapshot(arena.runtime), before)
+        only_the_call_recorded(self, before, arena.runtime)
         with self.assertRaises(HostSequenceError):
             arena.runtime.pending_kit_turn('t')
+
+
+class TheCallReachesKit(unittest.TestCase):
+    """A purchased-book playtest, live: other turns were prepared and still waiting (#150: they stay
+    current), then Kit declared a blow with no roll. The call was queued behind them, so the bare
+    roll that answered it was read without the call in view. A queued attempt is shown too."""
+
+    def test_with_other_turns_waiting_the_call_is_in_kits_view(self):
+        arena = kiln(self, warlock(hp=60, gear=['dagger']))
+        bridge = KitChatBridge(arena.runtime, arena.adjudicator)
+        bridge.prepare('Dagger at the imp.', 'a', one_pass=True)
+        bridge.prepare('I look around.', 'b', one_pass=True)  # a stays current (#150)
+        packet = bridge.prepare('Dagger at the imp.', 'c', one_pass=True)
+        with self.assertRaises(PendingRuling):
+            bridge.complete('c', {'decision': plan_for(packet, combat_acts=NO_ROLL), **SPOKEN})
+        answer = bridge.prepare('15 to hit, 3 damage.', 'd', one_pass=True)
+        self.assertIn('Roll the attack', json.dumps(answer['input']['private']))
 
 
 class OmittedIsUndeclared(unittest.TestCase):

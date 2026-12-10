@@ -75,7 +75,12 @@ def offer(source, state):
         return None
     weapons, spells = sheet_names(state)
     reactions = [r['id'] for r in (kit_reactions.current(state).get('reactions') or ())]
-    return {'targets': sorted(kit_combat.present(source, state)), 'weapons': sorted(weapons),
+    # Someone travelling with the PC (kit_with_party) with no place in the fight is not a target
+    # the engine can resolve; Kit narrates what they do.
+    fighting = set(kit_combat.config(source).get('actors') or {})
+    travelling = set(state.get('with_party') or {}) - fighting
+    targets = [key for key in kit_combat.present(source, state) if key not in travelling]
+    return {'targets': sorted(targets), 'weapons': sorted(weapons),
             'spells': sorted(spells), 'reactions': reactions}
 
 
