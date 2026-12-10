@@ -4386,8 +4386,10 @@ def _same_event(left, right):
 
 def check_plan(plan, episodes, public_event, action_kind=None, candidates=None, player_action=None,
                player_notes=(), committed_turn_ids=(), source=None, state=None, established='',
-               oracle=None, claims_packet=None, table_talk=False, problems=None, performance=None, held=False):
-    """Every check of a private decision. With ``problems`` (a DecisionProblems), problems are
+               oracle=None, claims_packet=None, table_talk=False, problems=None, performance=None, held=False,
+               roll_scope=None):
+    """Every check of a private decision. ``roll_scope``: (source, state) a called roll is aimed
+    in, when this turn arrives in another room file (arrival_preview); else source and state. With ``problems`` (a DecisionProblems), problems are
     collected there for the caller to raise; otherwise all of them are raised here, together.
 
     Every key is optional: kit_decision.fill completes the decision with the engine's defaults
@@ -4409,7 +4411,8 @@ def check_plan(plan, episodes, public_event, action_kind=None, candidates=None, 
     kit_decision.fill(plan, action_kind, player_action, ooc, candidates, source=source, state=state,
                       performance=performance, held=held, fight=fight,
                       hint=kit_voice.mode_hint(action_kind, ooc), episodes=episodes, labels=APPRAISAL_LABELS,
-                      label_of=appraisal_label, notes=notes, actor_basis=candidates.get('actor_bases'))
+                      label_of=appraisal_label, notes=notes, actor_basis=candidates.get('actor_bases'),
+                      roll_scope=roll_scope)
     plan.setdefault('detail', copy.deepcopy(kit_detail.NO_DETAIL))  # no detail this turn
     with part('decision.claims'):
         if 'claims' in plan:
@@ -4428,8 +4431,9 @@ def check_plan(plan, episodes, public_event, action_kind=None, candidates=None, 
     with part('decision.roll_call'):
         if plan.get('roll_call'):
             # A state the player declares this turn counts for this turn's roll.
-            kit_agenda.check_roll_call(plan['roll_call'], source or {},
-                                       kit_agenda.with_pc_state(state or {}, plan.get('pc_state'),
+            roll_source, roll_state = roll_scope or (source, state)
+            kit_agenda.check_roll_call(plan['roll_call'], roll_source or {},
+                                       kit_agenda.with_pc_state(roll_state or {}, plan.get('pc_state'),
                                                                 fight=plan.get('turn_mode') == 'combat'),
                                        action=player_action or '')
     # The engine's event is the observed event; a host's copy of it is overhead, never a rejection.
@@ -5187,7 +5191,12 @@ def turn_events(runtime, body, plan, turn_id, record=None):
         skill = pending['check'].get('skill') or 'check'
         name = skill.replace('_', ' ')
         area = runtime.load()[1].get('area')
-        cited = check_reveal_text(runtime.source(), area)
+        roll_source = runtime.source()
+        arrival = arrival_preview(runtime, runtime.load()[0], body.get('events') or [])
+        if arrival:
+            # Called on the way into another room file: the outcome is of the room arrived in.
+            roll_source, area = arrival[0], arrival[1]['area']
+        cited = check_reveal_text(roll_source, area)
         from . import kit_skim
         events.append({'type': 'prepared_roll', 'roll': {
             'skill': skill, 'dc': pending['check'].get('dc') or 12,
@@ -5195,7 +5204,7 @@ def turn_events(runtime, body, plan, turn_id, record=None):
             'bands': {
                 'fail': "The %s check doesn't turn anything up." % name,
                 'pass': ("The %s check comes up. %s" % (name, cited)).strip(),
-                'high': kit_skim.success_line(runtime.source(), area, name, cited),
+                'high': kit_skim.success_line(roll_source, area, name, cited),
             }}, 'evidence': 'The outcome of this %s check is prepared for the roll.' % name})
     if plan.get('claims'):
         events += kit_claims.said_events(plan['claims'], turn_id, body.get('claims_here'),
@@ -5412,6 +5421,7 @@ def check_decision(runtime, plan, memory, body, performance=None):
     # The people in the scene are the ones there once the event lands: walking in, the PC
     # meets them this turn (watchroom playtest).
     scene = after_event(runtime, body)
+    arrival = arrival_preview(runtime, runtime.load()[0], body.get('events') or [])  # another room file ahead
     problems = DecisionProblems()
     part = problems.part
     with part('decision.world_response'):
@@ -5425,10 +5435,11 @@ def check_decision(runtime, plan, memory, body, performance=None):
                source=source, state=scene,
                established=established_text(runtime, body), oracle=body.get('detail_oracle'),
                claims_packet=body.get('claims_here'), table_talk=bool(body.get('table_talk')),
-               problems=problems, performance=performance, held=held)
+               problems=problems, performance=performance, held=held,
+               roll_scope=arrival)
+    sets, phrases = leak_guards(source, arrival_leak_guards(arrival))
     with part('decision.public_brief'):
-        check_brief_public(plan['public_brief'], body['public_view'], body['action'],
-                           kit_guards.leak_sets(source), kit_guards.leak_phrases(source))
+        check_brief_public(plan['public_brief'], body['public_view'], body['action'], sets, phrases)
     with part('decision.roll_call'):
         check_short_beat(plan, body, runtime.load()[1])
     kit_decision.default_acts(plan, body.get('acts'))
@@ -5454,8 +5465,7 @@ def check_decision(runtime, plan, memory, body, performance=None):
     with part('decision.detail'):
         # A public invention reaches the performer and the player: same leak checks as the brief.
         for item in kit_detail.public_inventions(plan['detail']):
-            check_brief_public({'invention': item['fact']}, body['public_view'], body['action'],
-                               kit_guards.leak_sets(source), kit_guards.leak_phrases(source))
+            check_brief_public({'invention': item['fact']}, body['public_view'], body['action'], sets, phrases)
     problems.raise_any()
     return problems.notes
 
@@ -5513,6 +5523,18 @@ def prepare_inputs(runtime, revision, state, action, resolution, use_memory, one
                                              # those left behind still react (scene_candidates)
                                              'actors': {**context['dm_context']['dm_only']['actors'],
                                                         **Runtime.dm_only(runtime.source(), arrived)['actors']}}}
+    arrival = arrival_preview(runtime, revision, resolution.events)
+    if arrival:
+        # A way into another room file (a Module Map location): the commit mounts it, so Kit
+        # narrates it from its own room, not the room left. The people left behind are in
+        # another place now and do not react here.
+        landed_source, landed = arrival
+        public_view = runtime._player_view(landed_source, landed)
+        context['dm_context'] = {**context['dm_context'],
+                                 'scene': {**context['dm_context']['scene'], 'current_area': landed['area']},
+                                 'source_id': landed_source['id'],
+                                 'player_perceivable': public_view,
+                                 'dm_only': Runtime.dm_only(landed_source, landed)}
     memory = kit_memory(runtime, state, action, use_memory)
     public_history = [{'player_input': turn['player_input'], 'spoken': turn['spoken'][-1200:]}
                       for turn in runtime.recent_kit_turns(limit=4)]
@@ -5522,8 +5544,10 @@ def prepare_inputs(runtime, revision, state, action, resolution, use_memory, one
             'use_memory': use_memory,
             'public_history': public_history,
             'player_named': player_named(runtime, action),
-            'discernment_candidates': scene_candidates(context['dm_context'], runtime.source(), state,
-                                                        post_event_state)}
+            'discernment_candidates': (scene_candidates(context['dm_context'], arrival[0], arrival[1], arrival[1])
+                                       if arrival else
+                                       scene_candidates(context['dm_context'], runtime.source(), state,
+                                                        post_event_state))}
     if table_talk:
         # Kit answers the player herself; no NPC is the focus, so no actor ids are offered.
         body['discernment_candidates'] = {**body['discernment_candidates'], 'actor_bases': {'none': ['none']}}
@@ -5562,7 +5586,15 @@ def prepare_inputs(runtime, revision, state, action, resolution, use_memory, one
         body['detail_oracle'] = oracle
         planning_input['detail_oracle'] = kit_texture.model_view(oracle)
     source = runtime.source()
-    if source.get('claims') and not table_talk:
+    crossing = arrival is not None
+    if crossing:
+        # Crossing into another room file: every room-scoped block below is of the room ahead
+        # (Codex review of #272: the story brief and the rest still read the room left). What
+        # commits events this turn (claims said, agenda moves, due hooks, the entry reveal) is
+        # left out: those events land before the swap, in the room left, so they cannot name the
+        # room ahead's people or hooks. Kit narrates the arrival; the room acts from next turn.
+        source, post_event_state = arrival
+    if source.get('claims') and not table_talk and not crossing:
         # Not for table talk: a direct question to Kit is not answered from who knows what.
         # Private: each claim's knowers, the PC's band from the loaded sheet, the wink tier.
         packet = kit_claims.claims_here(source, post_event_state, post_event_state.get('player_sheet'))
@@ -5570,7 +5602,7 @@ def prepare_inputs(runtime, revision, state, action, resolution, use_memory, one
         planning_input['claims_here'] = packet
     if table_talk:
         body['table_talk'] = True  # meta mode at every check; no agenda move or story hook
-    agenda = None if table_talk else kit_agenda.agenda_here(source, post_event_state)
+    agenda = None if table_talk or crossing else kit_agenda.agenda_here(source, post_event_state)
     if agenda is not None:
         # Private: who here wants what, their available moves, clocks, and pacing.
         body['agenda_here'] = agenda
@@ -5664,12 +5696,13 @@ def prepare_inputs(runtime, revision, state, action, resolution, use_memory, one
     threads = kit_threads.view(post_event_state, kit_rooms.stage(source, post_event_state) == 'resolution')
     if threads and not table_talk:
         planning_input['open_threads'] = threads
-    due = kit_brief.due_hooks(source, post_event_state)
+    due = None if crossing else kit_brief.due_hooks(source, post_event_state)
     if due and not table_talk:
         body['story_due'] = due
         body['story_area'] = post_event_state['area']
-    reveal = kit_reveal.view(source, post_event_state, resolution.kind, table_talk,
-                             held=bool(body.get('held_description')) or bool(due), action=action)
+    reveal = None if crossing else kit_reveal.view(source, post_event_state, resolution.kind, table_talk,
+                                                   held=bool(body.get('held_description')) or bool(due),
+                                                   action=action)
     if reveal:
         # Private: room entry gives the obvious layer first, then hands the floor back (PR-H).
         # A due hook takes the entry instead: its NPC holds the floor (the challenge is the decision).
@@ -6239,8 +6272,9 @@ def guard_context(source, body):
     heard_only = tuple(labels.get(item.get('actor'), item.get('actor')) for item in tease.get('heard') or ()
                        if item.get('actor') not in (None, '', 'none') and
                        (((source or {}).get('actors') or {}).get(item.get('actor')) or {}).get('location') != area)
-    return {'leak_sets': kit_guards.leak_sets(source),
-            'leak_phrases': {**kit_guards.leak_phrases(source), 'player_said': list(body.get('player_named') or ())},
+    sets, phrases = leak_guards(source, body.get('arrival_guards'))
+    return {'leak_sets': sets,
+            'leak_phrases': {**phrases, 'player_said': list(body.get('player_named') or ())},
             'numeric_facts': facts,
             'procedure_configs': configs,
             'no_refreshment': bool(((source or {}).get('areas') or {}).get(_area_id(source, view) or '', {})
@@ -6336,6 +6370,44 @@ def mains_if_undeclared(body, plan):
     return exc
 
 
+def arrival_preview(runtime, revision, events):
+    """(the room, the PC's state on arrival) when this turn's events move the PC into an area
+    linked to another room file (a Module Map way), mounted exactly as the commit will mount it;
+    otherwise None. Kit narrates that room this turn and a check she calls is aimed at it, so
+    her private context, the roll's target and the secrecy guards read it, not the room left
+    (Book A rerun step 4: "go into the mill and study the flour" read the yard)."""
+    source = runtime.source()
+    _, before = runtime.load()
+    after = runtime.preview_state(revision, events)
+    if after.get('area') == before.get('area'):
+        return None
+    link = ((source.get('areas') or {}).get(after.get('area')) or {}).get('room_link')
+    if not link:
+        return None
+    try:
+        return kit_rooms.arrive(source, after, link)
+    except kit_rooms.RoomMountError:
+        return None  # _check_onward refused the move at prepare; the commit refuses it again
+
+
+def leak_guards(source, arrival_guards=None):
+    """(leak_sets, leak_phrases) for a turn: the room's own, plus the room ahead's on a turn that
+    crosses into another room file (its private facts are in Kit's context that turn, so its
+    literal and paraphrase guards apply too; Codex review of #272)."""
+    sets, phrases = kit_guards.leak_sets(source), kit_guards.leak_phrases(source)
+    if arrival_guards:
+        sets = sets + list(arrival_guards.get('leak_sets') or ())
+        ahead = arrival_guards.get('leak_phrases') or {}
+        phrases = {key: sorted(set(phrases.get(key) or ()) | set(ahead.get(key) or ())) for key in phrases}
+    return sets, phrases
+
+
+def arrival_leak_guards(arrival):
+    if not arrival:
+        return None
+    return {'leak_sets': kit_guards.leak_sets(arrival[0]), 'leak_phrases': kit_guards.leak_phrases(arrival[0])}
+
+
 def _declare_existing(runtime, adjudicator, body, plan):
     """``body`` plus the engine's outcome of the acts Kit declared (runtime/kit_acts.py): the
     handled feature's line, what it holds, the trigger it sets off; the downed PC's foes'
@@ -6350,13 +6422,21 @@ def _declare_existing(runtime, adjudicator, body, plan):
     revision, _ = runtime.load()
     after = runtime.preview_state(revision, body['events'])
     sealed = {} if (acts or {}).get('handles') else sealed_terms(runtime.source(), after)
+    arrival = arrival_preview(runtime, revision, body['events'])
+    if arrival:
+        # Arriving in another room file: what is still hidden or sealed there is guarded too,
+        # and its literal and paraphrase leak guards (guard_context).
+        sealed = {**sealed, **({} if (acts or {}).get('handles') else sealed_terms(*arrival))}
+        body = {**body, 'arrival_guards': arrival_leak_guards(arrival)}
     _, before = runtime.load()
     looked = threshold_look(runtime.source(), before, body.get('events'))
     if looked:
         body = {**body, 'threshold_hidden': threshold_hidden_words(runtime.source(), after, looked, body)}
     if not acts or not isinstance(adjudicator, RoomAdjudicator):
-        return {**body, 'hidden_actors': hidden_actor_words(runtime.source(), after, body),
-                'hidden_facts': hidden_fact_words(runtime.source(), after, body),
+        return {**body, 'hidden_actors': hidden_actor_words(runtime.source(), after, body) +
+                (hidden_actor_words(*arrival, body) if arrival else []),
+                'hidden_facts': hidden_fact_words(runtime.source(), after, body) +
+                (hidden_fact_words(*arrival, body) if arrival else []),
                 **({'sealed': sealed} if sealed else {})}
     adjudicator.mount(runtime.source())
     if acts.get('combat_acts'):
@@ -8316,6 +8396,11 @@ class KitChatBridge:
         room_id = str(room.get('source_id') or '')
         area_id = (((delta.get('input') or {}).get('private') or {}).get('dm_context') or {}).get(
             'scene', {}).get('current_area')
+        if room_id and room_id != str((self.runtime.source() or {}).get('id') or ''):
+            # Crossing into another room file (arrival_preview): the packet is of the room ahead,
+            # but the stored source is still the room left, so its hash would mislabel the room
+            # ahead's cache entry. Sent whole; the next turn there caches it under its own source.
+            room_id = ''
         known = (cache.get('rooms') or {}).get(room_id) if room_id else None
         # Current-area actors and unrevealed facts change during ordinary play.
         # They are deltas, not new authored source generations. Invalidate on

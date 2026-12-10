@@ -156,7 +156,8 @@ def _appraisal_ok(value, labels):
 
 
 def fill(plan, kind, action, ooc, candidates, source=None, state=None, performance=None, held=False,
-         fight=False, hint=None, episodes=(), labels=(), label_of=None, notes=None, actor_basis=None):
+         fight=False, hint=None, episodes=(), labels=(), label_of=None, notes=None, actor_basis=None,
+         roll_scope=None):
     """Complete ``plan`` in place with the engine's defaults; returns the notes for the host.
 
     ``label_of``: maps an appraisal label synonym onto the canonical label (or None).
@@ -195,9 +196,10 @@ def fill(plan, kind, action, ooc, candidates, source=None, state=None, performan
             # One string is enough: the reason it is normal, or a position.
             call.pop('cause') if call.get('mode', 'normal') == 'normal' else None
         target = call.get('target')
-        if target not in (None, 'none') and source is not None and state is not None:
+        roll_source, roll_state = roll_scope or (source, state)  # the room arrived in, on a way
+        if target not in (None, 'none') and roll_source is not None and roll_state is not None:
             from . import kit_agenda
-            if target not in kit_agenda.roll_targets(source, state):
+            if target not in kit_agenda.roll_targets(roll_source, roll_state):
                 notes.add(f'roll_call.target {target!r} is not someone or something here; the roll stands '
                           'with no target.')
                 call['target'] = 'none'

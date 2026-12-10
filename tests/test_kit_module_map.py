@@ -453,6 +453,117 @@ class MapRoomTurns(Book):
         self.assertNotEqual(kit_moves.classify('I load my crossbow.'), 'move')
 
 
+class ArrivingInALocation(Book):
+    """Book A rerun step 4 ("go into the mill and study the flour"): on the turn that crosses a
+    Module Map way, Kit's private context is the room arrived in, not the room left, and a check
+    she calls on the way in survives the room swap, so the player's bare roll answers it."""
+
+    def _bridge(self, fresh=False):
+        from runtime.kit_agent import KitChatBridge, RoomAdjudicator, start_session
+        session = Path(self.tmp) / 'arrive.sqlite'
+        if fresh and session.exists():
+            session.unlink()
+        session = str(session)
+        self.assertTrue(start_session(session, str(SHEET), room=str(self.rooms['1'])).get('committed'))
+        self.runtime = Runtime(session)
+        return KitChatBridge(self.runtime, RoomAdjudicator(roll=lambda: 10, npc_roll=lambda: 10))
+
+    def test_the_room_left_is_not_kits_context_on_the_way_out(self):
+        bridge = self._bridge()
+        packet = bridge.prepare('I stay here and look around.', one_pass=True)
+        self.assertIn('sister pays Brannoc', json.dumps(packet['input']['private'], ensure_ascii=False))
+        bridge.abandon(packet['turn_id'])
+        packet = bridge.prepare('I go to the mill yard.', one_pass=True)
+        private = packet['input']['private']
+        self.assertEqual(private['dm_context']['source_id'], self.room('2')['id'])
+        self.assertIn('Mill Yard', json.dumps(private['story_brief'], ensure_ascii=False))
+        # Codex review of #272: the whole private packet, not only dm_context. Nothing of the
+        # room left is in any block except the public dialogue history the player already heard.
+        for key, block in private.items():
+            if key == 'dialogue_history':
+                continue
+            text = json.dumps(block, ensure_ascii=False)
+            for word in ('sister pays', 'Brannoc', 'toll', 'mill_gang'):
+                self.assertNotIn(word, text, key)
+        # What commits events this turn is left out: those events land in the room left.
+        for key in ('agenda_here', 'claims_here'):
+            self.assertNotIn(key, private)
+
+    def test_a_check_called_on_the_way_in_crosses_and_the_roll_answers_it(self):
+        bridge = self._bridge()
+        packet = bridge.prepare('I go to the mill yard and study the cart.', one_pass=True)
+        bridge.complete(packet['turn_id'], {'decision': {'roll_call': {
+            'skill': 'Perception', 'mode': 'normal', 'target': 'none',
+            'cause': {'kind': 'normal', 'ref': 'cart', 'roots': []}}},
+            'performance': {'segments': [{'speaker': 'Kit', 'text': 'Roll me Perception.'}]}})
+        self.assertEqual(self.runtime.source()['id'], self.room('2')['id'])
+        _, state = self.runtime.load()
+        self.assertEqual((state.get('pending_check') or {}).get('skill'), 'perception')
+        self.assertTrue(state.get('prepared_roll'))
+        answered = bridge.prepare('17', one_pass=True)  # was PendingRuling: the call was archived with room 1
+        self.assertEqual(answered.get('stage'), 'prepared_committed', answered)
+        self.assertEqual(answered['check_outcome'], {'result': 'pass'})
+        self.assertIsNone(self.runtime.load()[1].get('pending_check'))
+
+    def test_an_answered_check_is_not_left_behind_in_the_room_left(self):
+        # Codex review of #272 (P2): the crossed check was copied, so the archived room kept a twin
+        # that came back on return and let a second roll answer it again.
+        bridge = self._bridge()
+        packet = bridge.prepare('I go to the mill yard and study the cart.', one_pass=True)
+        bridge.complete(packet['turn_id'], {'decision': {'roll_call': {
+            'skill': 'Perception', 'mode': 'normal', 'target': 'none',
+            'cause': {'kind': 'normal', 'ref': 'cart', 'roots': []}}},
+            'performance': {'segments': [{'speaker': 'Kit', 'text': 'Roll me Perception.'}]}})
+        self.assertEqual(bridge.prepare('17', one_pass=True).get('stage'), 'prepared_committed')
+        for line in ('I go into the mill yard.', 'I go back to the toll bridge.'):  # doorstep model
+            packet = bridge.prepare(line, one_pass=True)
+            bridge.complete(packet['turn_id'], {'decision': {}, 'performance': {'segments': [
+                {'speaker': 'Narrator', 'text': 'You walk on.'}]}})
+        self.assertEqual(self.runtime.source()['id'], self.room('1')['id'])
+        _, state = self.runtime.load()
+        self.assertIsNone(state.get('pending_check'))
+        self.assertIsNone(state.get('prepared_roll'))
+
+    def test_the_room_aheads_leak_guards_apply_on_the_way_in(self):
+        # Codex review of #272 (P1): the room ahead's private facts are in Kit's context on the
+        # crossing turn, so its literal leak guard applies; two words slip the three-word guard.
+        path = self.rooms['2']
+        room = json.loads(path.read_text(encoding='utf-8'))
+        room['leak_phrases'] = {'phrases': ['false bottom']}
+        path.write_text(json.dumps(room), encoding='utf-8')
+        for line, leaks in (('You cross the plank bridge into the yard, where a mastiff on a long chain '
+                             'watches the gate.', False),
+                            ('You cross the plank bridge into the yard. The cart there has a false bottom, '
+                             'plain as day.', True)):
+            with self.subTest(leaks=leaks):
+                if self.runtime is not None:
+                    self.runtime.close()
+                    self.runtime = None
+                bridge = self._bridge(fresh=True)
+                packet = bridge.prepare('I go to the mill yard.', one_pass=True)
+                result = bridge.complete(packet['turn_id'], {'decision': {}, 'performance': {'segments': [
+                    {'speaker': 'Narrator', 'text': line}]}})
+                spoken = self.runtime.recent_kit_turns(limit=1)[0]['spoken']
+                if leaks:
+                    self.assertEqual(result.get('rejection_kinds'), ['secrecy'], result.get('last_rejection'))
+                    self.assertNotIn('false bottom', spoken)
+                else:
+                    self.assertFalse(result.get('rejection_kinds'), result.get('last_rejection'))
+                    self.assertIn('mastiff', spoken)
+
+    def test_a_target_in_the_room_left_does_not_cross(self):
+        bridge = self._bridge()
+        packet = bridge.prepare('I go to the mill yard and study the cart.', one_pass=True)
+        # dm_3 is the toll bridge's secret in room 1; the call is checked against the room
+        # arrived in, so it is not aimed at room 1's fact.
+        result = bridge.complete(packet['turn_id'], {'decision': {'roll_call': {
+            'skill': 'Perception', 'mode': 'normal', 'target': 'dm_3',
+            'cause': {'kind': 'normal', 'ref': 'cart', 'roots': []}}},
+            'performance': {'segments': [{'speaker': 'Kit', 'text': 'Roll me Perception.'}]}})
+        self.assertTrue([n for n in result.get('notes') or () if 'roll_call.target' in n], result.get('notes'))
+        self.assertEqual(self.runtime.load()[1]['pending_check']['target'], 'none')
+
+
 class VisibleActorsAreNotSealed(Book):
     """#246: a sealed feature's trigger may name actors the PC already sees (room 2's cart wakes
     the thugs standing in the yard). Addressing or describing them is not a peek inside it."""

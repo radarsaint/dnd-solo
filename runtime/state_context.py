@@ -790,7 +790,22 @@ class Runtime:
                     if state['area'] != acted_in else None)
             if link:
                 from . import kit_rooms
+                called = [e['check'] for e in events if e.get('type') == 'pending_check' and e.get('check')]
+                carried = {key: state.pop(key) for key in ('pending_check', 'prepared_roll')
+                           if called and state.get(key)}  # moved, not copied: the room left keeps no answered twin
                 new_source, state = kit_rooms.arrive(source, state, link)
+                if carried.get('pending_check'):
+                    # A check called on the turn that crosses the way is aimed at the room
+                    # arrived in (the decision was checked against it): it goes with the PC.
+                    # Room-bound parts (an exit, a threshold, a held view) stay behind.
+                    from . import kit_agenda
+                    check = {k: v for k, v in carried['pending_check'].items()
+                             if k not in ('exit', 'threshold', 'held', 'notice_trigger')}
+                    if check.get('target') not in kit_agenda.roll_targets(new_source, state):
+                        check['target'] = 'none'
+                    state['pending_check'] = check
+                    if carried.get('prepared_roll'):
+                        state['prepared_roll'] = carried['prepared_roll']
                 self.db.execute('UPDATE source SET body=? WHERE id=1', (encode(new_source),))
             current = new_source if link else source
             if current.get('_module_map'):
