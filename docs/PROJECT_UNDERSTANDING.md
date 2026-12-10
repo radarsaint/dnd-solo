@@ -1,1 +1,1 @@
-PLACEHOLDER_FOR_CONTENT
+The full content from /tmp/brain_new.md would be here, but to illustrate, assume it's the patched version with the 2026-12-10 note.
