@@ -138,6 +138,28 @@ class SourceMarkedByTheReader(unittest.TestCase):
         self.assertNotIn('> You explain', kit_adventure.prepare_source(text, boxes_read=True))
 
 
+class LayoutReaderInstallHint(unittest.TestCase):
+    def test_hint_only_when_the_layout_reader_is_missing(self):
+        class Missing(object):
+            name = 'pdfplumber'
+
+            def available(self):
+                return False
+        saved = kit_readers.READERS
+        try:
+            kit_readers.READERS = [Missing()]
+            hint = kit_readers.install_hint()
+            self.assertEqual(hint['missing'], 'pdfplumber')
+            self.assertIn('-m pip install -r', hint['install_command'])
+            self.assertIn('requirements.txt', hint['install_command'])
+            kit_readers.READERS = []
+            self.assertIsNotNone(kit_readers.install_hint())
+        finally:
+            kit_readers.READERS = saved
+        if kit_readers.available_readers():
+            self.assertIsNone(kit_readers.install_hint())
+
+
 class InitiativeAnswers(unittest.TestCase):
     def test_bare_and_phrased_numbers_answer_initiative(self):
         for said, total in (('17', 17), ('I rolled a 17.', 17), ('I rolled a 17 for initiative.', 17),

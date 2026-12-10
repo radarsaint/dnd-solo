@@ -202,7 +202,9 @@ class PrepareRoutesToTheMap(unittest.TestCase):
                        self._prepare('fresh')[1]):
             self.assertEqual(report['map_state'], 'partial')
             self.assertEqual(report['module_map']['batches_done'], 1, 'mapped batches are kept, not restarted')
-            self.assertEqual(report['module_map']['start'], 'book-1')
+            # The fragment's start '1' is the index's key for "1. Bridge Gate": 'book-1' from the
+            # stdlib reader, '1' from the layout reader. Either way it is the opening, mapped.
+            self.assertIn(report['module_map']['start'], ('1', 'book-1'))
             self.assertNotIn('start_command', report, 'an unready opening is never started')
             self.assertIn('--batch %s' % report['module_map']['next_batch'], report['map_command'])
             self.assertNoSkimOffered(report)

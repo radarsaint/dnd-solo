@@ -198,6 +198,10 @@ def prepare(db, pdf, reader='auto', root=None):
         'table_line': kit_skim.LANDING, 'skim_status': 'not_started',
         'cache_saved': bool(saved),
     }
+    from . import kit_readers
+    hint = kit_readers.install_hint() if reader in (None, 'auto') else None
+    if hint:
+        out['layout_reader'] = hint
     out.update(map_route(db))
     out.update(steps_ms=steps, total_ms=round((time.perf_counter() - clock) * 1000, 1))
     return out
