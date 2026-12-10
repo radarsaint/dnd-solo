@@ -102,5 +102,13 @@ class BlowsMissTheParty(unittest.TestCase):
         self.assertIsNone(kit_combat._default_target('I cut at the nearest one.', {}, state, ['dog']))
 
 
+    def test_kit_is_not_offered_a_traveller_with_no_place_in_the_fight(self):
+        from runtime import kit_combat_acts
+        source = {'combat': {'actors': {'foe': {'ac': 10, 'hp': 5}}}}
+        state = {'area': 'here', 'combat': {'status': 'running'}, 'with_party': {'dog': {}},
+                 'actors': {k: {'location': 'here', 'status': 'alive', 'visible': True} for k in ('dog', 'foe')}}
+        self.assertEqual(kit_combat_acts.offer(source, state)['targets'], ['foe'])
+
+
 if __name__ == '__main__':
     unittest.main()

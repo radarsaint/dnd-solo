@@ -54,7 +54,6 @@ ATTACK_VERBS = (r'attack|attacks|attacking|swing|swings|swinging|slash|slashes|s
                 r'drive (?:my|the) (?:' + WEAPONS + r') (?:through|into)|bash|bashes|throw (?:my|a|the) (?:dagger|knife|'
                 r'javelin|axe|handaxe|spear) at|kill|murder|bite')
 ATTACK = _lazy.regex(r'\b(' + ATTACK_VERBS + r')\b')
-BODY_BLOW = _lazy.regex(r'\b(punch|punches|kick|kicks|headbutt|headbutts|stomp|stomps|bite|bites)\b')  # unarmed by its verb
 # Spells: the attack-roll ones, the saving-throw ones (ability, half on a save?), and the
 # ones that always hit. Area spells catch everyone at the table.
 SPELL_ATTACK = ('fire bolt', 'ray of frost', 'eldritch blast', 'chill touch', 'shocking grasp', 'chromatic orb',
@@ -531,10 +530,9 @@ def _main_act(action, source, state):
         ask = None if named else target_ask(text, source, state, here)
         if ask:
             return {'kind': 'ask_target', 'target': None, 'message': ask}
-        called = None if weapon or BODY_BLOW.search(text) else _called_weapon(state)  # a roll answers the call
-        return {'kind': 'attack', 'weapon': weapon.group(1) if weapon else called or 'unarmed strike',
+        return {'kind': 'attack', 'weapon': weapon.group(1) if weapon else 'unarmed strike',
                 'target': named or _default_target(text, source, state, here), 'area': False,
-                'unarmed': not (weapon or called), 'nonlethal': bool(NONLETHAL.search(text))}
+                'unarmed': not weapon, 'nonlethal': bool(NONLETHAL.search(text))}
     if FLIP.search(text) and TABLE.search(text):
         return {'kind': 'flip', 'object': 'table', 'target': None}
     if touched_face(text, pc_names(state)) and (named or _creature_words(text) or here):
@@ -866,7 +864,6 @@ def parse_one(action, source, state):
             return {'kind': 'ask_target', 'target': None, 'message': ask}
         held = None if weapon or not re.search(r'\b(?:stab|stabs|slash|slashes|thrust|thrusts|cut|cuts)\b', text) \
             else sheet_weapon(state)  # 'I stab' with no weapon named: the blade on his sheet
-        held = held or (None if weapon or BODY_BLOW.search(text) else _called_weapon(state))  # a roll answers the call
         thrown = bool(weapon and re.search(r'\b(?:throw|throws|hurl|hurls|toss|tosses)\b', text) and
                       (weapon.group(1) in THROWN or sheet_thrown(state, weapon.group(1))))
         return {'kind': 'attack', 'weapon': weapon.group(1) if weapon else held or 'unarmed strike', 'thrown': thrown,
@@ -1005,16 +1002,6 @@ def soonest_expiry(state):
         elif 'rounds' in term:
             waits.append(max(1, int(term['rounds']) * ROUND_SECONDS))
     return min(waits) if waits else None
-
-
-def _called_weapon(state):
-    """The weapon whose attack roll the engine asked for ("Roll the attack for your longsword"):
-    a roll that names no weapon answers that call."""
-    pending = (state.get('combat') or {}).get('pending')
-    if isinstance(pending, dict) and pending.get('kind') == 'attack' and pending.get('needs') == 'attack':
-        weapon = pending.get('weapon')
-        return weapon if isinstance(weapon, str) and weapon not in ('attack', 'unarmed strike') else None
-    return None
 
 
 def _default_target(text, source, state, here):
