@@ -150,6 +150,20 @@ class Submit(Base):
         self.assertFalse(result['can_play'], 'neighbours of the start are not mapped yet')
         self.assertTrue(any('book-2' in row for row in result['pending_refs']))
 
+    def test_a_findable_clue_without_learned_text_is_noted(self):
+        # truth quotes the book's DM prose; a found clue without learned_text is spoken in it.
+        result = kit_map_prep.submit(self.db, 'open', OPEN_FRAGMENT)
+        notes = '\n'.join(result.get('notes') or ())
+        self.assertIn('clues.grate.learned_text', notes)
+        self.assertNotIn('clues.bell_hidden.learned_text', notes, 'not findable: nothing is spoken')
+
+    def test_a_findable_clue_with_learned_text_is_not_noted(self):
+        fragment = json.loads(json.dumps(OPEN_FRAGMENT))
+        fragment['clues']['grate']['learned_text'] = 'Under your boot, a rusty grate covers a ladder going down.'
+        result = kit_map_prep.submit(self.db, 'open', fragment)
+        self.assertEqual(result['stage'], 'map_accepted', result)
+        self.assertNotIn('clues.grate.learned_text', '\n'.join(result.get('notes') or ()))
+
     def test_quotes_forgive_marks_quotes_dashes_and_line_breaks(self):
         fragment = {'book': {'start': '1'}, 'locations': {'1': {
             'name': '1. Bridge Gate',
