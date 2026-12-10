@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 107,
+  "state_revision": 108,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "93caa8b5bb2d36741ae5cc45bf9db90f1d976d35",
+    "last_semantic_commit": "18d8cb3d73ad7abc0a2f0e5b3ef9ade9c08150c7",
     "last_reviewed_on": "2026-12-10"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "c204409cff1012bcf4f7ac987badbb96b9d430f9",
+      "radarsaint/dnd-solo": "18d8cb3d73ad7abc0a2f0e5b3ef9ade9c08150c7",
       "radarsaint/bfdm-corpus": "667a8d21616abb156e0cc78f1f572ac2a22debaa"
     },
     "context_inbox": {
@@ -25,9 +25,9 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-10",
-    "scope": "Triggered by dnd-solo PR #273 merge (Read a purchased PDF by its own typesetting; run its fights, merge commit 59fb66fe8ae39174c9f5ab8ee20a571c545e79ee). Reviewed live main after previous checkpoint dc2960cf. No new #115 comments beyond 6598407850.",
-    "result": "Narrow accept: Layout reader now learns the purchased book's typesetting conventions for body, headings, running heads/footers, and read-aloud boxes from the author's own cues. Skips guessers when boxes are marked. Improves dice-only stat block parsing and bare initiative roll acceptance. Verified on official purchased adventure. Brain updated with note. No change to North Star or KRABS. No unresolved semantic contradiction.",
-    "resulting_brain_commit": "93caa8b5bb2d36741ae5cc45bf9db90f1d976d35",
+    "scope": "Triggered by dnd-solo PR #279 merge (Kit declares go: a move is a turn, not a refusal, merge commit a89b81cd5dee213cdc0176127d8a906a0d43fd4f). Reviewed live main after previous checkpoint c204409c. No new #115 comments beyond 6598407850.",
+    "result": "Narrow accept: Kit can now declare go: {exit, how} for known exits out of combat. Standing offer; engine resolves on pre-turn state. Pending-ruling lines with a way out become turns offering go (fallback to original refusal). Declared go commits one move. Reduces false refusals on ordinary travel. Brain updated. No change to North Star or KRABS. No unresolved semantic contradiction.",
+    "resulting_brain_commit": "18d8cb3d73ad7abc0a2f0e5b3ef9ade9c08150c7",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
