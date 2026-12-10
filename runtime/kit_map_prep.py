@@ -103,6 +103,7 @@ EXAMPLE = {
                     'src': 'strikes at anyone who wades into the water.'}}},
     'clues': {'trapdoor': {
         'truth': 'A secret trapdoor under the loose floorboards drops to area 4.',
+        'learned_text': 'One floorboard rings hollow under your heel: a trapdoor, its edges worn smooth.',
         'found_at': [{'location': '1', 'how': 'search', 'skills': ['perception'],
                       'dc': {'value': 13, 'src': 'A DC 13 Wisdom (Perception) check spots the trapdoor.'}}]}},
     'clocks': {'barge': {'segments': 6, 'when_full': 'The barge leaves on the morning current at dawn.'}},
@@ -1465,6 +1466,11 @@ def _norm_clue(ctx, cid, raw, path):
     for key in ('learned_text', 'fingerprint'):
         if raw.get(key) is not None:
             out[key] = _text(ctx, raw[key], '%s.%s' % (path, key), anchor, prefer)
+    if found and raw.get('learned_text') is None:
+        # truth quotes the book's DM prose ("the characters find..."); a found clue without
+        # learned_text is spoken to the player in those words.
+        ctx.notes.append('%s.learned_text: what the PC perceives on finding it, in the second person or '
+                         'the read-aloud\'s words. Without it the player hears truth, the book\'s DM prose.' % path)
     if raw.get('guard_words') is not None:
         words = raw['guard_words']
         words = [words] if isinstance(words, str) else words
