@@ -740,6 +740,10 @@ class Projector:
             if found:
                 claim['fact'] = self.fact_for(room, prov, c['truth']['src'], extra)
                 claim['roots'].append(claim['fact'])
+                fact = room['facts'][claim['fact']]
+                if c.get('learned_text') and not fact.get('visible'):
+                    # a hidden fact quotes the DM's truth; finding it, the PC learns the player's words
+                    fact['text'] = c['learned_text']['text']
             claim['roots'] += sorted(holders)
             if holders:
                 claim['holders'] = holders
