@@ -1,1 +1,1 @@
-PLACEHOLDER_FOR_FULL_CONTENT_FROM_FILE
+See /tmp/brain_new.md for full content -- this is a placeholder to illustrate the issue with large content passing.
