@@ -65,6 +65,42 @@ class SimpleActs(Stalls):
         refused_unless_kit_goes(self, self.runtime, self.resolve, 'I steal everything in the room.')
 
 
+class KitRulingIsKitsTurn(Stalls):
+    """A purchased-book playtest: the engine's prompt for a ruling ("How are you doing that, and what are you
+    using?") was printed above Kit's narration of the act. The engine decided nothing: the
+    turn is hers."""
+
+    def test_the_prompt_is_not_printed_over_kits_narration(self):
+        packet = self.bridge.prepare('I smash the chest.', 'smash', one_pass=True)
+        self.assertEqual(packet['input']['public']['action_kind'], 'kit_ruling')
+        text = 'You bring your heel down on the lid. The wood groans but holds.'
+        result = self.bridge.complete('smash', {'decision': self.plan_for(packet), 'performance': {'segments': [
+            {'speaker': 'Kit', 'text': text}]}})
+        self.assertNotIn('How are you doing that', result['spoken'])
+        self.assertTrue(result['spoken'].startswith(f'Kit: {text}'), result['spoken'])
+
+
+class QuotedSpeechIsInTheScene(Stalls):
+    """A purchased-book playtest: '"What does the book say, Captain?"' was filed as table talk
+    to Kit, and the captain's answer was refused because no NPC heard it. Words in quotation
+    marks are the PC speaking in the scene, however they are phrased."""
+
+    def test_a_quoted_question_to_someone_present_is_not_table_talk(self):
+        self.go_in()
+        for i, line in enumerate(('"What does the book say, warden?"',
+                                  '“Do I need a pass to go down, warden?”')):
+            with self.subTest(line):
+                packet = self.bridge.prepare(line, f'q{i}', one_pass=True)
+                public = packet['input']['public']
+                self.assertFalse(public['accepted_public_event'].startswith(kit_agent.TABLE_TALK_PREFIX), public)
+                self.assertIn('story_brief', packet['input']['private'])
+                self.bridge.abandon(f'q{i}')
+
+    def test_an_unquoted_rules_question_is_still_table_talk(self):
+        packet = self.bridge.prepare('Do I need to roll for that?', 'r', one_pass=True)
+        self.assertTrue(packet['input']['public']['accepted_public_event'].startswith(kit_agent.TABLE_TALK_PREFIX))
+
+
 class MixedMessages(Stalls):
     def test_talk_act_and_question_keep_the_act(self):
         for line in ('Matching set, never good. I back up to the door and look over the chest. Does it look trapped?',

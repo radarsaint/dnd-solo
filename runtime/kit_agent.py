@@ -4093,9 +4093,12 @@ PRIVATE_INSTRUCTIONS = (
     'or disadvantage needs a reason true now (held, equipped, active, or a position); owning is '
     'not holding. Record it in roll_call; the performance names the mode and the cause ref. '
     'Calling for a roll, set roll_call (target: who or what, or none); the player\u2019s bare roll '
-    'next turn answers it. When someone here joins the PC and goes where the PC goes (a creature '
-    'that follows, a guide who comes along) or stops travelling with them, set with_party '
-    '{"joins": [actor ids]} or {"leaves": [...]}, so your words stick.'
+    'next turn answers it. Give roll_call.outcomes too: one line each for pass and fail, how it '
+    'lands in this scene, in your voice; the player hears your line when the roll comes in. '
+    'Narrate only what the roll can settle; never what the PC decides next. When someone here '
+    'joins the PC and goes where the PC goes (a creature that follows, a guide who comes along) '
+    'or stops travelling with them, set with_party {"joins": [actor ids]} or {"leaves": [...]}, '
+    'so your words stick.'
 )
 
 PUBLIC_INSTRUCTIONS = (
@@ -5316,14 +5319,24 @@ def turn_events(runtime, body, plan, turn_id, record=None):
             roll_source, area = arrival[0], arrival[1]['area']
         cited = check_reveal_text(roll_source, area)
         from . import kit_skim
-        events.append({'type': 'prepared_roll', 'roll': {
-            'skill': skill, 'dc': pending['check'].get('dc') or 12,
-            'called_turn': pending['check'].get('called_turn'),
-            'bands': {
+        told = (plan.get('roll_call') or {}).get('outcomes')
+        if told:
+            # Kit's own lines for the result (checked with her performance); the book's reveal,
+            # when this check has one, follows her pass line in its own words.
+            passed = told['pass'].strip()
+            if cited and cited.casefold() not in passed.casefold():
+                passed = f'{passed} {cited}'
+            bands = {'fail': f"Kit: {told['fail'].strip()}", 'pass': f'Kit: {passed}', 'high': f'Kit: {passed}'}
+        else:
+            bands = {
                 'fail': "The %s check doesn't turn anything up." % name,
                 'pass': ("The %s check comes up. %s" % (name, cited)).strip(),
                 'high': kit_skim.success_line(roll_source, area, name, cited),
-            }}, 'evidence': 'The outcome of this %s check is prepared for the roll.' % name})
+            }
+        events.append({'type': 'prepared_roll', 'roll': {
+            'skill': skill, 'dc': pending['check'].get('dc') or 12,
+            'called_turn': pending['check'].get('called_turn'),
+            'bands': bands}, 'evidence': 'The outcome of this %s check is prepared for the roll.' % name})
     if plan.get('claims'):
         events += kit_claims.said_events(plan['claims'], turn_id, body.get('claims_here'),
                                          runtime.load()[1], runtime.source())
@@ -7165,6 +7178,16 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
     kinded(check_threshold_contents, ' '.join(seg.get('text') or '' for seg in speech.get('segments') or ()),
            body.get('threshold_hidden'))
     kinded(check_sealed, spoken, body.get('sealed'))
+    told = (plan.get('roll_call') or {}).get('outcomes')
+    if isinstance(told, dict):
+        # Kit's result lines are spoken later, on the roll: they face the same secrecy now.
+        for line in told.values():
+            later = {'segments': [{'speaker': 'Kit', 'text': str(line)}]}
+            check_secrecy_and_agency_first(body, later, guard_context(source, body))
+            kinded(check_hidden_actors, f'Kit: {line}', body.get('hidden_actors'))
+            kinded(check_hidden_facts, f'Kit: {line}', body.get('hidden_facts'))
+            kinded(check_sealed, f'Kit: {line}', body.get('sealed'))
+            kinded(check_no_internal_labels, f'Kit: {line}')
     # Advice (docs/TURN_CONTRACT.md 5.3): pacing, carriers and handoffs never cost the turn.
     advise(kit_agenda.check_carriers_spoken, spoken, plan)
     advise(check_held_delivered, body.get('held_description'), spoken)
@@ -7199,6 +7222,11 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
             handoff += 1
         lines.insert(len(lines) - handoff, f"Narrator: {body['public_event']}")
         spoken = '\n'.join(lines)
+    elif body['kind'] == 'kit_ruling':
+        # The engine decided nothing: its line ("How are you doing that...?") is a prompt for
+        # Kit, not something the player hears over her (a purchased-book playtest: printed above
+        # Kit's narration of the act the player had just described). Her narration is the turn.
+        pass
     elif body['kind'] not in ('social', 'opening', 'feature_act'):
         rest = without_engine_sentences(spoken, body['public_event'])
         spoken = f"Narrator: {body['public_event']}" + (f"\n{rest}" if rest else '')
@@ -7872,9 +7900,13 @@ class KitChatBridge:
         if looked is not None:
             return looked
         from . import kit_perform
+        # Words in quotation marks are the PC speaking in the scene ("What does the book say,
+        # Captain?"): someone present hears them. Never table talk to Kit (a purchased-book
+        # playtest: the captain's answer was refused because no NPC heard the question).
+        in_character = bool(action and QUOTED_SPEECH.search(str(action).translate(_TYPOGRAPHIC)))
         knowledge_ask = bool(
-            action and (kit_skim._LOOKUP.search(str(action))
-                        or kit_perform.is_knowledge_question(action)))
+            action and not in_character and (kit_skim._LOOKUP.search(str(action))
+                                             or kit_perform.is_knowledge_question(action)))
         if knowledge_ask:
             # No hop matched. Do not stall. A local baseline is table talk
             # for the host to answer. A question beyond the baseline calls
@@ -7883,7 +7915,7 @@ class KitChatBridge:
             if asked is not None:
                 return asked
             table_talk = True
-        elif action and not opening and kit_moves.classify(str(action)) == 'ask_dm':
+        elif action and not opening and not in_character and kit_moves.classify(str(action)) == 'ask_dm':
             # A rules question ("Do I need to roll...", "Can I use my bonus action...") is the
             # player asking the DM, whatever the stance: Kit answers it; nothing in the room
             # hears it and any pending roll still waits.
