@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 109,
+  "state_revision": 110,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "9f1213cb093e77c773bb49f16808dc96e481d111",
+    "last_semantic_commit": "795a2645f65a9526e2353d5cd563342cf32a0574",
     "last_reviewed_on": "2026-12-10"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "9f1213cb093e77c773bb49f16808dc96e481d111",
+      "radarsaint/dnd-solo": "795a2645f65a9526e2353d5cd563342cf32a0574",
       "radarsaint/bfdm-corpus": "667a8d21616abb156e0cc78f1f572ac2a22debaa"
     },
     "context_inbox": {
@@ -25,9 +25,9 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-10",
-    "scope": "Triggered by dnd-solo PR #281 merge (Who travels with the party: Kit declares with_party, merge commit 8ca44d55987f710947f1eb1b58a141caa81697b0). Reviewed live main after previous checkpoint 18d8cb3d. No new #115 comments beyond 6598407850.",
-    "result": "Narrow accept: Kit can now declare with_party: {joins, leaves} so narration of attachment or departure sticks. Joiners must be here/seen/alive; leavers travelling. Followers travel with the PC, present and seen in subsequent rooms, cards merged into room source. Room left keeps no twin. Leaver stays; card retained if book lacks them. Campaign save does not yet carry travellers (resume rebuild from book). Addresses part of cross-room movement for voluntary followers. Brain updated. No change to North Star or KRABS. No unresolved semantic contradiction.",
-    "resulting_brain_commit": "9f1213cb093e77c773bb49f16808dc96e481d111",
+    "scope": "Triggered by dnd-solo PR #280 merge (The player hears Kit: roll outcomes, rulings and in-scene speech, merge commit b7d9d61f70ff66875dd4a17517a82ea8c980f275). Reviewed live main after previous checkpoint 9f1213cb. No new #115 comments beyond 6598407850.",
+    "result": "Accept: Kit's roll_call.outcomes supply her pass/fail lines so the player hears Kit instead of engine lines; kit_ruling turns are hers without engine prompt printed above; quoted speech is in-scene so present NPCs hear and answer. Advances that the text Kit generates is the game; the engine is her memory and her floor. Brain updated. No change to North Star or KRABS. No unresolved semantic contradiction.",
+    "resulting_brain_commit": "795a2645f65a9526e2353d5cd563342cf32a0574",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
