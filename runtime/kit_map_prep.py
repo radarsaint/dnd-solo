@@ -31,7 +31,7 @@ import re
 import time
 from pathlib import Path
 
-from . import kit_adventure
+from . import kit_adventure, pc_sheet
 
 PLAN_FILE = 'map_plan.json'
 MAP_FILE = 'map.json'
@@ -1279,7 +1279,7 @@ def _norm_encounter(ctx, eid, raw, path, people):
         ctx.err(path, 'is an object: location, people, awareness, trigger, starts_combat')
         return None
     allowed = {'location', 'people', 'awareness', 'trigger', 'starts_combat', 'surprise', 'reveal', 'leader',
-               'on_combat_start'}
+               'on_combat_start', 'check'}
     extra = set(raw) - allowed
     if extra:
         ctx.err(path, 'unexpected %s (allowed: %s)' % (', '.join(sorted(extra)), ', '.join(sorted(allowed))))
@@ -1345,6 +1345,18 @@ def _norm_encounter(ctx, eid, raw, path, people):
                                         '"src": "<sentence>"}}')
     if raw.get('reveal') is not None:
         out['reveal'] = _text(ctx, raw['reveal'], path + '.reveal', anchor, prefer)
+    check = raw.get('check')
+    if check is not None:
+        # The roll the book asks for before this moment ("make a Perception check"), against its
+        # DC. Nothing to do with combat: the moment arrives whether the roll passes or fails.
+        skill = str((check or {}).get('skill') or '').strip().lower().replace(' ', '_') if isinstance(check, dict) else ''
+        if trigger['on'] != 'enter' or not isinstance(check, dict) or skill not in pc_sheet.SKILLS or 'dc' not in check:
+            ctx.err(path + '.check', 'is {"skill": "perception", "dc": {"value": n, "src": "<sentence>"}} on an '
+                                     'encounter whose trigger is "enter"')
+        else:
+            dc = _dc(ctx, check['dc'], path + '.check.dc', [trigger.get('src')])
+            if dc:
+                out['check'] = {'skill': skill, 'dc': dc}
     if raw.get('leader'):
         out['leader'] = _id(raw['leader'], path + '.leader', ctx)
     procs = raw.get('on_combat_start') or []

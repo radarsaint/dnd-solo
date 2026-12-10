@@ -289,7 +289,10 @@
           {"type": "object", "additionalProperties": false, "required": ["on"],
            "properties": {"on": {"const": "none"}}}
         ]},
-        "starts_combat": {"type": "boolean"},
+        "starts_combat": {"type": "boolean", "description": "True only when the book's own text has them attack on their own (an ambush). It does not make this a combat encounter: any encounter becomes a fight when the player starts one."},
+        "check": {"type": "object", "additionalProperties": false, "required": ["skill", "dc"],
+                  "description": "A roll the book asks for before this moment (\"make a Perception check\"), against its stated DC. The moment arrives whether it passes or fails; trigger must be enter.",
+                  "properties": {"skill": {"type": "string"}, "dc": {"$ref": "#/definitions/Dc"}}},
         "surprise": {"oneOf": [
           {"type": "object", "additionalProperties": false, "required": ["stealth"],
            "properties": {"stealth": {"oneOf": [{"type": "integer"}, {"type": "null"}]}}},
