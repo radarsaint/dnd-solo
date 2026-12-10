@@ -20,6 +20,7 @@ from runtime.state_context import (CONTEXT_BUDGET_BYTES, HostSequenceError, Inva
                                    PERSONALITY_CORE, Runtime, StaleTurn, encode)
 from test_kit_agent import FIXTURE, NIK_GREETING, NIK_FLAT_REPLY as NIK_REPLY, RecordingModel, exchange_speech
 from kit_policy import RULES_MISS, assert_advised, decision_notes, rejections_raise
+from test_kit_declared_go import no_go_offer
 
 SOURCE = json.loads(FIXTURE.read_text())
 CARDS = SOURCE['public_performance']['actor_cards']
@@ -701,7 +702,8 @@ class NumericFactTests(unittest.TestCase):
 class RefusedAttemptTests(BridgeCase):
     """(g16) A refused attempt leaves a public trace the next turn can pick up."""
 
-    def test_refused_spell_is_recorded_and_reaches_the_next_turn(self):
+    @no_go_offer  # the subject is main's recorded refusal
+    def test_refused_spell_is_recorded_and_reaches_the_next_turn(self, _):
         with self.assertRaisesRegex(PendingRuling, 'noted in the public history'):
             self.bridge.prepare('I wish for infinite gold.', 'spell')
         self.assertEqual(self.runtime.load()[0], 1)
@@ -721,7 +723,8 @@ class RefusedAttemptTests(BridgeCase):
             bridge.prepare('I inspect the fresco.', 'nomod')
         self.assertEqual(self.runtime.load()[0], 0)
 
-    def test_cli_marks_the_attempt_recorded(self):
+    @no_go_offer  # the subject is main's recorded refusal
+    def test_cli_marks_the_attempt_recorded(self, _):
         self.runtime.close()
         out = io.StringIO()
         with patch('sys.argv', ['kit_agent', 'prepare', '--db', str(self.path),

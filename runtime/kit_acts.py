@@ -63,9 +63,20 @@ def _combat_acts_schema():
     return kit_combat_acts.SCHEMA
 
 
-SCHEMAS = {'handles': HANDLES_SCHEMA, 'downed': DOWNED_SCHEMA, 'combat_acts': _combat_acts_schema()}
-# Offered fields Kit may leave out: the engine's own read stands (combat_acts, #122).
-OPTIONAL_FIELDS = ('combat_acts',)
+# ``go: {exit, how}`` (docs/rebuild/KIT_NAMES_THE_MOVE.md): the PC leaves by a known exit this
+# turn, however he says it ("I follow the trail to the mountain", "I fly up to the cave", "we
+# swim for the far shore"). ``exit`` is an offered exit id, or none; ``how`` is how he goes. The
+# engine checks the exit is known and leads from here, then moves him; a blocked exit stays
+# blocked. A hidden exit is never offered.
+GO_WAYS = ('walk', 'climb', 'swim', 'fly', 'magic', 'other')
+GO_SCHEMA = {'type': 'object', 'additionalProperties': False,
+             'properties': {'exit': {'type': 'string'},
+                            'how': {'type': 'string', 'enum': list(GO_WAYS)}},
+             'required': ['exit']}
+SCHEMAS = {'handles': HANDLES_SCHEMA, 'downed': DOWNED_SCHEMA, 'combat_acts': _combat_acts_schema(),
+           'go': GO_SCHEMA}
+# Offered fields Kit may leave out: the engine's own read stands (combat_acts, #122; go).
+OPTIONAL_FIELDS = ('combat_acts', 'go')
 
 HANDLES_RULE = ('{target, act} only when the PC physically works a listed thing this turn (pries, lifts, '
                 'pushes, takes, climbs, opens, stabs it; "it" counts). Looking, examining, a step toward it or a '
@@ -79,7 +90,12 @@ def _combat_acts_rule():
     return kit_combat_acts.RULE
 
 
-RULES = {'handles': HANDLES_RULE, 'downed': DOWNED_RULE, 'combat_acts': _combat_acts_rule()}
+GO_RULE = ('{exit, how} when the PC leaves here this turn by one of acts.go.exits, however he says it (follows '
+           'the trail to a place it leads, heads for it, climbs, swims, flies or teleports there); how is '
+           + ', '.join(GO_WAYS) + '. hint is the engine\'s guess: confirm it, correct it, or say {"exit": "none"} '
+           'when he stays (a step toward something, a look down the trail, following a person here). Not sure '
+           'which way he means, and it matters? Ask (ask_player) and leave go out.')
+RULES = {'handles': HANDLES_RULE, 'downed': DOWNED_RULE, 'combat_acts': _combat_acts_rule(), 'go': GO_RULE}
 
 
 def _is_none(value):
@@ -100,6 +116,8 @@ def declared(plan, field):
     """The raw declaration, or None when it says none."""
     value = (plan or {}).get(field)
     if value in (None, NONE) or (field == 'combat_acts' and value == []):
+        return None
+    if field == 'go' and isinstance(value, dict) and str(value.get('exit')).strip().casefold() == NONE:
         return None
     if field == 'handles' and _is_none(value):
         return None
@@ -216,8 +234,22 @@ def check_combat_acts(value, offer):
     return kit_combat_acts.check(value, offer)
 
 
+def check_go(value, offer):
+    """{exit, how} for a declared exit that this turn offered."""
+    require(isinstance(value, dict) and 'exit' in value and set(value) <= {'exit', 'how'},
+            'go is {exit, how}, or {"exit": "none"}')
+    require(offer, 'No exit is offered this turn: leave go out.')
+    how = str(value.get('how') or 'walk').strip().casefold()
+    require(how in GO_WAYS, f'go.how is one of {", ".join(GO_WAYS)}')
+    key = str(value['exit']).strip()
+    exits = offer.get('exits') or {}
+    require(key in exits, f'go.exit {value["exit"]!r} is not offered here: one of {", ".join(sorted(exits))}, '
+                          'or "none".')
+    return {'exit': key, 'how': how}
+
+
 FIELDS = {'handles': check_handles, 'react': check_react, 'flourish': check_flourish,
-          'downed': check_downed, 'combat_acts': check_combat_acts}
+          'downed': check_downed, 'combat_acts': check_combat_acts, 'go': check_go}
 
 
 def check(plan, body):
@@ -257,6 +289,8 @@ def model_view(offers):
             view['handles'] = {'targets': offer['targets'], **({'hint': offer['hint']} if offer.get('hint') else {})}
         elif field == 'combat_acts' and offer:
             view['combat_acts'] = {key: list(offer.get(key) or ()) for key in ('targets', 'weapons', 'spells', 'reactions')}
+        elif field == 'go' and offer:
+            view['go'] = {'exits': dict(offer['exits']), **({'hint': offer['hint']} if offer.get('hint') else {})}
         elif field == 'downed' and offer:
             view['downed'] = {'foes': list(offer.get('names') or offer.get('foes') or ())}
             if offer.get('companions'):

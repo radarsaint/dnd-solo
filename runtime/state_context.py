@@ -166,6 +166,10 @@ DECLARED_EVENTS = ('beat', 'reveal_fact', 'trigger_fired', 'scene_state', 'comba
 # Kit's declared combat acts (runtime/kit_combat_acts.py, #122) replace the engine's read of the
 # words: the prepared events give way to the engine's outcome of her entries, which may hold only these.
 COMBAT_DECLARED_EVENTS = ('beat', 'combat_state', 'scene_state', 'actor_status', 'pc_conditions', 'pc_resources')
+# Kit's declared go (runtime/kit_acts.py) replaces the engine's read of the words: one move, by the
+# exit she named, and what arriving there sets off (a trigger, a hidden creature, a called check).
+GO_DECLARED_EVENTS = ('move', 'beat', 'reveal_fact', 'trigger_fired', 'scene_state', 'combat_state',
+                      'actor_status', 'pc_conditions', 'pending_check')
 COMMIT_APPENDED_EVENTS = ('canon_entry', 'oracle_draw', 'claim_said', 'agenda_turn',
                           'pc_state', 'kit_plan', 'story_beat', 'threshold_crossed',
                           'attitude_shift', 'pending_check', 'open_threads', 'risk_warned', 'prepared_roll',
@@ -725,6 +729,15 @@ class Runtime:
                             all(event.get('type') in COMBAT_DECLARED_EVENTS for event in prepared) and
                             all(event.get('type') in COMMIT_APPENDED_EVENTS + DECLARED_EVENTS
                                 for event in events[len(prepared):]), 'Pending Kit event changed')
+                    staged = {**staged, 'events': prepared, 'public_event': kit_record['public_event']}
+                went = (kit_record.get('declared') or {}).get('go')
+                if went and not fought:
+                    # The move she named was resolved on the state before this turn: the word read gives way.
+                    prepared = events[:went['events']]
+                    moves = [event for event in prepared if event.get('type') == 'move']
+                    require(not asked and all(event.get('type') in GO_DECLARED_EVENTS for event in prepared) and
+                            len(moves) == 1 and moves[0].get('exit') == went['exit'],
+                            'Pending Kit event changed: a declared go commits one move, by the exit declared')
                     staged = {**staged, 'events': prepared, 'public_event': kit_record['public_event']}
                 require(staged['action'] == kit_record['player_input'] and
                         (asked and events == [{'type': 'beat', 'tags': ['asked'],

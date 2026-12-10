@@ -14,6 +14,7 @@ from runtime import kit_rooms
 from runtime.kit_agent import UNSUPPORTED_RULING, KitChatBridge, PendingRuling, RoomAdjudicator
 from runtime.state_context import Runtime
 from test_kit_monster_initiative import Room
+from test_kit_declared_go import no_go_offer
 
 ROOT = Path(__file__).resolve().parents[1]
 CRYPT = ROOT / 'tests' / 'fixtures' / 'rooms' / 'crypt.json'
@@ -58,7 +59,8 @@ class LooksAreNotPhysicalRulings(unittest.TestCase):
 
 
 class TryPrepareNeverRaises(unittest.TestCase):
-    def test_a_real_pending_ruling_becomes_a_result(self):
+    @no_go_offer  # the subject is try_prepare's conversion of main's refusal
+    def test_a_real_pending_ruling_becomes_a_result(self, _):
         runtime, bridge = crypt_bridge(self)
         out = bridge.try_prepare('I steal everything in the crypt.', 'j', one_pass=True)
         self.assertEqual(out['stage'], 'pending_ruling')

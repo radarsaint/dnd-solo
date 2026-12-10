@@ -8,6 +8,7 @@ import unittest
 from runtime import kit_agent
 from runtime.kit_agent import PendingRuling
 from test_kit_watchroom_stalls import Stalls
+from test_kit_declared_go import bridge_refused_unless_kit_goes, refused_unless_kit_goes
 
 
 class CalledCheck(Stalls):
@@ -41,8 +42,7 @@ class CalledCheck(Stalls):
 
     def test_a_refused_attempt_keeps_the_called_check(self):
         self.call()
-        with self.assertRaises(PendingRuling):
-            self.bridge.prepare('I steal everything in the room.', 'smash', one_pass=True)
+        bridge_refused_unless_kit_goes(self, self.bridge, 'I steal everything in the room.', 'smash')
         self.assertEqual(self.runtime.load()[1]['pending_check']['skill'], 'investigation')
         self.assertEqual(self.resolve(self.runtime, '1d20 (1) + 7 = 8').kind, 'called_check')
 
@@ -62,8 +62,7 @@ class SimpleActs(Stalls):
     def test_a_risky_act_is_kits_ruling_not_a_refusal(self):
         # #150 retest 2b: an attempt on a thing in the room is an ordinary turn Kit rules.
         self.assertEqual(self.resolve(self.runtime, 'I smash the chest.').kind, 'kit_ruling')
-        with self.assertRaises(PendingRuling):
-            self.resolve(self.runtime, 'I steal everything in the room.')
+        refused_unless_kit_goes(self, self.runtime, self.resolve, 'I steal everything in the room.')
 
 
 class MixedMessages(Stalls):
