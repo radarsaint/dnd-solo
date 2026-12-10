@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 111,
+  "state_revision": 112,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "ae70abdbd63be01c5d3ae91826e7a9298dcb7268",
+    "last_semantic_commit": "76004a3192b9f836eb8bd3a63b46465dcad03760",
     "last_reviewed_on": "2026-12-10"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "ae70abdbd63be01c5d3ae91826e7a9298dcb7268",
+      "radarsaint/dnd-solo": "76004a3192b9f836eb8bd3a63b46465dcad03760",
       "radarsaint/bfdm-corpus": "667a8d21616abb156e0cc78f1f572ac2a22debaa"
     },
     "context_inbox": {
@@ -25,9 +25,9 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-10",
-    "scope": "Triggered by dnd-solo PR #282 merge (Prep asks for learned_text on a clue the PC can find, merge commit 56c6983784e4c25619f15b534e43dcd1d84c6adc). Reviewed live main after previous checkpoint 795a2645. No new #115 comments beyond 6598407850.",
-    "result": "Narrow accept: map-submit notes every findable clue (found_at) missing learned_text so the player does not hear the book's DM prose truth. Host example shows learned_text. Note, not error; existing Maps load. Advances player-facing clue text in the same direction as Kit telling facts. Brain updated. No change to North Star or KRABS. No unresolved semantic contradiction.",
-    "resulting_brain_commit": "ae70abdbd63be01c5d3ae91826e7a9298dcb7268",
+    "scope": "Triggered by dnd-solo PR #283 merge (A found clue teaches the player's words, not the DM's, merge commit c191c845950eacd44afa88f2c5df5f322673693c). Also reviewed subsequent #284. Live main advanced past previous checkpoint ae70abdb. No new #115 comments beyond 6598407850. BFDM main unchanged.",
+    "result": "Narrow accept #283: when a clue has learned_text and its fact is hidden, the fact carries learned_text so known facts record the player's words not DM prose. Narrow accept #284: unnamed blows never default to with_party companions (avoids KeyError); a roll naming no weapon answers the pending attack call unless body-blow verb. Brain updated. No change to North Star or KRABS. No unresolved semantic contradiction.",
+    "resulting_brain_commit": "76004a3192b9f836eb8bd3a63b46465dcad03760",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
