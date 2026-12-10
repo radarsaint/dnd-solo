@@ -2234,7 +2234,8 @@ class RoomAdjudicator:
                 called = ''
             interior = re.search(
                 r'\b(?:room|cellar|hall|chamber|crypt|cave|kitchen|bedroom)\b', called, re.I)
-            if called and called.casefold() not in ('here', 'the here', 'the room') and not interior:
+            short = len(called.split()) <= 3
+            if called and called.casefold() not in ('here', 'the here', 'the room') and (not interior or short):
                 public = f'You look around {called}.'
             elif around and (not called or interior or 'room' in called.casefold()):
                 public = 'You look around the room.'

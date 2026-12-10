@@ -88,6 +88,19 @@ def place_noun(name, fiction):
     return _place_in(fiction)
 
 
+def main_place(text):
+    """The place word the read-aloud uses most ("cave" over a passing "trails"); the
+    earliest on a tie. '' when it names no place. Plurals count ("trails")."""
+    best, best_key = '', None
+    for noun in _PLACE:
+        hits = list(re.finditer(r'\b%ss?\b' % noun, text or '', re.I))
+        if hits:
+            key = (-len(hits), hits[0].start())
+            if best_key is None or key < best_key:
+                best, best_key = noun, key
+    return best
+
+
 def _place_in(text):
     """Earliest place word in this text. Room only when the text says room."""
     found = ''
