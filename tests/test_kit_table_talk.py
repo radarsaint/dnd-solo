@@ -16,6 +16,7 @@ from runtime.kit_agent import KitChatBridge, RoomAdjudicator, table_talk_event
 from runtime.state_context import InvalidChange, Runtime
 from test_kit_agent import FIXTURE, RecordingModel
 from kit_policy import rejections_raise
+from test_kit_declared_go import bridge_refused_unless_kit_goes
 
 # Brendon's ordinary (O1-O6) and debrief (D1-D5) lines from the persona-continuity eval's
 # routing pre-check (radarsaint/bfdm-corpus 6337f81): 10 of 11 were read as the PC speaking.
@@ -78,8 +79,7 @@ class BrendonsLinesAreTableTalk(TableTalkCase):
 
     def test_without_the_flag_stop_is_a_room_ruling(self):
         # Why the host must mark it: the room adjudicator reads it as a physical act.
-        with self.assertRaises(kit_agent.PendingRuling):
-            self.bridge.prepare(STOP, 'stop')
+        bridge_refused_unless_kit_goes(self, self.bridge, STOP, 'stop')
 
     @rejections_raise  # validator probe (tests/kit_policy.py)
     def test_a_table_talk_turn_commits_as_kit_answering(self):

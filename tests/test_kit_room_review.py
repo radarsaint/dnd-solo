@@ -18,6 +18,7 @@ from runtime import kit_agent, kit_brief, kit_rooms  # noqa: E402
 from runtime.kit_agent import KitChatBridge, PendingRuling, RoomAdjudicator, start_session  # noqa: E402
 from runtime.state_context import InvalidChange, Runtime, encode  # noqa: E402
 import room_chain_walkthrough as chain  # noqa: E402
+from test_kit_declared_go import refused_unless_kit_goes  # noqa: E402
 
 STUB = 'rooms/level_01_area_17a.json'
 WATCH = 'tests/fixtures/rooms/watchroom.json'
@@ -654,8 +655,8 @@ class LiveWatchroomPlaytest(Base):
         revision, _ = self.runtime.load()
         self.runtime.commit('t-other', revision, list(self.resolve(self.runtime, 'I look around the room.').events))
         self.assertNotIn('pending_check', self.runtime.load()[1])
-        with self.assertRaises(PendingRuling):  # no call is open: a bare roll is a question again
-            self.resolve(self.runtime, 'I rolled a 22.')
+        # No call is open: a bare roll is a question again (main's refusal, Kit's go left out).
+        refused_unless_kit_goes(self, self.runtime, self.resolve, 'I rolled a 22.')
 
     def test_d_a_roll_call_target_must_be_real(self):
         from runtime import kit_agenda

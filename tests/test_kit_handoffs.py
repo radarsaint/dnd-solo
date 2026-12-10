@@ -18,6 +18,7 @@ from test_kit_combat_checkpoints import CAST, Camp, DECLINE, KILL_CAPTAIN, OPEN,
 from test_kit_monster_initiative import ROLL, Room, carcass
 from test_kit_short_beats import PERCEPTION, ShortBeat
 from kit_policy import rejections_raise
+from test_kit_declared_go import refused_unless_kit_goes
 
 ROOT = Path(__file__).resolve().parents[1]
 CARCASS_LOOK = ('A basilisk carcass sprawls across the floor of the hall, grey hide split and stinking, its '
@@ -362,8 +363,8 @@ class EarlyFlourish(unittest.TestCase):
     def test_describing_the_kill_with_no_roll_waits_for_the_roll(self):
         camp = Camp(self)
         revision, state = camp.runtime.load()
-        with self.assertRaises(PendingRuling):
-            camp.adjudicator.resolve('I slit the bandit captain\'s throat and he falls dead.', revision, state)
+        refused_unless_kit_goes(self, camp.runtime, lambda runtime, line: camp.adjudicator.resolve(
+            line, *runtime.load()), 'I slit the bandit captain\'s throat and he falls dead.')
         self.assertEqual(camp.state['actors']['harl']['status'], 'alive')
 
     def test_the_flourish_after_a_real_kill_changes_no_outcome(self):

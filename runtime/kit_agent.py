@@ -1230,7 +1230,11 @@ class RoomAdjudicator:
                                                 total, action, revision, state)
         try:
             try:
-                result = self._resolve(action, revision, state, addressed)
+                if (choice or {}).get('go'):
+                    # Kit named the exit (kit_acts go): the words are not read again.
+                    result = self._go_declared(choice['go'], action, revision, state)
+                else:
+                    result = self._resolve(action, revision, state, addressed)
             except RollNeeded as needed:
                 result = self._call_roll(needed, action, revision, state)
         except PendingRuling as exc:
@@ -1249,6 +1253,10 @@ class RoomAdjudicator:
             elif str(exc).startswith(UNSUPPORTED_RULING) and ordinary_attempt(action, self.source, state):
                 # An ordinary attempt on a thing in the room is Kit's turn to rule (#150 retest 2b).
                 result = self._kit_ruling(action, state)
+            elif (offered := self._go_instead(exc, action, state)):
+                # Words the engine cannot read, with a way out of here: Kit says whether he goes
+                # (kit_acts go). Left undeclared, the engine's own answer stands (mains_if_undeclared).
+                return offered
             else:
                 raise
         if state.get('standing_check') and result.kind not in STANDING_KEEPS and \
@@ -1339,7 +1347,7 @@ class RoomAdjudicator:
                 result = self._spring(result, *fired, action, revision, state)
         if result.kind != 'exit' and choice is None:
             result = self._also_named_move(result, action, state)
-        if result.kind == 'exit' and choice is None:
+        if result.kind == 'exit' and (choice is None or set(choice) == {'go'}):
             result = self._also_after_entry(result, action, revision, state)
         if result.kind in ('observe', 'threshold_look') and BACK_TO_DOOR.search(QUOTED_SPEECH.sub(' ', action).lower()):
             key = self._threshold_exit(action, state)
@@ -1348,7 +1356,7 @@ class RoomAdjudicator:
                 result = dataclasses.replace(result, events=list(result.events) + [
                     {'type': 'pc_position', 'at_exit': key,
                      'evidence': f'Player declared: {action[:200]}. Resolution: the PC stands at that doorway.'}])
-        return self._offer_combat_acts(self._offer_downed(result), action, state)
+        return self._offer_go(self._offer_combat_acts(self._offer_downed(result), action, state), action, state)
 
     # What main's parser says when it cannot read a deed: in a running fight on his turn these
     # become Kit's declaration (combat_acts), not a pending ruling (#122). A missing roll stays an ask.
@@ -1377,6 +1385,58 @@ class RoomAdjudicator:
                     'player_line': getattr(exc, 'player_line', None)}
         return Resolution('feature_act', social_event(action), [event],
                           offers={'combat_acts': {**offer, 'required': True, 'fallback': fallback}})
+
+    def _go_offer(self, state):
+        """The known exits from where the PC stands, {id: label}, or None."""
+        area, exits = state.get('area'), (self.source or {}).get('exits') or {}
+        offer = {}
+        for key in state.get('known_exits') or ():
+            edge = exits.get(key) or {}
+            if area in edge.get('areas', ()):
+                offer[key] = str((edge.get('labels') or {}).get(area) or edge.get('name') or key)
+        return offer or None
+
+    def _offer_go(self, result, action, state):
+        """Out of a fight, offer go (kit_acts; docs/rebuild/KIT_NAMES_THE_MOVE.md): Kit says whether
+        the PC leaves and by which known exit, however he put it. The engine's read is the hint;
+        at commit her declaration replaces it (declare). Left out, the engine's read stands."""
+        if is_ooc(action) or self.choice or (result.offers or {}).get('go') or _in_a_fight(state, result) or \
+                result.kind == INTERSTITIAL_KIND:
+            return result
+        exits = self._go_offer(state)
+        if not exits:
+            return result
+        moved = next((e.get('exit') for e in result.events if e.get('type') == 'move'), None)
+        offer = {'exits': exits, 'hint': moved if moved in exits else None}
+        return dataclasses.replace(result, offers={**(result.offers or {}), 'go': offer})
+
+    def _go_instead(self, exc, action, state):
+        """Words the engine has no ruling for, out of a fight, with a known way out of here: the
+        turn offers go with the engine's answer as its fallback. Nothing changes from the words."""
+        if is_ooc(action) or self.choice or not str(exc).startswith(self.UNREAD) or _in_a_fight(state):
+            return None
+        exits = self._go_offer(state)
+        if not exits:
+            return None
+        event = {'type': 'beat', 'tags': ['go_declare'],
+                 'evidence': f'Player declared: {action}. Resolution: Kit says whether he leaves (go); '
+                             'nothing changed from the words alone.'}
+        fallback = {'message': str(exc), 'attempt': bool(exc.attempt),
+                    'player_line': getattr(exc, 'player_line', None)}
+        return Resolution('feature_act', social_event(action), [event],
+                          offers={'go': {'exits': exits, 'hint': None, 'fallback': fallback}})
+
+    def _go_declared(self, decl, action, revision, state):
+        """Kit declared the PC leaves by a known exit (kit_acts go, checked against the offer): he
+        goes, unless the exit is blocked."""
+        key = decl['exit']
+        require(key in (self._go_offer(state) or {}), f'go.exit {key} does not lead from here')
+        blocked = self._exit_blocked(key, state, revision)
+        if blocked:
+            return blocked
+        event = {'type': 'move', 'exit': key,
+                 'evidence': f'Player declared: {action[:300]}. Kit declared go {key} ({decl.get("how") or "walk"}).'}
+        return self._still_sensing(Resolution('exit', self._exit_text(key, state, 'go'), [event]), key, state)
 
     def _offer_combat_acts(self, result, action, state):
         """On his turn in a running fight, offer combat_acts (runtime/kit_combat_acts.py): Kit
@@ -6380,6 +6440,15 @@ ECHO_KINDS = ('exit', 'observe', 'threshold_look', 'check_request', 'called_chec
 ECHO_EVENT_TYPES = ('move', 'beat')
 
 
+def _in_a_fight(state, result=None):
+    """A fight is on or starting (before this turn, or this turn's own events start one): leaving
+    is a combat act then (move, dash, disengage), never go."""
+    if ((state or {}).get('combat') or {}).get('status') not in (None, 'over'):
+        return True
+    return any(e.get('type') == 'combat_state' and (e.get('state') or {}).get('status') not in (None, 'over')
+               for e in (result.events if result else ()))
+
+
 def _engine_echo(body):
     """This turn's public event only restates what the player did: a plain move, a look, a
     declared simple act, a check asked for or a roll reported. Never a result the engine
@@ -6408,8 +6477,10 @@ def mains_if_undeclared(body, plan):
     """#122: main's pending ruling for a message offered to Kit as combat_acts when her decision
     declares none: the key omitted, null or []. An omitted required key is no declaration, so it
     falls back to main's routing like the others (not a rejection). None otherwise."""
-    fallback = ((body.get('acts') or {}).get('combat_acts') or {}).get('fallback')
-    if not fallback or not isinstance(plan, dict) or kit_acts.declared(plan, 'combat_acts') is not None:
+    offers = body.get('acts') or {}
+    field = 'go' if (offers.get('go') or {}).get('fallback') else 'combat_acts'
+    fallback = (offers.get(field) or {}).get('fallback')
+    if not fallback or not isinstance(plan, dict) or kit_acts.declared(plan, field) is not None:
         return None
     exc = PendingRuling(fallback['message'], attempt=fallback['attempt'])
     if fallback.get('player_line'):
@@ -6486,6 +6557,35 @@ def _declare_existing(runtime, adjudicator, body, plan):
                 (hidden_fact_words(*arrival, body) if arrival else []),
                 **({'sealed': sealed} if sealed else {})}
     adjudicator.mount(runtime.source())
+    if acts.get('go'):
+        # Kit named the exit (kit_acts go): unless the engine's own read already took it, the move
+        # replaces that read, on the state before this turn (docs/rebuild/KIT_NAMES_THE_MOVE.md).
+        went = next((e.get('exit') for e in body['events'] if e.get('type') == 'move'), None)
+        if went != acts['go']['exit']:
+            revision, before = runtime.load()
+            moved = adjudicator.resolve(body['action'], revision, before, choice={'go': acts['go']})
+            body = {**body, 'events': list(moved.events), 'public_event': moved.public_event,
+                    'kind': moved.kind}
+            # Where he lands now decides what is still hidden or sealed (and in another room file,
+            # that room's own guards), not the read it replaced.
+            after = runtime.preview_state(revision, body['events'])
+            sealed = {} if acts.get('handles') else sealed_terms(runtime.source(), after)
+            arrival = arrival_preview(runtime, revision, body['events'])
+            if arrival:
+                sealed = {**sealed, **({} if acts.get('handles') else sealed_terms(*arrival))}
+                body = {**body, 'arrival_guards': arrival_leak_guards(arrival)}
+            else:
+                body = {key: value for key, value in body.items() if key != 'arrival_guards'}
+        body = {**body, 'go': acts['go']}
+        acts = {field: value for field, value in acts.items() if field != 'go'}
+        after = runtime.preview_state(revision, body['events'])
+        if not acts:
+            arrival = arrival_preview(runtime, revision, body['events'])
+            return {**body, 'hidden_actors': hidden_actor_words(runtime.source(), after, body) +
+                    (hidden_actor_words(*arrival, body) if arrival else []),
+                    'hidden_facts': hidden_fact_words(runtime.source(), after, body) +
+                    (hidden_fact_words(*arrival, body) if arrival else []),
+                    **({'sealed': sealed} if sealed else {})}
     if acts.get('combat_acts'):
         # Kit declared the turn's combat acts: they replace the engine's read of the words, on
         # the state before this turn, entry by entry (runtime/kit_combat_acts.py).
@@ -7115,6 +7215,10 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
         if body['kind'] == INTERSTITIAL_KIND:
             # Her declared turn opened a checkpoint (a reaction window): the turn is interstitial.
             record['engine_interstitial'] = interstitial_of(body['events'])
+    if body.get('go'):
+        # Kit's declared go replaced the engine's read (declare): the commit checks the move.
+        record['declared'] = {**(record.get('declared') or {}),
+                              'go': {'exit': body['go']['exit'], 'how': body['go']['how'], 'events': len(body['events'])}}
     if declared:
         record['declared'] = {**(record.get('declared') or {}), 'acts': declared['acts'], 'kind': declared['kind'],
                               **({'handoff': declared['handoff']} if declared.get('handoff') else {})}
@@ -7161,6 +7265,9 @@ def engine_line_record(body, plan, performance_variant, rejected, rejections):
     if declared:
         record['declared'] = {'acts': declared['acts'], 'kind': declared['kind'],
                               **({'handoff': declared['handoff']} if declared.get('handoff') else {})}
+    if body.get('go') and not ask:
+        record['declared'] = {**(record.get('declared') or {}),
+                              'go': {'exit': body['go']['exit'], 'how': body['go']['how'], 'events': len(body['events'])}}
     return record
 
 
@@ -7497,7 +7604,10 @@ def compute_tier(runtime, body, planning_input):
                             important_speakers(runtime.source()), body.get('story_due') or (),
                             threads_due=bool(threads.get('due')) if isinstance(threads, dict) else False,
                             held=bool(body.get('held_description')),
-                            offered=tuple(key for key, offer in (body.get('acts') or {}).items() if offer))
+                            # A standing go offer (no hint, no fallback) is on nearly every turn out of a
+                            # fight: Kit may leave it out and nothing changes, so it is not router work.
+                            offered=tuple(key for key, offer in (body.get('acts') or {}).items() if offer and not
+                                          (key == 'go' and not offer.get('hint') and not offer.get('fallback'))))
 
 
 def first_try_lines(runtime, body, planning_input):

@@ -9,6 +9,8 @@ import unittest
 from runtime import kit_agent, kit_manifest
 from runtime.kit_agent import PendingRuling, RoomAdjudicator
 from runtime.state_context import InvalidChange
+from test_kit_combat_acts_slice2 import plan_for
+from test_kit_declared_go import refused_unless_kit_goes
 from test_kit_watchroom_stalls import Stalls
 
 
@@ -188,12 +190,22 @@ class DetectMagicObjects(Stalls):
 class InputWhileATurnWaits(Stalls):
     """#150 retest 4: a refused input while a prepared turn waits does not stale that turn."""
 
+    def refuse_while_waiting(self):
+        """Words the engine cannot read, with a way out: the turn offers Kit go (kit_acts). She
+        leaves it out, so the turn is main's refusal, raised at complete as prepare once raised it."""
+        packet = self.bridge.prepare('I steal everything in the room.', 'smash', one_pass=True)
+        self.assertIn('go', packet['input']['private']['acts'])
+        plan = plan_for(packet)
+        plan.pop('go', None)
+        self.bridge.complete('smash', {'decision': plan, 'performance': {'segments': [
+            {'speaker': 'Narrator', 'text': 'You hold.'}]}})
+
     def test_the_waiting_turn_stays_current(self):
         self.go_in()
         self.bridge.prepare('I look around the room.', 'wait', one_pass=True)
         revision, _ = self.runtime.load()
         with self.assertRaises(PendingRuling) as caught:
-            self.bridge.prepare('I steal everything in the room.', 'smash', one_pass=True)
+            self.refuse_while_waiting()
         self.assertIn('once the turn in progress is committed', str(caught.exception))
         self.assertEqual(self.runtime.load()[0], revision)  # no bump: 'wait' still current
         self.assertEqual(self.runtime.db.execute('SELECT COUNT(*) FROM queued_attempts').fetchone()[0], 1)
@@ -202,7 +214,7 @@ class InputWhileATurnWaits(Stalls):
         self.go_in()
         self.bridge.prepare('I look around the room.', 'wait', one_pass=True)
         with self.assertRaises(PendingRuling):
-            self.bridge.prepare('I steal everything in the room.', 'smash', one_pass=True)
+            self.refuse_while_waiting()
         self.runtime.db.execute('DELETE FROM kit_pending')
         self.runtime.db.commit()
         revision, _ = self.runtime.load()
@@ -251,8 +263,8 @@ class RetestTwoItems(Stalls):
     def test_exploits_and_people_stay_refused(self):
         self.go_in()
         for line in ('I steal everything in the room.', 'I instantly open every lock.', "I steal the warden's keys."):
-            with self.subTest(line), self.assertRaises(PendingRuling):
-                self.resolve(self.runtime, line)
+            with self.subTest(line):
+                refused_unless_kit_goes(self, self.runtime, self.resolve, line)
 
     def test_wait_then_an_act_is_an_act(self):
         self.go_in()

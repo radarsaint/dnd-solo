@@ -18,6 +18,7 @@ from runtime import kit_acts, kit_agent, kit_combat, kit_triggers
 from runtime.state_context import InvalidChange
 from test_kit_review97b import Room, bridge_turn, crypt, open_tomb
 from kit_policy import rejections_raise
+from test_kit_declared_go import no_go_offer
 
 
 def belfry():
@@ -158,7 +159,8 @@ class PendingRulingMessageTests(unittest.TestCase):
                     self.assertNotIn(word, safe.casefold())
                 self.assertTrue(safe.strip())
 
-    def test_a_bridge_ruling_carries_it(self):
+    @no_go_offer  # the subject is the refusal's player message
+    def test_a_bridge_ruling_carries_it(self, _):
         room = Room(self, source=belfry())
         result = kit_agent.KitChatBridge(room.runtime, room.adjudicator).try_prepare(
             'I cast Fire Bolt at the nearest figure.', 'p', one_pass=True)
