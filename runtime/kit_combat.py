@@ -2131,6 +2131,8 @@ class Fight:
                 self.after_save(awaiting)
                 return
         init = kit_rolls.initiative(self.action)
+        if init is None and (self.fight or {}).get('status') == 'awaiting_initiative':
+            init = kit_rolls.initiative_answer(self.action)
         kind = (act or {}).get('kind')
         waiting = (self.fight or {}).get('awaiting')
         if waiting and waiting['kind'] == 'flourish_window':

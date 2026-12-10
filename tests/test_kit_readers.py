@@ -85,7 +85,8 @@ class LayoutReaderOrder(unittest.TestCase):
         lines = column(40, 700, 'Westlane', 12) + column(320, 700, 'Eastlane', 12)
         text = self.read([{'lines': lines}])
         self.assertLess(text.index('Westlane line 12'), text.index('Eastlane line 1 '))
-        self.assertNotIn('goes on here. Eastlane', text)  # never spliced across the gutter
+        for line in text.split('\n'):  # never spliced across the gutter
+            self.assertFalse('Westlane' in line and 'Eastlane' in line, line)
 
     def test_full_width_break_stays_in_place_between_column_bands(self):
         lines = [(40, 720, 'A Synthetic Heading Set Across The Whole Page For Readers To See It First', 'R')]

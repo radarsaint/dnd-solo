@@ -801,6 +801,8 @@ A tavern game does not automatically require a game engine.
 
 The runtime supports authorized PDF/text import, structural indexing, host-prepared whole-book Module Maps, and scoped room projection. Authored fixtures remain regression inputs; neither fixtures nor these mechanisms establish reliable general source retrieval. See [current development](../../PROJECT_CONTROL.md) and [the Module Map contract](../rebuild/MODULE_MAP.md).
 
+**As built (December 2026), reading a purchased PDF:** extraction is deterministic and happens once, at preparation; play runs from the Map and compiled rooms and never re-reads the PDF. The layout reader (`runtime/kit_readers.py`, pdfplumber when installed) learns the book's typesetting from the book itself: the body style is the face and size that set the most text; headings are larger styles; running heads and footers are styles found only in the margins on several pages; and the read-aloud box is the fill colour the author's own cues ("read the following:") sit above. Boxes in other fills (DM sidebars, stat frames) are not spoken to the player. Dice-only stat blocks ("Hit: 1d6 slashing damage", as in introductory books) are parsed with the 5e average. The test book for this is an official purchased adventure kept outside the repository; regression tests use synthetic pages only.
+
 Production Kit requires source retrieval capable of answering:
 
 - what source governs this location;

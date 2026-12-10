@@ -257,6 +257,26 @@ def initiative(action):
     return None
 
 
+_BARE_ROLL = re.compile(r"^\s*(?:(?:i\s+)?(?:rolled|roll|got|rolling)\s+(?:a\s+|an\s+)?)?(\d{1,2})\s*[.!]?\s*$", re.I)
+
+
+def initiative_answer(action):
+    """The initiative total when the table owes one: a labelled roll, a bare number ("17",
+    "I rolled a 17"), or the first unlabelled roll in a line that says initiative ("I rolled
+    a 17 for initiative"). Only for a fight awaiting initiative: nothing else is being asked."""
+    labelled = initiative(action)
+    if labelled is not None:
+        return labelled
+    bare = _BARE_ROLL.match(action or '')
+    if bare:
+        return int(bare.group(1))
+    if re.search(r'\binit(?:iative)?\b', action or '', re.I):
+        plain = [roll for roll in rolls(action) if roll.label is None]
+        if plain:
+            return plain[0].total
+    return None
+
+
 def attack_total(action):
     for roll in rolls(action):
         if roll.label == 'attack':
