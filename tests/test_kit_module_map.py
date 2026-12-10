@@ -235,6 +235,15 @@ class SecretWays(Book):
         self.commit(ev('move', exit='way_4'))
         self.assertEqual(self.runtime.source()['id'], self.room('4')['id'])
 
+    def test_finding_it_teaches_the_players_words_not_the_dms(self):
+        # truth quotes DM prose ("drops to area 4"); the fact the PC learns is learned_text
+        self.play('3')
+        source = self.runtime.source()
+        claim = source['claims']['trapdoor_to_cellar']
+        said = source['facts'][claim['fact']]['text']
+        self.assertEqual(said, claim['learned_text'])
+        self.assertNotIn('area 4', said)
+
     def test_a_claim_with_no_way_reveals_nothing_more(self):
         self.play('2')
         _, state = self.runtime.load()
