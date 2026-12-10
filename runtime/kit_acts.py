@@ -71,7 +71,8 @@ def _combat_acts_schema():
 GO_WAYS = ('walk', 'climb', 'swim', 'fly', 'magic', 'other')
 GO_SCHEMA = {'type': 'object', 'additionalProperties': False,
              'properties': {'exit': {'type': 'string'},
-                            'how': {'type': 'string', 'enum': list(GO_WAYS)}},
+                            'how': {'type': 'string', 'enum': list(GO_WAYS)},
+                            'into': {'type': 'boolean'}},
              'required': ['exit']}
 SCHEMAS = {'handles': HANDLES_SCHEMA, 'downed': DOWNED_SCHEMA, 'combat_acts': _combat_acts_schema(),
            'go': GO_SCHEMA}
@@ -94,7 +95,8 @@ GO_RULE = ('{exit, how} when the PC leaves here this turn by one of acts.go.exit
            'the trail to a place it leads, heads for it, climbs, swims, flies or teleports there); how is '
            + ', '.join(GO_WAYS) + '. hint is the engine\'s guess: confirm it, correct it, or say {"exit": "none"} '
            'when he stays (a step toward something, a look down the trail, following a person here). Not sure '
-           'which way he means, and it matters? Ask (ask_player) and leave go out.')
+           'which way he means, and it matters? Ask (ask_player) and leave go out. into: true when your '
+           'words put him inside the place he reaches, not at its threshold.')
 RULES = {'handles': HANDLES_RULE, 'downed': DOWNED_RULE, 'combat_acts': _combat_acts_rule(), 'go': GO_RULE}
 
 
@@ -235,9 +237,10 @@ def check_combat_acts(value, offer):
 
 
 def check_go(value, offer):
-    """{exit, how} for a declared exit that this turn offered."""
-    require(isinstance(value, dict) and 'exit' in value and set(value) <= {'exit', 'how'},
-            'go is {exit, how}, or {"exit": "none"}')
+    """{exit, how, into} for a declared exit that this turn offered."""
+    require(isinstance(value, dict) and 'exit' in value and set(value) <= {'exit', 'how', 'into'},
+            'go is {exit, how, into}, or {"exit": "none"}')
+    require(value.get('into', False) in (True, False), 'go.into is true or false')
     require(offer, 'No exit is offered this turn: leave go out.')
     how = str(value.get('how') or 'walk').strip().casefold()
     require(how in GO_WAYS, f'go.how is one of {", ".join(GO_WAYS)}')
@@ -245,7 +248,7 @@ def check_go(value, offer):
     exits = offer.get('exits') or {}
     require(key in exits, f'go.exit {value["exit"]!r} is not offered here: one of {", ".join(sorted(exits))}, '
                           'or "none".')
-    return {'exit': key, 'how': how}
+    return {'exit': key, 'how': how, **({'into': True} if value.get('into') is True else {})}
 
 
 FIELDS = {'handles': check_handles, 'react': check_react, 'flourish': check_flourish,
