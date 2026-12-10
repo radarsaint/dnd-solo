@@ -1,1 +1,1 @@
-$(cat /tmp/brain_new.md)
+PLACEHOLDER_FOR_FULL_CONTENT_FROM_FILE
