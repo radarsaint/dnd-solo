@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 105,
+  "state_revision": 106,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "83bace74a32e267a719b0adc51fc3afefd50efbe",
-    "last_reviewed_on": "2026-12-09"
+    "last_semantic_commit": "c8710a8237558bcc0566b73845fad03ce89e7d48",
+    "last_reviewed_on": "2026-12-10"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "218ede3413c75b34042b8d10f972f4d0c2b7bc14",
+      "radarsaint/dnd-solo": "dc2960cf8522cad12edd3c29b58f315e7deb0ebb",
       "radarsaint/bfdm-corpus": "667a8d21616abb156e0cc78f1f572ac2a22debaa"
     },
     "context_inbox": {
@@ -24,10 +24,10 @@
   },
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
-    "completed_on": "2026-12-09",
-    "scope": "Triggered by dnd-solo PR #271 merge (Kit can declare a judged Module Map ending met (decision.module_ending), merge commit 218ede3413c75b34042b8d10f972f4d0c2b7bc14). Reviewed live main after previous checkpoint 02428d09. No new #115 comments beyond 6598407850.",
-    "result": "Narrow accept: Kit can now declare judged/said Module Map endings via chat-only decision.module_ending {id, why}; valid declaration latches the ending exactly as detected ones. Enables completion of books whose success ending is judged (previously impossible). Speedrun and status see it. Brain updated with capability note and reviewed SHA. No change to North Star, KRABS, or other durable model. No unresolved semantic contradiction.",
-    "resulting_brain_commit": "83bace74a32e267a719b0adc51fc3afefd50efbe",
+    "completed_on": "2026-12-10",
+    "scope": "Triggered by dnd-solo PR #272 merge (Crossing a Map way: Kit reads the room ahead, and a check called on the way in survives, merge commit dc2960cf8522cad12edd3c29b58f315e7deb0ebb). Reviewed live main after previous checkpoint 218ede34. No new #115 comments beyond 6598407850.",
+    "result": "Narrow accept: On Module Map crossing turns, arrival_preview ensures Kit's private context, roll targets, guards, and room-scoped packet read the room ahead. Checks called on the crossing turn move with the PC. Fixes context leak and PendingRuling on surviving rolls. Arrival remains doorstep. Brain updated with note and reviewed SHA. No change to North Star, KRABS, or other durable model. No unresolved semantic contradiction.",
+    "resulting_brain_commit": "c8710a8237558bcc0566b73845fad03ce89e7d48",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
