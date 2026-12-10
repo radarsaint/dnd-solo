@@ -494,6 +494,21 @@ class Projector:
         return {pid: p for pid, p in self.m['people'].items() if p['location'] == loc}
 
     # -- facts -----------------------------------------------------------------------
+    @staticmethod
+    def held_read_aloud(room, prov, src):
+        """The room's read-aloud from a trigger's own sentence on ("Suddenly the frost begins to
+        move..."): it describes the moment the trigger fires, so it is hidden on
+        arrival and shown when the trigger fires. Returns those fact keys, now hidden."""
+        if not src or not isinstance(src.get('offset'), int):
+            return []
+        held = []
+        for key, fact in room['facts'].items():
+            cite = (prov.get('fields') or {}).get('facts.%s' % key) or {}
+            if fact.get('visible') and isinstance(cite.get('offset'), int) and cite['offset'] >= src['offset']:
+                fact['visible'] = False
+                held.append(key)
+        return held
+
     def fact_for(self, room, prov, span, extra):
         """The compiled fact whose cited sentence covers ``span``; else a hidden ``mm_`` fact
         carrying the quote (a DM truth this room needs as a root)."""
@@ -685,6 +700,9 @@ class Projector:
                 handling['nouns'] = sorted(set(handling.get('nouns') or ()) | set(enc['trigger']['nouns']))
                 on = {'disturb': fact}
             trigger = {'id': eid, 'on': on, 'actors': keys, 'starts_combat': enc['starts_combat']}
+            held = self.held_read_aloud(room, prov, enc['trigger'].get('src'))
+            if held:
+                trigger['reveals'] = held
             if enc.get('surprise'):
                 s = enc['surprise']
                 trigger['surprise'] = {'dc': s['dc']['value']} if 'dc' in s else {'stealth': s['stealth']}

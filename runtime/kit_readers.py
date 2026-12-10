@@ -273,7 +273,7 @@ def _lines_out(groups, body):
         if prev is not None:
             p_column, p_y, p_size, p_heading, p_style = prev
             gap = p_y - y
-            # One heading set over two lines ("Encounter 1:" / "A Not-So-Fearsome Dragon")
+            # One heading set over two lines ("Encounter 1:" / "The Frozen Gate")
             # is one heading.
             if (heading and p_heading and style == p_style and out and out[-1]
                     and gap <= PARAGRAPH_GAP * max(p_size, size, 1)
@@ -302,7 +302,7 @@ _STAT_LINE = re.compile(r'^(?:>\s*)?(?:armor|armour)\s+class\b|^(?:>\s*)?hit\s+p
 
 
 def _bold_lead(group):
-    """A line that opens in bold ("Information the Characters Know. ...") starts a run-in
+    """A line that opens in bold ("Treasure Found. ...") starts a run-in
     paragraph: the typesetter's bold, not the wording, says so."""
     first = min(group, key=lambda c: c['x'])
     return bool(re.search(r'bold|black|heavy', first.get('font') or '', re.I))

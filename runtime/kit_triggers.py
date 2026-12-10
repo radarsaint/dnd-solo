@@ -37,7 +37,7 @@ from .state_context import require, reveal_actor, unperceived
 
 KINDS = ('disturb', 'enter')
 FEATURE_KINDS = ('move_feature', 'inspect_feature', 'enter_feature')
-FIELDS = {'id', 'on', 'starts_combat', 'actors', 'surprise', 'reveal', 'notice'}
+FIELDS = {'id', 'on', 'starts_combat', 'actors', 'surprise', 'reveal', 'notice', 'reveals'}
 
 
 def compile_triggers(source):
@@ -79,6 +79,10 @@ def compile_triggers(source):
                 f'trigger {tid}: reveal is one public line (up to 300 characters)')
         require(trigger.get('notice', False) is True or trigger.get('notice', False) is False,
                 f'trigger {tid}: notice is true or false')
+        reveals = trigger.get('reveals', [])
+        require(isinstance(reveals, list) and all(
+            isinstance(key, str) and isinstance((source.get('facts') or {}).get(key), dict) for key in reveals),
+            f'trigger {tid}: reveals lists the room facts it shows when it fires')
     return triggers
 
 
@@ -100,6 +104,12 @@ def apply_event(state, source, event):
         spec = (source.get('actors') or {}).get(actor_key) or {}
         if unperceived({**spec, **actor}):
             reveal_actor(actor, spec)
+    # The book's read-aloud for this moment ("Suddenly the frost begins to move...")
+    # was held from the arrival; it is perceivable now.
+    known = state.setdefault('known_facts', [])
+    for fact in trigger.get('reveals') or ():
+        if fact not in known:
+            known.append(fact)
     fired.append(key)
 
 

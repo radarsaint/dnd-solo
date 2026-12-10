@@ -19,7 +19,7 @@ from . import kit_adventure
 
 META = 'prep_cache.json'
 # Discard legacy entries whose mutable JSON may have been shared between saves.
-PREP_REVISION = 2
+PREP_REVISION = 3  # 3: trigger-held read-aloud; areas named by their read-aloud place word
 
 
 def cache_root(explicit=None):

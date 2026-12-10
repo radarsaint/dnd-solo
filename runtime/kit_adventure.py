@@ -1593,6 +1593,12 @@ def draft_room(db, key, index, text, span=None):
     place = re.sub(r'^(?:part|chapter)\s+\S+\s*[:.\-]\s*', '', (loc.get('name') or '').strip(), flags=re.I)
     place = re.sub(r'\s*\|\s*.*$', '', place).strip() or (loc.get('name') or 'here')
     called = place.lower()
+    # A location is often named for its encounter ("Frost Mites"): what the PC looks around
+    # is the place its read-aloud describes ("the cave"), when it names one.
+    from . import kit_opening
+    spoken = kit_opening.main_place(' '.join(item[1] for item in read))
+    if spoken:
+        called = spoken
     areas = {here: {'name': place, 'called': called if called.startswith('the ') else 'the ' + called}}
     prov = {'areas.here.name': {'offset': loc['offset'], 'quote': loc['name']}}
     exits, facts, flags = {}, {}, []
