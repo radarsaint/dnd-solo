@@ -9,6 +9,7 @@ import unittest
 import warnings
 import zlib
 from pathlib import Path
+from unittest import mock
 
 import sys
 ROOT = Path(__file__).resolve().parents[1]
@@ -221,6 +222,24 @@ class LabelPass(unittest.TestCase):
         self.assertIn('cart sits', spoken)
         self.assertNotIn('sealed letter', spoken)
         self.assertNotIn('if the characters', spoken)
+
+    def test_a_failed_recompile_is_reported_and_drops_the_stale_room(self):
+        report = self._ingest(CART)
+        request = report['label_request']
+        section = request['section']
+        kit_adventure.compile_location(self.db, section, neighbours=False)
+        stale = kit_adventure.room_file(self.db, section)
+        self.assertTrue(stale.is_file())
+
+        def broken(*args, **kwargs):
+            raise kit_adventure.IngestError(['synthetic compile failure'])
+
+        reply = _answer(request, lambda block: 'player' if block['kind'] == 'read_aloud' else 'dm', 'crawl')
+        with mock.patch.object(kit_adventure, 'compile_location', broken):
+            done = kit_labels.accept(self.db, reply)
+        self.assertEqual(done['stage'], 'labels_frozen', done)
+        self.assertIn('synthetic compile failure', done.get('recompile_failed') or '', done)
+        self.assertFalse(stale.is_file())
 
     def test_an_unknown_block_id_speaks_nothing_from_that_section(self):
         report = self._ingest(CART)

@@ -5,6 +5,9 @@ confirmed link hop, and rulings for the obvious next actions are loaded
 so the next response can be a commit, not a lookup. This is never called
 from landing or pick.
 """
+import hashlib
+import json
+
 
 def prepare_next(db, scene_key=None, beat=None):
     """Prefetch the current section's cheap next-move context. Structural only."""
@@ -74,6 +77,14 @@ def prepare_next(db, scene_key=None, beat=None):
     }
 
 
+def _beat_mark(beat):
+    """A short stable mark for the beat the prep was made for."""
+    if not beat:
+        return None
+    blob = json.dumps(beat, sort_keys=True, default=str, ensure_ascii=False)
+    return hashlib.sha256(blob.encode('utf-8')).hexdigest()[:16]
+
+
 def stash(db, scene_key=None, beat=None):
     """Write next-move prep onto the session sidecar once the opening is up."""
     from . import kit_skim
@@ -81,14 +92,20 @@ def stash(db, scene_key=None, beat=None):
         data = kit_skim._read(db)
     except Exception:
         data = {}
-    if data.get('next_move_prep'):
-        return data.get('next_move_prep')
+    want_key = scene_key or data.get('scene_key') or data.get('design_start_name')
+    want_beat = beat or (data.get('beat') if isinstance(data.get('beat'), dict) else None)
+    want_mark = _beat_mark(want_beat)
+    cached = data.get('next_move_prep')
+    # Prep is for the scene and beat it was made for. A moved scene makes it again.
+    if cached and cached.get('for_scene') == want_key and cached.get('for_beat') == want_mark:
+        return cached
     if data.get('status') != 'accepted' and not data.get('burst_spoken'):
         return None
-    found = prepare_next(db, scene_key or data.get('scene_key') or data.get('design_start_name'),
-                         beat or (data.get('beat') if isinstance(data.get('beat'), dict) else None))
+    found = prepare_next(db, want_key, want_beat)
     if not found:
         return None
+    found['for_scene'] = want_key
+    found['for_beat'] = want_mark
     try:
         fresh = kit_skim._read(db)
         fresh['next_move_prep'] = found

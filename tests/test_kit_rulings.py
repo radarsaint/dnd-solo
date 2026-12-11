@@ -168,6 +168,34 @@ class NextMovePrep(unittest.TestCase):
         again = kit_prefetch.stash(self.db)
         self.assertEqual(again.get('area_key'), found.get('area_key'))
 
+    def test_prep_for_a_previous_scene_is_not_served_after_the_scene_moves(self):
+        index = kit_adventure._load(self.db)[0]
+        start = index.get('start')
+        later = next(key for key, loc in index['locations'].items()
+                     if 'workshop' in (loc.get('name') or '').casefold())
+        kit_skim._write(self.db, {'status': 'accepted', 'burst_spoken': True, 'scene_key': start})
+        first = kit_prefetch.stash(self.db)
+        self.assertEqual(first.get('area_key'), kit_links.section_key(index, start))
+        data = kit_skim._read(self.db)
+        data['scene_key'] = later
+        kit_skim._write(self.db, data)
+        moved = kit_prefetch.stash(self.db)
+        self.assertEqual(moved.get('area_key'), kit_links.section_key(index, later))
+        self.assertNotEqual(moved.get('area_key'), first.get('area_key'))
+        self.assertEqual((kit_skim._read(self.db).get('next_move_prep') or {}).get('area_key'),
+                         moved.get('area_key'))
+        # A new beat in the same scene makes the prep again too.
+        beat = {'people': [{'name': 'Warden Quill', 'addressable': True}], 'fiction': []}
+        talked = kit_prefetch.stash(self.db, later, beat)
+        self.assertEqual(talked.get('talk_ready'), ['Warden Quill'])
+        # The old area's rulings are not served as prefetched for the new one.
+        data = kit_skim._read(self.db)
+        data['next_move_prep'] = first
+        kit_skim._write(self.db, data)
+        stashed, _hit = kit_rulings._stashed_match(
+            self.db, 'I search the cases for a satchel.', kit_links.section_key(index, later))
+        self.assertFalse(stashed)
+
 
 
 
