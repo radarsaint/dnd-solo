@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 120,
+  "state_revision": 121,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "d3e06bff1337da1c9d99cf37febabed0d280b6e7",
+    "last_semantic_commit": "068cf87c9428d3e22b266b79a66ffd75612cddb4",
     "last_reviewed_on": "2026-12-11"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "60df05c11c3c834019a0f4bfbd24875e4bc1a1bc",
+      "radarsaint/dnd-solo": "068cf87c9428d3e22b266b79a66ffd75612cddb4",
       "radarsaint/bfdm-corpus": "667a8d21616abb156e0cc78f1f572ac2a22debaa"
     },
     "context_inbox": {
@@ -25,9 +25,9 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-11",
-    "scope": "Triggered by dnd-solo PR #292 merge (Place lead-ins, relations and cues by part position, not part title, merge commit 60df05c11c3c834019a0f4bfbd24875e4bc1a1bc). No new #115 comments beyond 6598407850. BFDM main unchanged.",
-    "result": "Accept #292: kit_scenes now groups rooms by the part they sit in (position) rather than title label for lead-ins, relations and cues, so re-titled parts during indexing do not mis-anchor. No Project Brain claims about scene scoring or part matching are altered; the high-level note that legacy kit_scenes remains on the live path is unchanged. No brain correction required. No unresolved semantic contradiction from this pass.",
-    "resulting_brain_commit": "d3e06bff1337da1c9d99cf37febabed0d280b6e7",
+    "scope": "Triggered by dnd-solo PR #293 merge (Carry Kit's threads and plan beats across room files, merge commit 068cf87c9428d3e22b266b79a66ffd75612cddb4). No new #115 comments beyond 6598407850. BFDM main unchanged.",
+    "result": "Accept #293: Kit's open threads and plan beats now travel across room files by rule (kit_threads.travelling, kit_plan.travelling, kit_rooms.carry_intentions). Open threads go on unless they name a secret of the room left; plan beats go on when owner and roots resolve in the room arrived in and are not local to the left room (facts/hooks stay). Moved, not copied, so a paid-off thread does not return. The Project Brain already states the rule under World and memory and deletes the prior gap; no further correction required. No unresolved semantic contradiction from this pass.",
+    "resulting_brain_commit": "068cf87c9428d3e22b266b79a66ffd75612cddb4",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
