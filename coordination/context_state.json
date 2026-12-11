@@ -2,7 +2,7 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 116,
+  "state_revision": 117,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
@@ -11,7 +11,7 @@
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "aba6004c6469eab8353eb0196535ddbdcca64088",
+      "radarsaint/dnd-solo": "fa472e1a3e25f6b735ae4fd8fd90e2d72013790a",
       "radarsaint/bfdm-corpus": "667a8d21616abb156e0cc78f1f572ac2a22debaa"
     },
     "context_inbox": {
@@ -25,8 +25,8 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-11",
-    "scope": "Triggered by dnd-solo PR #288 merge (Rewrite the Project Brain as the model of how Kit works, merge commit aba6004c6469eab8353eb0196535ddbdcca64088). No new #115 comments beyond 6598407850. BFDM main unchanged.",
-    "result": "Accept #288: Project Brain rewritten from per-merge log to the model of how Kit works (what Kit is, standing principles, game end-to-end, a turn including host re-anchor, ownership, code locations, known disagreements). Claims checked against live code. No further brain correction needed. No change to North Star or KRABS. No unresolved semantic contradiction from this pass.",
+    "scope": "Triggered by dnd-solo PR #289 merge (Remove three stale code paths the Foundry audit flagged, merge commit fa472e1a3e25f6b735ae4fd8fd90e2d72013790a). No new #115 comments beyond 6598407850. BFDM main unchanged.",
+    "result": "Accept #289: three correctness fixes (kit_scenes.collect room membership by position not title; kit_labels._recompile reports failures and drops stale cache; kit_prefetch.stash keys prep to scene+beat and area). Aligns code with intended behavior. No change to Project Brain model of how Kit works. No unresolved semantic contradiction from this pass.",
     "resulting_brain_commit": "aba6004c6469eab8353eb0196535ddbdcca64088",
     "reconciled_comment_id": 6598407850
   },
