@@ -100,5 +100,57 @@ class RetitledPartKeepsItsRooms(unittest.TestCase):
         self.assertTrue(any('shelf' in check['name'].casefold() for check in checks), checks)
 
 
+LEAD = '\n'.join([
+    'PART 1: THE LOW FIELDS',
+    '',
+    '1. Old Barn',
+    'Hay bales lean against the wall and a ladder climbs to a loft of loose boards.',
+    '',
+    'PART 2 | THE HIGH PASS',
+    '',
+    'You climb out of the gorge onto a wind-scoured saddle between two grey peaks.',
+    'If the characters linger here, the wind drives sleet across the open stone.',
+    '',
+    '1. Stone Hut',
+    'A squat hut of piled stones sits against the slope with a cold hearth inside.',
+]) + '\n'
+
+
+class RetitledPartLeadIn(unittest.TestCase):
+    """A re-titled part's lead-in belongs to that part, by position.
+
+    The rooms carry the first spelling of the part title; the part list carries
+    the cleaner second one. Finding the lead-in, placing a scene against the
+    rooms, and anchoring a lone cue all go by where the text sits.
+    """
+
+    def setUp(self):
+        old = 'PART 2 | THE HIGH PASS'
+        self.new = 'PART 2: THE HIGH PASS'
+        self.part_two = LEAD.index(old)
+        self.chapters = [{'title': ONE, 'offset': LEAD.index(ONE), 'page': 1},
+                         {'title': self.new, 'offset': self.part_two, 'page': 2}]
+        self.heads = [
+            ('chapter', LEAD.index(ONE), None, None, ONE),
+            ('location', LEAD.index('1. Old Barn'), '1', 'Old Barn', ONE),
+            ('chapter', self.part_two, None, None, old),
+            ('location', LEAD.index('1. Stone Hut'), '1', 'Stone Hut', old),
+        ]
+        self.scenes, self.checks, _front = kit_scenes.collect(LEAD, self.heads, self.chapters, lambda off: 1)
+
+    def test_the_lead_in_is_part_twos_opening_and_starts_in_part_two(self):
+        opening = [head for head in self.scenes if head[4] == self.new]
+        self.assertTrue(opening, self.scenes)
+        record = opening[0][2]
+        self.assertGreaterEqual(record['offset'], self.part_two, record)
+        self.assertEqual(record['anchor']['name'], 'Stone Hut', record)
+
+    def test_the_lead_in_cue_is_not_anchored_in_part_ones_room(self):
+        for item in list(self.checks) + [head[2] for head in self.scenes]:
+            anchor = (item.get('anchor') or {}).get('name') if isinstance(item.get('anchor'), dict) else None
+            if item.get('offset', 0) >= self.part_two:
+                self.assertNotEqual(anchor, 'Old Barn', item)
+
+
 if __name__ == '__main__':
     unittest.main()
