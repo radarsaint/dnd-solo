@@ -34,7 +34,9 @@ FULL_EVERY = 8               # re-send both bodies at least every 8 committed tu
 REJECT_STREAK = 2            # after this many rejections the next packet gets rejection_notice
 MANIFEST_ECHO = '{"session": "<session_manifest.hash>", "room": "<room_manifest.hash>"}'
 MANIFEST_RULE = ('session_manifest and room_manifest are copies you keep; "cached": true means use the copy you '
-                 'were sent (rehydrate --turn-id T if lost). Echoing "manifest" in your output is optional.')
+                 'were sent (rehydrate --turn-id T if lost). Echoing "manifest" in your output is optional. '
+                 'voice_anchor is Kit\'s voice, every turn; persona_refresh is her whole personality again at a '
+                 'new scene: read it before you narrate.')
 
 
 class ManifestMismatch(InvalidChange):

@@ -72,11 +72,12 @@ offered only when a save already chose it. New preparation work belongs in the M
    If the engine needs something first (a roll, a ruling), it raises a pending ruling; the attempt is
    recorded publicly and the next packet shows Kit the call.
 2. **The host is reminded who Kit is.** A long chat drifts back toward the host model's default
-   voice. The full personality core comes back at least once per scene: on the first packet after
-   the PC leaves a room and on the first packet after a fight ends. It also comes back whenever the
-   host shows it has lost it. Between those, every packet carries a short anchor of Kit's voice. So
-   Kit at turn 200 is the same person as Kit at turn 1. The persona is never dropped from play to
-   save space.
+   voice. The full personality core comes back once per scene (`persona_refresh` in
+   `KitChatBridge._layer`): on the first packet of a session or after a resume, on the first packet
+   in another room or area, and on the first packet after a fight ends. `rehydrate` gives it back
+   whenever the host has lost it. Every other packet carries a short anchor of Kit's voice
+   (`voice_anchor`, her Voice Spec). So Kit at turn 200 is the same person as Kit at turn 1. Compact
+   mode also gets the refresh: the persona is never dropped from play to save space.
 3. **Kit decides and performs.** The host, as Kit, returns `{decision, performance}`. The decision
    carries her calls: `roll_call`, `ask_player`, `pc_state`, and the acts offered this turn
    (`go`, `with_party`, `combat_acts`, `handles`, `downed`, `world_response`, `module_ending`,
@@ -140,12 +141,12 @@ These are known. Each is a reason to change the code, not the model.
 - **`kit_agent.py` is about 10,000 lines** and holds much of the engine's word-matching guesswork.
   Nobody holds it whole. It should split along the lines in section 6, and its word lists should
   shrink to the floor as Kit's offers cover their cases.
-- **Kit's personality is sent once and then left to drift.** The full core goes to the host in the
-  first packet only; after that the packet carries just its hash (`kit_manifest.manifest_cache`), and
-  only `rehydrate` brings it back. A resumed save switches to compact mode, which removes the core
-  from the packet and asks the host to fetch it if it notices it is missing (`kit_telemetry.compact_parts`).
-  The old every-8-turns resend (`kit_manifest.plan_sends`, `FULL_EVERY`) is no longer called. Nothing
-  re-anchors a drifting host.
+- **Kit's intentions stay in the room she made them in.** Her private plan (`kit_plan`) and open
+  threads (`kit_threads`) are not session state (`kit_rooms.SESSION_KEYS`): crossing into another
+  room file archives them with the room left (`kit_rooms.mounted_state`), and they come back only on
+  a return. Some should travel (a promise an NPC made to the PC),
+  some must not (a setup rooted in one room's secret). Carrying them needs a rule for which is which,
+  not a blanket move to session state.
 - **Brendon's judgment barely reaches Kit at the table.** `kit_judgment` is a fixed handful of
   records. Reviewed lessons from the BFDM corpus and the tablet have no path into her packet yet.
 - **Kit's planning does not flow into play.** Creative work outside a Module Map (the Atelier
