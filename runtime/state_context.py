@@ -291,6 +291,11 @@ def reveal_actor(actor, spec=None):
         actor['conditions'] = [c for c in merged['conditions'] if str(c).casefold() not in HIDING_MARKS]
 
 
+def fact_order(key):
+    """A fact id's place in book order: its numbers compare as numbers (seen_2 before seen_10)."""
+    return [(0, int(part), '') if part.isdigit() else (1, 0, part) for part in re.split(r'(\d+)', str(key)) if part]
+
+
 def encode(value):
     return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
 
@@ -549,7 +554,8 @@ class Runtime:
     def _observe(state, source):
         # Fixture visibility is explicit. A production adapter must supply perception,
         # light, concealment, and discovery rulings before accepting a reveal.
-        for key, fact in source['facts'].items():
+        # Book order: the stored source is key-sorted, so seen_10 would come before seen_2.
+        for key, fact in sorted(source['facts'].items(), key=lambda item: fact_order(item[0])):
             if fact['area'] == state['area'] and fact['visible'] and key not in state['known_facts']:
                 state['known_facts'].append(key)
                 room = state.get('room') or {}

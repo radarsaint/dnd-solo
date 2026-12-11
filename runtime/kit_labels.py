@@ -822,8 +822,11 @@ def apply_blocks(read, dm, blocks):
     return spoken, hidden
 
 
-def player_hears(db, source):
-    """Lines the player may hear in this room. None when this is not an ingested scene."""
+def player_hears(db, source, area=None):
+    """Lines the player may hear in this room. None when this is not an ingested scene.
+
+    ``area``: where the PC is. A room with Map places inside it holds several places' read-aloud;
+    only this area's is heard here."""
     if not str((source or {}).get('id') or '').startswith('adv-'):
         return None
     key = section_for_room(db, (source or {}).get('id'))
@@ -842,8 +845,12 @@ def player_hears(db, source):
         room = json.loads(path.read_text(encoding='utf-8'))
     except (OSError, ValueError):
         return []
+    inside = [name for name, entry in (room.get('areas') or {}).items() if not (entry or {}).get('outside')]
+    only = area if area and len(inside) > 1 else None
     lines = []
     for fact in (room.get('facts') or {}).values():
+        if only and isinstance(fact, dict) and fact.get('area') != only:
+            continue
         if isinstance(fact, dict) and fact.get('visible') and fact.get('text') and not leak(fact.get('text')):
             from .kit_skim import _unsafe
             if not _unsafe(fact.get('text')):

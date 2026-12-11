@@ -149,6 +149,8 @@ but no engine acts on it.
       "connections": [{"to": "<loc>", "secret": bool, "src": Span, "found_by"?: "<clue>", "guarded_by"?: ["<person>"]}],
       "situation"?: Text,                               // what is going on here now
       "pace"?: int,                                     // an agenda advance is due every N turns here
+      "places"?: [{"id", "name": Text, "from": Span, "joins"?: ["here" | "<earlier place id>"]}],
+                                                        // places inside this one location, in book order
       "scene"?: {"about"?: Text, "purposes"?: [{"what": Text, "for": Text}],
                  "hooks"?: [{"id", "by": "<person>", "text": Text, "primary", "within_beats"?, "delivered_when": Condition}],
                  "thresholds"?: [{"when": Text, "then": Text, "trigger"?: Condition, "shift"?: {"people", "by"|"to"}}],
@@ -213,6 +215,8 @@ roots to cite this room's facts, actors or claims.
 | Map | Room JSON in `R'` | Rule |
 |---|---|---|
 | `locations[L]` areas, exits, facts | unchanged from `R` | Compiled, already verified |
+| `locations[L].places` | areas of `R` (applied at compile, `kit_adventure.draft_room`) | One heading can hold several places the book walks through (a challenge on a path, a balcony over a hall). Each place is an area from its `from` sentence to the next place's; `here` is the lead-in. Read-aloud, DM text, actors and triggers go to the area whose text holds them, and the caps (12 read-aloud lines, the DM budget) count per area. A place joins the places in `joins`, else the one before it. A way out of the location leaves from the place whose text states it. The player hears only the read-aloud of the place they stand in. Checked at prep: `from` sits inside the location, ids are new, `joins` names only `here` or earlier places. |
+| `locations[L].connections` | ways of `R`, **added** to the indexer's | Applied at compile too: a way the indexer missed ("proceed to the next encounter") is still a way, cited by its `src`. The indexer's own ways stay. A Map that adds places or ways recompiles the room at install. |
 | `people[p]` with `location == L` | `actors[key]` | `key` = person id, plus `_n` per head when `count > 1`. The compiler's actor for the same creature (`slug(name)`, `_n`) is rebound and renamed, keeping its parsed `stat_block`. Compiled actors no person claims are dropped and listed in `_module_map.dropped_actors`. `status` = `hidden` if `hidden`, else `alive`. `visible` = not hidden. |
 | `p.stats` | `actors[key].stat_block` | `{"srd": x}` becomes `{"srd": x.lower()}`, or the resolved SRD line with `hp` when `hp` is given. `{"book": n}` uses the compiler's parse (`kit_adventure.parse_stat_block`). `null` drops the stat block and sets `role: "speaker"` (a non-combatant). If the SRD line carries `abilities`, also set `actors[key].stats` for `kit_claims`. |
 | `p.wants`, `p.goal_now` | `motive` = wants (or goal_now). `immediate_goal` = goal_now. `goal_authority` = `source` if the goal is Sourced, else `inferred`. `goal_evidence` = `[{unit:"book", offset, quote}]`. | This is what turns on `kit_world_response.offer` and the brief's wants. |

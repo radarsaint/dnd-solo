@@ -308,7 +308,29 @@ def check(doc, text, index=None):
         known = (index.get('locations') or {})
         found += ['locations.%s: not a location of the prepared book' % loc
                   for loc in doc['locations'] if loc not in known]
+        found += place_problems(doc, known)
     return found
+
+
+def place_problems(doc, known):
+    """A location's places sit inside its own text, have their own ids, and join only
+    places before them (or ``here``, the location's lead-in)."""
+    out = []
+    for loc, entry in (doc.get('locations') or {}).items():
+        body = (known.get(loc) or {}).get('body')
+        earlier = {'here'}
+        for n, place in enumerate(entry.get('places') or ()):
+            where = 'locations.%s.places[%d]' % (loc, n)
+            offset = place['from']['offset']
+            if body and not body[0] < offset < body[1]:
+                out.append('%s: from is not inside this location\'s text' % where)
+            if place['id'] in earlier or place['id'].startswith('to_'):
+                out.append('%s: id %r is taken' % (where, place['id']))
+            for other in place.get('joins') or ():
+                if other not in earlier:
+                    out.append('%s: joins %r, which is not here or a place before it' % (where, other))
+            earlier.add(place['id'])
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -410,7 +432,7 @@ def install(db, source):
     rooms = {}
     for loc in doc['locations']:
         try:
-            draft, sidecar = kit_adventure.draft_room(db, loc, index, text)
+            draft, sidecar = kit_adventure.draft_room(db, loc, index, text, mapped=doc['locations'][loc])
             projected = overlay(db, loc, draft, dict(sidecar), index, text, doc=doc)
         except kit_adventure.IngestError as exc:
             problems += ['location %s: %s' % (loc, p) for p in exc.problems]
@@ -429,8 +451,13 @@ def install(db, source):
         if not room_path.is_file():
             continue
         room = json.loads(room_path.read_text(encoding='utf-8'))
-        if room.get('_module_map'):
-            # Projected by an earlier Map: compile it again so nothing of the old Map stays.
+        entry = doc['locations'].get(loc) or {}
+        linked = {((a.get('room_link') or {}).get('adventure') or {}).get('location')
+                  for a in (room.get('areas') or {}).values()}
+        reshaped = bool(entry.get('places')) or any(c['to'] not in linked for c in entry.get('connections') or ())
+        if room.get('_module_map') or reshaped:
+            # Projected by an earlier Map, or this Map adds places or ways: compile it again,
+            # so the room has the Map's shape and nothing of an old Map stays.
             kit_adventure.compile_location(db, loc, neighbours=False, source_sha=index['sha256'])
             recompiled.append(loc)
             continue
@@ -495,6 +522,20 @@ class Projector:
 
     # -- facts -----------------------------------------------------------------------
     @staticmethod
+    def area_at(room, prov, offset):
+        """The area whose text holds ``offset``: a Map place inside the location, else the
+        starting area (the area of the nearest compiled fact at or before it)."""
+        start = room.get('starting_area', 'here')
+        if not isinstance(offset, int):
+            return start
+        best = None
+        for key, fact in room['facts'].items():
+            cite = ((prov.get('fields') or {}).get('facts.%s' % key) or {}).get('offset')
+            if isinstance(cite, int) and cite <= offset and (best is None or cite > best[0]):
+                best = (cite, fact.get('area') or start)
+        return best[1] if best and best[1] in (room.get('areas') or {}) else start
+
+    @staticmethod
     def held_read_aloud(room, prov, src):
         """The room's read-aloud from a trigger's own sentence on ("Suddenly the frost begins to
         move..."): it describes the moment the trigger fires, so it is hidden on
@@ -502,8 +543,14 @@ class Projector:
         if not src or not isinstance(src.get('offset'), int):
             return []
         held = []
+        cites = {key: ((prov.get('fields') or {}).get('facts.%s' % key) or {}).get('offset') for key in room['facts']}
+        before = [(off, key) for key, off in cites.items() if isinstance(off, int) and off <= src['offset']]
+        # Only the trigger's own place: a later place inside the same location keeps its read-aloud.
+        area = room['facts'][max(before)[1]].get('area') if before else None
         for key, fact in room['facts'].items():
-            cite = (prov.get('fields') or {}).get('facts.%s' % key) or {}
+            cite = {'offset': cites[key]}
+            if area is not None and fact.get('area') != area:
+                continue
             if fact.get('visible') and isinstance(cite.get('offset'), int) and cite['offset'] >= src['offset']:
                 fact['visible'] = False
                 held.append(key)
@@ -615,7 +662,7 @@ class Projector:
             for n, key in enumerate(keys, 1):
                 actor = copy.deepcopy(room['actors'].get(compiled[n - 1]) or room['actors'].get(key) or {})
                 actor.update(name=p['name'] if len(keys) == 1 else '%s %d' % (p['name'], n),
-                             location=room.get('starting_area', 'here'),
+                             location=self.area_at(room, prov, (p.get('presence') or {}).get('offset')),
                              status='hidden' if p['hidden'] else 'alive', visible=not p['hidden'])
                 stats = p.get('stats')
                 if stats and 'srd' in stats:
@@ -693,7 +740,7 @@ class Projector:
                 continue
             keys = [k for pid in enc['people'] for k in bound[pid]]
             if enc['trigger']['on'] == 'enter':
-                on = {'enter': room.get('starting_area', 'here')}
+                on = {'enter': self.area_at(room, prov, (enc['trigger'].get('src') or {}).get('offset'))}
             else:
                 fact = self.fact_for(room, prov, enc['trigger']['feature'], extra)
                 handling = room['facts'][fact].setdefault('handling', {'nouns': []})
