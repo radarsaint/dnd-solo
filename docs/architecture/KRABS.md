@@ -2,8 +2,8 @@
 
 **Kit Reference Architecture & Behavioral Specification**
 
-**Version:** 0.2.2 — DM Handoffs Pass  
-**Status:** Canonical specification. Supersedes v0.1, the PR #44 v0.2 draft, and v0.2.1.
+**Version:** 0.2.3 — Authority and Behavioral Reconciliation (9 December 2026)  
+**Status:** Canonical product-direction and behavioral specification. Supersedes v0.2.2 and earlier versions. Not a report of current implementation or a development queue.
 
 **Canonical implementation repository:**  
 https://github.com/radarsaint/dnd-solo
@@ -19,7 +19,7 @@ Repository visibility does not decide authority. Public or private settings do n
 
 ## 0. How to Read This Document
 
-KRABS defines what Kit is supposed to become and the contracts implementations must satisfy.
+KRABS defines what Kit is supposed to become and the enduring contracts implementations must satisfy. [COORDINATION.md](../../COORDINATION.md) defines authority by domain. Current product direction from Brendon governs accepted changes; live main, exact-commit tests and actual play establish what is implemented and verified. [PROJECT_CONTROL.md](../../PROJECT_CONTROL.md) orients current engineering; [issue #28](https://github.com/radarsaint/dnd-solo/issues/28) owns the 1.0 acceptance gate. Do not convert this specification into a parallel work queue. Historical mechanisms are evidence and examples, not mandatory implementation dependencies.
 
 It does not assume every useful theory about Dungeon Master judgment is executable architecture.
 
@@ -85,71 +85,15 @@ Dungeon Master is her principal vocation, not the boundary of her identity. The 
 
 ---
 
-## 2. Current Executable Baseline
+## 2. Executable Baseline and Acceptance Authority
 
-**Status:** AS BUILT
+**Status:** LIVE IMPLEMENTATION AND ACCEPTANCE ARE EXTERNAL TO THIS SPECIFICATION
 
-KRABS is not a greenfield proposal.
+KRABS is not a greenfield proposal. Its requirements apply to an existing runtime, but an inventory of implemented machinery would duplicate and eventually conflict with live engineering evidence.
 
-The current executable system is much narrower than the intended end state.
+Use [PROJECT_CONTROL.md](../../PROJECT_CONTROL.md) for the current product and implementation orientation, live main and its tests for executable truth, and the owning issue or PR for current work. [Issue #28](https://github.com/radarsaint/dnd-solo/issues/28) defines the immediate whole-adventure 1.0 acceptance gate. Earlier checkpoints and failure evidence remain available through Git history and dated reports.
 
-The executable runtime now includes whole-book Module Map preparation, room projection and world response, as well as SQLite state and the chat bridge. This is implemented machinery, not general DM-quality acceptance. See PROJECT_CONTROL.md and docs/rebuild/HANDOFF.md for the current defects and complete-adventure gate; dated implementation labels elsewhere in this specification are not a live status report.
-
-The implemented foundation includes, in various degrees:
-
-- SQLite-backed persistent state;
-- an append-only event ledger;
-- restartable snapshots;
-- revision checks that reject stale writers;
-- idempotent turn handling;
-- atomic persistence of accepted state changes;
-- bounded context assembly;
-- player-safe state projection;
-- fixture-defined topology and hidden information;
-- persistent canon details created during play;
-- some source-grounded adjudication;
-- a playable card procedure;
-- claims and knowers;
-- character-sheet-backed checks in supported paths;
-- private Kit decision records;
-- scene discernment;
-- actor goals and agendas;
-- public-safe decision carriers;
-- performance generation;
-- validation and retry;
-- separate runtime-correctness and human-quality evaluation.
-
-The implementation does not establish:
-
-- a complete D&D rules engine;
-- general adventure-source retrieval;
-- arbitrary creative-action adjudication;
-- general NPC belief evolution;
-- a complete relationship model;
-- multiple simultaneous player scenes;
-- global campaign concurrency;
-- a director role;
-- guest-DM scene ownership;
-- continuous community operation;
-- cross-platform publication guarantees;
-- proof that Kit is an excellent DM.
-
-The current laboratory has already produced important historical failures. These are regression/evaluation evidence, not claims that every failure remains present on current `main`.
-
-Passing automated tests did not prevent:
-
-- lifeless NPCs;
-- generic Kit voice;
-- a nonsensical Kit aside;
-- an authored marked-deck interaction being flattened into trivial high-card gambling;
-- the gambling minigame displacing the larger encounter;
-- weak scene momentum;
-- an unsupported equipment assumption affecting a check;
-- excessive response latency.
-
-These failures are evidence.
-
-The purpose of the prototype is to make such failures diagnosable.
+Implementation does not establish successful transfer, complete-adventure acceptance, or satisfying play. Correctness and DM quality remain separate gates (§4.10, §27). Historical playtest failures inform regression and evaluation; they are not claims about current main without retesting.
 
 ---
 
@@ -222,7 +166,7 @@ It may not be the first place that result comes into existence.
 
 If a private Kit decision is supposed to change the player's experience, something observable must carry that decision into play.
 
-The current runtime already implements this pattern through checked public-safe carriers.
+An observable fictional or mechanical effect must legitimately express the decision. Checked public-safe carriers are one historical implementation approach, not a required representation for every creative choice (see §17).
 
 ### 4.7 Story importance does not create facts
 
@@ -290,6 +234,26 @@ This applies to choices, reactions, commitment points, rolls, resource decisions
 
 Latency reduction may be a useful consequence of correct handoffs. It is not the reason for the rule.
 
+### 4.15 Kit interprets; the engine referees
+
+Kit interprets natural player declarations and exercises DM judgment. The engine owns authoritative rules, state and committed consequences. A deterministic router must not define the limits of natural player intent or make ordinary play depend on guessing accepted wording. The player owns their character's decisions and dice. Novel actions remain possible when the fiction and rules permit them. Concrete interfaces and fallback behavior are implementation choices; [PR #277](https://github.com/radarsaint/dnd-solo/pull/277) is a proposal, not an accepted or implemented interface by virtue of this invariant.
+
+### 4.16 Encounters do not predetermine combat
+
+A creature, adversary or threat creates a situation, not automatically a fight. Interaction, avoidance, negotiation, observation, animal handling and combat remain available as appropriate to the fiction. Combat begins when actions or established circumstances actually warrant it, not merely because a room is classified as an encounter.
+
+### 4.17 Arrival follows the fiction
+
+Where a character arrives and what they perceive depend on their approach, the place's geometry, access constraints and current world state. No universal doorstep or interior arrival rule overrides those facts. Immediate consequences and encounter triggers follow their actual fictional conditions.
+
+### 4.18 Questions are instruments of creative play
+
+Kit may ask questions to invite characterization, exploration, expression and investment, not merely to resolve missing mechanical information. Such questions should serve the moment and preserve player agency; they must not become obligatory approvals or substitutes for a ruling Kit can already make.
+
+### 4.19 Adventure capability is format-independent
+
+Kit must eventually understand, prepare, create and run adventures from authorized source material in different formats, or from her own authored preparation. Particular readers, Module Maps and publishing conventions are implementation approaches, not limits on the product's intended creative capability. This is a behavioral requirement, not a claim of current format support.
+
 ---
 
 ## 5. Authority Model
@@ -343,7 +307,7 @@ Kit still has to decide:
 - what deserves future preparation;
 - what deserves director attention.
 
-That decision problem remains central.
+That decision problem remains central. Kit interprets the player's declaration and supplies judgment; the engine enforces authoritative rules and state and resolves or validates consequential changes. Neither a wording classifier nor an authored route substitutes for the player's actual intent (§4.15).
 
 ---
 
@@ -677,9 +641,7 @@ Section 10 and this section describe one problem from two sides:
 
 **Status:** PARTLY AS BUILT / REQUIRED GENERALIZATION
 
-The current runtime already separates accepted events, private decisions, public carriers, performance, validation, and commit in several paths.
-
-KRABS generalizes the ordering without requiring a particular call graph.
+KRABS requires consequential rulings to be inspectable and constrained by authoritative rules, knowledge and state before their effects are published. It does not require the historical sequence of private decisions, public carriers, performance, validation and commit as separate mechanisms or calls. Kit interprets and adjudicates where judgment is required; the engine referees consequential effects.
 
 The core contract is:
 
@@ -795,13 +757,11 @@ A tavern game does not automatically require a game engine.
 
 ## 14. Source Retrieval
 
-**Status:** FIXTURE-LEVEL AS BUILT / REQUIRED GENERALIZATION
+**Status:** REQUIRED CAPABILITY / IMPLEMENTATION AND ACCEPTANCE IN LIVE MAIN
 
 "Retrieve before inventing" is only meaningful if the runtime can actually retrieve.
 
-The runtime supports authorized PDF/text import, structural indexing, host-prepared whole-book Module Maps, and scoped room projection. Authored fixtures remain regression inputs; neither fixtures nor these mechanisms establish reliable general source retrieval. See [current development](../../PROJECT_CONTROL.md) and [the Module Map contract](../rebuild/MODULE_MAP.md).
-
-**As built (December 2026), reading a purchased PDF:** extraction is deterministic and happens once, at preparation; play runs from the Map and compiled rooms and never re-reads the PDF. The layout reader (`runtime/kit_readers.py`, pdfplumber when installed) learns the book's typesetting from the book itself: the body style is the face and size that set the most text; headings are larger styles; running heads and footers are styles found only in the margins on several pages; and the read-aloud box is the fill colour the author's own cues ("read the following:") sit above. Boxes in other fills (DM sidebars, stat frames) are not spoken to the player. Dice-only stat blocks ("Hit: 1d6 slashing damage", as in introductory books) are parsed with the 5e average. The test book for this is an official purchased adventure kept outside the repository; regression tests use synthetic pages only.
+Kit must work from authorized adventure material in different formats, including material she creates herself. The source reader and preparation method must preserve meaningful authored structure, provenance, hidden information and fictional conditions, without assuming one book layout or requiring the source to be a PDF. See [current development](../../PROJECT_CONTROL.md) and [the Module Map contract](../rebuild/MODULE_MAP.md) for the current implementation approach and its limits. Concrete reader support and tests belong in live main, not in this specification.
 
 Production Kit requires source retrieval capable of answering:
 
@@ -854,9 +814,9 @@ The architecture should solve this before investing heavily in sophisticated fal
 
 ## 16. Scene Discernment
 
-**Status:** AS BUILT IN BOUNDED FORM / TRANSFER UNPROVEN
+**Status:** REQUIRED BEHAVIOR / MECHANISM AND TRANSFER SUBJECT TO EVIDENCE
 
-"docs/architecture/scene-discernment.md" is an existing runtime contract and should be treated as such.
+The [scene-discernment contract](scene-discernment.md) records earlier bounded design and implementation work. Its useful behavioral principles survive; its historical mechanism is not a mandatory dependency for every turn. Verify present implementation and transfer against live main and actual play.
 
 Kit reads together:
 
@@ -874,43 +834,19 @@ Important negative constraints already exist:
 - "none" is a valid result;
 - quiet observation does not justify summoning a plot-bearing NPC.
 
-KRABS ratifies these principles.
-
-It does not replace the existing scene-discernment contract with a broader abstract action list.
-
-The major unknown is transfer.
-
-One regression fixture cannot establish transfer across an adventure.
-
-A second genuinely different playable scene is required before this mechanism can be considered generic.
+KRABS ratifies these principles, not a particular action list or call structure. Apply them in diverse scenes and whole adventures; a bounded regression fixture alone cannot establish general transfer. The immediate acceptance route is §32 and issue #28.
 
 ---
 
 ## 17. The Expression Contract
 
-**Status:** AS BUILT IN BOUNDED FORM / QUALITY UNPROVEN
+**Status:** REQUIRED BEHAVIOR / MECHANISM OPEN
 
-The existing expression-gap work establishes a useful general contract:
+The expression-gap work established a useful lesson: a private decision meant to affect play is of no value unless it makes a legitimate, perceptible difference to the player's experience.
 
-> Every private decision intended to change the player's experience requires a public-safe carrier the performer receives and the validator can inspect.
+Consequential rulings must remain inspectable and consistent with authoritative state, mechanics, player agency and information boundaries. Creative expression does not require a structured intermediate artifact or validator for every choice. The host may express judgment directly when those integrity constraints are satisfied.
 
-Current carriers include structures such as:
-
-- "reply_to";
-- "scope";
-- "kit_focus";
-- actor objectives and tactics;
-- callbacks and other checked public direction.
-
-The exact fields may evolve.
-
-The architectural pattern should remain.
-
-A private trace saying Kit cared about NPC embodiment is worthless if the spoken exchange still sounds generic.
-
-Likewise, private knowledge that a threat is severe does not help if no legitimate evidence makes that severity perceptible to the player.
-
-A carrier without an evaluation path is a hope.
+Public-safe carriers (such as reply targets, actor objectives, callbacks or focus fields) are useful when they solve a demonstrated expression or integrity failure. Their specific schema and use are not constitutional requirements. Style advice should help Kit perform, not reject otherwise valid turns. Evaluate whether the intended effect reaches the player through actual play, not merely whether a private trace declares it.
 
 ### 17.1 DM handoffs
 
@@ -957,6 +893,8 @@ Kit then yes-ands the player's description into the world's response without all
 These windows are selective. They are not required after every hit, success, spell, or social check.
 
 #### Other legitimate handoffs
+
+**Creative invitation.** Ask a question when the answer creates a meaningful opportunity for roleplay, exploration, characterization or player expression, even if the mechanics are already clear. Do not require a response merely to fill a form or manufacture another interaction point; the player should retain the option to act naturally.
 
 **Intent check.** Ask what the player is trying to accomplish only when their goal is genuinely ambiguous and the answer would change Kit's response.
 
@@ -1557,9 +1495,9 @@ They should not create different personalities called Kit.
 
 ## 32. Acceptance Ladder
 
-**Status:** DEVELOPMENT STRATEGY
+**Status:** LONG-TERM CAPABILITY LADDER, NOT CURRENT WORK ORDER
 
-The North Star is not the next release test.
+The North Star is not the next release test. The immediate 1.0 gate is complete-adventure host play from whole-adventure preparation, with zero nudges, truthful completion and a verified mountable build, as specified by [issue #28](https://github.com/radarsaint/dnd-solo/issues/28). The capability stages below are diagnostic milestones for longer-term growth, not prerequisites that reopen earlier room-first work or create a second queue.
 
 Capability should be earned progressively.
 
@@ -1631,38 +1569,25 @@ New state should resolve ambiguity that matters.
 
 New cognition stages should solve a noticing or judgment failure.
 
-New validators should block a demonstrated invalid result.
+New validators should block a demonstrated integrity failure. Creative or stylistic preferences should ordinarily remain guidance and evaluation criteria, not hard rejection rules. Avoid mandatory host paperwork that does not protect consequential truth, player control, secrecy or other accepted integrity constraints.
 
 New director tooling should reduce workload or protect genuinely consequential authority.
 
 New multiplayer machinery should wait until the previous scale is stable enough to reveal what concurrency actually needs.
 
-The project should avoid building a miniature distributed operating system while Kit still cannot reliably make one room worth playing.
+The project should avoid building a miniature distributed operating system while whole-adventure play remains unaccepted.
 
 ---
 
-## 34. Near-term engineering principles and historical milestone
+## 34. Near-term Engineering Principles
 
-**Status:** DEVELOPMENT PRINCIPLES / HISTORICAL ROOM-FIRST MILESTONE
+**Status:** CURRENT DEVELOPMENT GUIDANCE / WORK ORDER LIVES IN GITHUB
 
-KRABS should not turn every newly identified end-state concern into an implementation task. Current development priorities live in [PROJECT_CONTROL.md](../../PROJECT_CONTROL.md) and [issue #28](https://github.com/radarsaint/dnd-solo/issues/28): complete-adventure host play from whole-book preparation, without nudges, and a verified mountable build. The following earlier room-first objectives remain useful capability and judgment criteria, not an additional queue or requirement to return to the old preparation route:
+The active product acceptance task is [issue #28](https://github.com/radarsaint/dnd-solo/issues/28), with current orientation in [PROJECT_CONTROL.md](../../PROJECT_CONTROL.md). The older room-first milestone is historical; its useful behavior criteria remain in §4, §13, §16, §19, §27 and §32.
 
-1. Preserve Kit as one recognizable persona across ordinary conversation, creative/debrief work, and runtime-backed DM play. Add a small cross-context evaluation now; do not wait for cross-campaign memory infrastructure.
-2. Make any keyed area of a prepared book playable from authorized source and Map, proven across varied, unplayed rooms.
-3. Improve each room's ability to adjudicate natural player actions.
-4. Preserve each room's actual play function rather than allowing optional mechanics to swallow it.
-5. Make NPC motives and scene pressure legible in play.
-6. Keep Kit coherent and recognizable inside the game as well as outside it.
-7. Measure full player-visible latency.
-8. Prove transfer across genuinely different playable scenes, not just the original fixture.
-9. Add the minimal scope-persistence fixture from Section 8.
+Keep the runtime's integrity boundaries and Kit's creative freedom intact while completing the whole-adventure gate. Exercise natural player actions, contextual arrival, non-combat encounter possibilities, source-grounded consequences, continuity, recognizable personality and player-visible latency across actual play. Diagnose failures by class and repair the existing owning mechanism where possible; do not accumulate validators, wording exceptions or a new execution stack for each observed symptom.
 
-That fixture should test only:
-
-- a broader-scope fact survives scene closure;
-- a scene-only fact does not leak into unrelated play.
-
-It should not require building general scene concurrency.
+Long-term requirements in KRABS are not additional 1.0 tasks. Deferred research, concurrency and durable cross-campaign memory should become implementation work only when authorized and justified by evidence. Earlier room-first fixture instructions remain available in Git history; see §8 for the enduring scope invariant.
 
 ---
 
@@ -1804,7 +1729,7 @@ It should feel like Kit ran a hell of a campaign.
 
 ## 38. Architectural Summary
 
-The architecture is intentionally narrower than earlier drafts.
+This is a conceptual map of authority and behavioral obligations, not a mandatory runtime pipeline or sequence of model calls. The boxes do not require distinct components, structured artifacts or validation of every creative choice. Current executable design belongs in live main.
 
 ```text
                          DIRECTOR
@@ -1833,7 +1758,7 @@ The architecture is intentionally narrower than earlier drafts.
                             ↓
                     VALIDITY CHECKS
                             ↓
-                   PUBLIC-SAFE CARRIERS
+                   LEGITIMATE EXPRESSION
                             ↓
                        PERFORMANCE
                             ↓
