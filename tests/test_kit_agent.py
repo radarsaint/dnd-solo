@@ -14,7 +14,7 @@ from runtime.kit_agent import (EVENT_MAX_CHARS, EXCHANGE_MIN_ACTOR_WORDS, KitAge
 
 from runtime.state_context import RHYTHM_EVIDENCE_MAX_CHARS, InvalidChange, Runtime, StaleTurn
 
-# The 6c room's own words (its tub, its south door) come from its file (ROOM_LOADER.md).
+# The 6c room's own words (its tub, its south door) come from its file (runtime/kit_rooms.py).
 from runtime import kit_agent as _kit_agent
 from runtime.kit_rooms import read_room as _read_room
 from kit_policy import rejections_raise
@@ -290,7 +290,7 @@ class KitAgentTests(unittest.TestCase):
             read = {**plan['improv_read'], **loose}
             kit_agent.settle_story_read(read, candidates)
             self.assertEqual((read['story_anchor'], read['story_basis']), settled)
-        # The actor tag is bookkeeping: the engine sets it to the focus actor (TURN_CONTRACT 5.1).
+        # The actor tag is bookkeeping: the engine sets it to the focus actor (kit_decision.fill).
         for bad_read in ({'actor_ref': 'harria'}, {'actor_ref': 'bandit_a'}):
             bad = json.loads(json.dumps({**plan, 'improv_read': {**plan['improv_read'], **bad_read}}))
             with self.subTest(bad_read=bad_read):
@@ -1048,7 +1048,7 @@ class BridgeVoiceVariantTests(unittest.TestCase):
         self.assertEqual(voiced['performance_variant'], 'kit_expression_v1')
         self.assertEqual(baseline['performance_variant'], 'current')
         # The one-pass host reads the short host contract whatever the variant; Kit's voice is the
-        # personality core (TURN_CONTRACT 5.4). The staged path keeps the variant texts.
+        # personality core. The staged path keeps the variant texts.
         self.assertEqual(voiced['instructions'], baseline['instructions'])
         self.assertEqual(voiced.get('loaded'), baseline.get('loaded'))
         self.assertEqual(voiced['input'], baseline['input'])

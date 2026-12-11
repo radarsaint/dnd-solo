@@ -1,7 +1,0 @@
-# Roanoke Season 3 archive tooling — historical
-
-The Discord export/setup experiment was an archive-research utility, not a Kit runtime or development prerequisite. Its exact documentation, implementation and setup tests are preserved at [Dnd Solo 33c8c05f](https://github.com/radarsaint/dnd-solo/tree/33c8c05fb2bfd74e34516ba762178a8d440be094) under `scripts/` and `tests/test_discord_archive_setup.py`. The utility has no current runtime, distribution, or CI consumer other than its own tests. Retiring it from the distributed source does not erase the experiment or authorize a new export.
-
-Use [BFDM Corpus](https://github.com/radarsaint/bfdm-corpus/blob/main/README.md) for current canonical archive/retrieval and its evidence, permissions and source-coverage boundaries. Kit is a downstream consumer of research, not a second corpus authority. Do not import private archive bodies or credentials into this repository.
-
-The original policy boundary remains: the experiment stopped before fetching message bodies pending confirmation of permission for the intended AI/ML use. Do not bypass that restriction with user tokens, self-bots or scraping. No new source access, message retrieval, bot installation, token transfer, or training authorization is established by this maintenance change. If a future archive task genuinely needs the historical code, review applicable permissions and current policy before recovering it from Git history.

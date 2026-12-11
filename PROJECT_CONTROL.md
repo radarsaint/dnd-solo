@@ -11,7 +11,7 @@ Claude and Codex are handling Python engineering; GPT handles research, design, 
 The December whole-book rebuild is integrated on main through
 [PR #223](https://github.com/radarsaint/dnd-solo/pull/223), merge `b5533ace`.
 Claude's original 59 commits are preserved. The saved `fb72a8e` bundle was verified
-before recovery. See [recovery provenance](docs/rebuild/GITHUB_RECOVERY.md).
+before recovery.
 
 The engine owns authoritative state and rules. The host owns interpretation,
 judgment and narration. The player controls their character and their dice.
@@ -31,8 +31,7 @@ Kit's personality core and KRABS remain the product's behavioral references.
   campaign ZIP; checkpoint restore retains runtime state and prepared source.
 - Three original adventure PDFs, answer keys and timed speedrun tooling.
 
-Implementation is not complete-adventure acceptance. See the historical
-[handoff](docs/rebuild/HANDOFF.md) for the exact saved checkpoint and known failures.
+Implementation is not complete-adventure acceptance.
 
 ## Current development work
 

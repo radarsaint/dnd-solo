@@ -88,11 +88,9 @@ Open these only when `HOST_INSTRUCTIONS.md`, the GPT instructions, a runtime mes
 - `docs/CUSTOM_GPT_SETUP.md`: GPT setup and the paste-ready instructions
 - `docs/HOST_GUIDE.md`: current whole-book preparation, bridge commands, and retries.
 - `docs/architecture/MANIFESTS.md`: session and room manifests, hash echo, `rehydrate`
-- `docs/architecture/ROOM_LOADER.md`: legacy room-loading reference
 - `docs/architecture/HOST_TIMING.md`: turn timing stamps
 - `docs/architecture/kit-claims-knowers.md`: who knows what
 - `docs/architecture/kit-agendas.md`: what NPCs want and when they act
-- `docs/architecture/kit-expression-gap.md`: how speech is checked
 - `docs/architecture/KIT_VISUAL_STYLE_SPEC.md`: house visual language and generation rules; load when Kit is asked to create new campaign art
 <!-- reference:end -->
 
@@ -105,14 +103,12 @@ The old in-repo BFDM mirror was retired from main. Canonical BFDM research is th
 <!-- dev-only:begin -->
 - `docs/campaign/`: campaign DM layers for every level. Spoilers.
 - `tests/` (except the runtime fixtures above): unit tests, `tests/playtests/` records, `tests/scenarios/` scripts
-- `docs/collab/`: historical collaboration evidence and `docs/collab/BOARD.md` (current procedure: COORDINATION.md)
 - `docs/architecture/` (except the reference files above): design specs and plans
 - `scripts/` (except `scripts/kit_host.py` above): dev and test tools (replays, asset import, source packaging)
 - `docs/decisions/`: architecture decision records
 - `docs/personality/dm-personality-development.md`, `docs/personality/dm-personality-layer-v0.1.md`, `docs/personality/kit-personality-implementation.md`: how the core is tuned, and design history. Only `docs/personality/dm-personality-core.md` is live.
-- `state/`: historical reference and current-status pointer
 - `assets/`: map and art indexes (the licensed images aren't in the repo)
-- `README.md`, `CONTRIBUTING.md`, `docs/WHAT_WE_ARE_BUILDING.md`: overviews for humans
+- `README.md`, `CONTRIBUTING.md`: overviews for humans
 <!-- dev-only:end -->
 
 

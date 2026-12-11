@@ -11,13 +11,11 @@ ENTRY_POINTS = (
     'README.md', 'START_HERE.md', 'AGENTS.md', 'HOST_INSTRUCTIONS.md', 'LOAD_KIT.md',
     'PROJECT_BOOTSTRAP.md', 'PROJECT_CONTROL.md', 'CONTRIBUTING.md',
     'KIT_PORTABLE.md', 'docs/CUSTOM_GPT_SETUP.md', 'docs/HOST_GUIDE.md',
-    'docs/PLAY_CARD.md', 'docs/LANDING_CARD.md', 'docs/WHAT_WE_ARE_BUILDING.md',
+    'docs/PLAY_CARD.md', 'docs/LANDING_CARD.md',
     'docs/personality/dm-personality-core.md', 'docs/architecture/KRABS.md',
-    'docs/rebuild/HANDOFF.md', 'docs/rebuild/MODULE_MAP.md',
-    'docs/architecture/PLAYER_SAVE.md', 'docs/architecture/ROOM_LOADER.md',
-    'docs/architecture/kit-claims-knowers.md', 'docs/GPT_HANDOFF_CLAIMS.md',
-    'docs/architecture/kit-agendas.md', 'docs/GPT_HANDOFF_AGENDAS.md',
-    'docs/architecture/kit-expression-gap.md', 'docs/PROJECT_UNDERSTANDING.md',
+    'docs/rebuild/MODULE_MAP.md', 'docs/architecture/PLAYER_SAVE.md',
+    'docs/architecture/kit-claims-knowers.md', 'docs/architecture/kit-agendas.md',
+    'docs/PROJECT_UNDERSTANDING.md',
     'scripts/cold_start_block.md',
 )
 RETIRED = re.compile(r'\b6c\b|06c|uktarl', re.I)
@@ -40,8 +38,7 @@ class HostInstructionScope(unittest.TestCase):
                      'coordination/AGENTS_AND_TOOLS.md', 'coordination/control.json',
                      'coordination/context_state.json',
                      'AGENTS.md', 'HOST_INSTRUCTIONS.md', 'START_HERE.md', 'LOAD_KIT.md',
-                     'docs/CUSTOM_GPT_SETUP.md', 'docs/collab/README.md',
-                     'docs/collab/README_FOR_GPT.md', 'coordination/HANDOFF_TEMPLATE.md',
+                     'docs/CUSTOM_GPT_SETUP.md', 'coordination/HANDOFF_TEMPLATE.md',
                      'scripts/README-project-context-status.md', 'CONTRIBUTING.md'):
             with self.subTest(path=name):
                 self.assertIsNone(retired_agents.search((ROOT / name).read_text(encoding='utf-8')))

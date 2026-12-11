@@ -67,7 +67,7 @@ def kit_decision(packet, turn):
     schema = packet.get('schema') or KIT_COPY['schema']
     action = private.get('player_action') or ''
     if isinstance(schema, str):
-        # The slim host contract (docs/TURN_CONTRACT.md): every key optional, the engine fills the rest.
+        # The slim host contract (runtime/kit_decision.py): every key optional, the engine fills the rest.
         slim = {'focus_actor': turn.get('focus', 'none')}
         if turn.get('roll_call'):
             slim['roll_call'] = {'skill': turn['roll_call'][0], 'target': turn['roll_call'][1]}

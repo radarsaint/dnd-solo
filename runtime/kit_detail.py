@@ -15,7 +15,7 @@ motives, never touches hidden information, a rules outcome, or the player's choi
 and is saved in the canon ledger so it stays true. Boldness goes into *which* detail,
 never into length.
 
-Carrier pattern (docs/architecture/kit-expression-gap.md, sections b and j):
+Carrier pattern:
 prepare's ``detail_oracle`` (slot, canon, texture, a seeded deal) -> the private
 ``detail`` decision (pick a dealt card or override once; owner, handle, because;
 candidates first when there is no deal) -> ``canon_entry`` events in the ledger and the

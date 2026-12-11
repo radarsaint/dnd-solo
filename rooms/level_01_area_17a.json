@@ -1,7 +1,7 @@
 {
   "id": "dotmm-level-01-area-17a-stub-v0",
   "stub": true,
-  "_stub": "STUB, not room content. A minimal Area 17a so the room loader can be proven on a second real room (docs/architecture/ROOM_LOADER.md). GPT writes the full 17a content (facts, actors, story brief, rules). Nothing here beyond the area names is keyed from the source; do not play it as the published room. Its facts are placeholders.",
+  "_stub": "STUB, not room content. A minimal Area 17a so the room loader can be proven on a second real room (runtime/kit_rooms.py). GPT writes the full 17a content (facts, actors, story brief, rules). Nothing here beyond the area names is keyed from the source; do not play it as the published room. Its facts are placeholders.",
   "source_ref": "Mad_Mage_Source.txt / Level 1 / 17. Stone Temple Pileup / 17a (stub)",
   "starting_area": "area_17a_doors",
   "areas": {

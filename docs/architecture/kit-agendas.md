@@ -5,7 +5,7 @@ Code: `runtime/kit_agenda.py` (plus small hooks in `runtime/kit_agent.py`, `runt
 
 ## Agenda engine
 
-The following field descriptions preserve the underlying agenda design and original adapter. For current Map rooms, `kit_module_map` supplies agendas and the engine offers world response by default. The live host contract is [PLAY_CARD.md](../PLAY_CARD.md) and the minimal decision in [TURN_CONTRACT.md](../TURN_CONTRACT.md); use the packet actually returned by the runtime rather than requiring the older full decision on every turn.
+The following field descriptions preserve the underlying agenda design and original adapter. For current Map rooms, `kit_module_map` supplies agendas and the engine offers world response by default. The live host contract is [PLAY_CARD.md](../PLAY_CARD.md) and the minimal decision in [runtime/kit_decision.py](../../runtime/kit_decision.py); use the packet actually returned by the runtime rather than requiring the older full decision on every turn.
 
 This is Dungeon World fronts and GM moves plus Blades in the Dark clocks, built as one mechanism.
 An **agent** is anything that wants something: an `npc`, a `monster`, a `faction`, the

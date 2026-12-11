@@ -1,7 +1,7 @@
 """Opening-turn friction on non-Grok hosts (a fresh host's opening was rejected six times on
 format alone). Watchroom fixture only, never 6c. Dice pinned; no model.
 
-1. Bookkeeping never rejects (docs/TURN_CONTRACT.md): left out, the engine fills it; malformed,
+1. Bookkeeping never rejects (runtime/kit_decision.py): left out, the engine fills it; malformed,
    it is reset and the accepted turn's notes name the field, its shape, and an example.
 2. A failed attempt no longer locks the decision: a corrected decision on the same turn faces
    every check again and can commit. Abandoning the opening tells the host to prepare the
@@ -34,7 +34,7 @@ class OpeningFriction(Stalls):
 
 
 class BookkeepingIsFilledOrNoted(OpeningFriction):
-    """docs/TURN_CONTRACT.md 5.1: bookkeeping never rejects. Left out, the engine fills it;
+    """runtime/kit_decision.py: bookkeeping never rejects. Left out, the engine fills it;
     malformed, it is reset and the accepted turn carries a note naming the field."""
 
     def accept(self, turn, plan, speech=None):

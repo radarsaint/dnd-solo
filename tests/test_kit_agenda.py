@@ -267,7 +267,7 @@ class BridgeAgendaTests(unittest.TestCase):
              'living to make before the next traveler wanders through.'},
             {'speaker': 'Kit', 'text': 'The jeweler has finished. The bouncer gets a turn.',
              'reacts_to': 'keep your hands above the table'}]}
-        # The agenda is optional (docs/TURN_CONTRACT.md): left out, the engine holds the focus agent
+        # The agenda is optional (runtime/kit_decision.py): left out, the engine holds the focus agent
         # as engaged, which meets must_advance; an agenda the host sends is still checked.
         plan.pop('agenda', None)
         bridge.complete(packet['turn_id'], {'decision': plan, 'performance': speech})

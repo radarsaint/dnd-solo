@@ -1,4 +1,4 @@
-"""Host latency: false rejects and extra calls, not the engine (decision-speed, 2026-10-04).
+"""Host latency: false rejects and extra calls, not the engine (measured 2026-10-04).
 
 One player message is one prepare and one complete. Shapes and per_turn live in the packet.
 A rejection names a pasteable fix. Validators stay as strict as they were.
@@ -53,7 +53,7 @@ class FewestCalls(unittest.TestCase):
         self.assertIn('Fix:', card)
         self.assertIn('prepare --one-pass', card)  # the per-turn loop lives in the card's Turns
         self.assertIn('roll_call', card)
-        # docs/TURN_CONTRACT.md: no bookkeeping shapes, no per-turn boilerplate.
+        # Slim host contract (runtime/kit_decision.py): no bookkeeping shapes, no per-turn boilerplate.
         self.assertNotIn('shapes', packet)
         self.assertNotIn('per_turn', packet)
 
@@ -71,7 +71,7 @@ class FewestCalls(unittest.TestCase):
             {'speaker': 'Narrator', 'text': 'The landing stays wet.'},
             {'speaker': 'Kit', 'text': 'Where next?'}]},
             'manifest': packet['room_manifest']}
-        # The echo is optional (docs/TURN_CONTRACT.md): a bad one is ignored with a note.
+        # The echo is optional: a bad one is ignored with a note.
         result = self.bridge.complete('t1', out)
         self.assertTrue(result['spoken'])
         self.assertIn('manifest is optional', ' '.join(result.get('notes') or []))

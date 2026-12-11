@@ -1,6 +1,6 @@
 """Room loader: mount any room file in the repo's room format, chain rooms in one session.
 
-docs/architecture/ROOM_LOADER.md is the design. The short version:
+This module is the design; the short version:
 
 * ``load_room(path)`` reads a room file and checks, up front, only what the first framing
   needs (stage 1/2: areas, exits, facts, actors, the starting area) plus a structural
@@ -515,7 +515,7 @@ def arrive(old_source, state, link, inside=False):
 # peaks at 9,554 B and 3,057 B in the suite; the caps sit just above, so 6c plays and a room
 # materially richer than 6c is refused, naming the block, instead of the budget quietly trimming
 # Kit's memory to make room. They bound the room's share; they cannot buy headroom the budget
-# does not have (ROOM_LOADER.md, "Context headroom").
+# does not have.
 DM_ONLY_ROOM_MAX_BYTES = 9700
 CLAIMS_HERE_MAX_BYTES = 3150
 PLAY_GROWN_DM_ONLY = ('canon_here', 'procedures_private')  # bounded by their own limits
@@ -536,7 +536,7 @@ def check_context(source, state, dm_only=None, claims=None, ref=None):
         if size > cap:
             problems.append(f"room context over its cap: {name} is {size} bytes in area {state['area']} "
                             f'(cap {cap}). Trim or split the room file; Kit\'s memory is not trimmed to make '
-                            'room for it (docs/architecture/ROOM_LOADER.md, "Context headroom")')
+                            'room for it (kit_rooms.check_context)')
     if problems:
         raise RoomMountError(ref or source.get('id'), problems)
 
@@ -595,7 +595,7 @@ def fold_pc(source, state):
         if gold and isinstance(sheet.get('gold_gp'), (int, float)):
             sheet['gold_gp'] = max(0, sheet['gold_gp'] + gold)
     carried += [{'item': item, 'from': source.get('id')} for item in took[folded['took']:]]
-    return sheet, carried[-CARRIED_LIMIT:], totals  # oldest first out; ROOM_LOADER.md gap 7
+    return sheet, carried[-CARRIED_LIMIT:], totals  # oldest first out
 
 
 def initial_room(source, ref=None):

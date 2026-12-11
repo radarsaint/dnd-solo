@@ -1,7 +1,7 @@
 {
   "id": "synthetic-watchroom-v1",
   "fixture_only": true,
-  "_note": "Synthetic, non-6c room for the room loader tests (docs/architecture/ROOM_LOADER.md): an approach, a room with a handled feature, an NPC and a primary hook, and a way past. Not adventure content.",
+  "_note": "Synthetic, non-6c room for the room loader tests (runtime/kit_rooms.py): an approach, a room with a handled feature, an NPC and a primary hook, and a way past. Not adventure content.",
   "starting_area": "landing",
   "areas": {
     "landing": {

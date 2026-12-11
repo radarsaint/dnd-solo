@@ -1,8 +1,8 @@
 # Kit's Expressed Performance Pipeline
 
-**Status:** Historical design and playtest analysis, 2026-09-28. The stages below describe that design and its original adapter, not the current implementation inventory. Current host behavior follows [PLAY_CARD.md](../PLAY_CARD.md) and [TURN_CONTRACT.md](../TURN_CONTRACT.md); current priorities and evidence are in [PROJECT_CONTROL.md](../../PROJECT_CONTROL.md). Player-facing quality still needs actual play evidence.
+**Status:** Historical design and playtest analysis, 2026-09-28. The stages below describe that design and its original adapter, not the current implementation inventory. Current host behavior follows [PLAY_CARD.md](../PLAY_CARD.md) and the decision contract in [runtime/kit_decision.py](../../runtime/kit_decision.py); current priorities and evidence are in [PROJECT_CONTROL.md](../../PROJECT_CONTROL.md). Player-facing quality still needs actual play evidence.
 
-**Historical update, branch `kit-focus-brief`:** Part of steps 1 and 3 was built at that checkpoint. The brief carries `reply_to`, `scope`, and a public-safe `kit_focus`; the validator rejects flat replies by scope; retries name the failed check; latency is recorded. The current [expression reference](kit-expression-gap.md) points to the live contracts; the original experiments below are evidence, not an implementation assignment.
+**Historical update, branch `kit-focus-brief`:** Part of steps 1 and 3 was built at that checkpoint. The brief carries `reply_to`, `scope`, and a public-safe `kit_focus`; the validator rejects flat replies by scope; retries name the failed check; latency is recorded. The original experiments below are evidence, not an implementation assignment.
 
 ## The problem this pipeline must solve
 

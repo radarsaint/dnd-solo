@@ -100,7 +100,7 @@ class OpeningPacket(unittest.TestCase):
         engine = size - card_bytes
         self.assertLess(engine, OPENING_PACKET_BEFORE - 4000, size)
         self.assertLess(engine, 54000, size)
-        # The host contract (docs/TURN_CONTRACT.md) sends no bookkeeping procedure text at all.
+        # The host contract (docs/PLAY_CARD.md) sends no bookkeeping procedure text at all.
         for absent in ('DETAIL:', 'CLAIMS.', 'AGENDA.', 'PC STATE:', 'PLAN:'):
             self.assertNotIn(absent, text, absent)
         compact = len(json.dumps(packet, ensure_ascii=False, separators=(',', ':')).encode())

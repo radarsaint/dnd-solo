@@ -3,7 +3,7 @@ small style misses; the opening came out as 'The newcomer arrives: Dark hallway.
 turn echoed the question and never answered it).
 
 - Style (floors, sentence length, voice, handoffs) is advice since the slim turn contract
-  (docs/TURN_CONTRACT.md): it commits with notes. A narration that fails on mechanics or shape
+  (runtime/kit_decision.py): it commits with notes. A narration that fails on mechanics or shape
   (rules no procedure backs, an unknown speaker) keeps ONE retry; the engine line commits on the
   second failure.
 - A secrecy failure (hidden information leaked) or an agency failure (acting for the player)

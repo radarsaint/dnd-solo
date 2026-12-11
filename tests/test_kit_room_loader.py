@@ -1,4 +1,4 @@
-"""Room loader (docs/architecture/ROOM_LOADER.md): any room file mounts and runs; stages are
+"""Room loader (runtime/kit_rooms.py): any room file mounts and runs; stages are
 read from state, not a rail; rooms chain in one session; a room that cannot mount fails fast.
 
 Headline: one character through several rooms in one session (scripts/room_chain_walkthrough.py,

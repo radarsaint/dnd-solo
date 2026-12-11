@@ -6,7 +6,7 @@ commit may be just a fitting check call. The engine holds the description for th
 the next turn delivers it, scaled to the result. Kit still calls the check; it is never
 used while one is pending or when a due hook must land; and the reaction is Kit's own
 judgment, never canned filler or a line she already used. Since the slim turn contract
-(docs/TURN_CONTRACT.md) the reaction and delivery rules are advice: a miss commits with a note.
+(runtime/kit_decision.py) the reaction and delivery rules are advice: a miss commits with a note.
 Rolls stay hard: no second check while one is held. Watchroom fixture; no model."""
 import unittest
 

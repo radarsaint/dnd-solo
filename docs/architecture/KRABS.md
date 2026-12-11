@@ -93,7 +93,7 @@ KRABS is not a greenfield proposal.
 
 The current executable system is much narrower than the intended end state.
 
-The executable runtime now includes whole-book Module Map preparation, room projection and world response, as well as SQLite state and the chat bridge. This is implemented machinery, not general DM-quality acceptance. See PROJECT_CONTROL.md and docs/rebuild/HANDOFF.md for the current defects and complete-adventure gate; dated implementation labels elsewhere in this specification are not a live status report.
+The executable runtime now includes whole-book Module Map preparation, room projection and world response, as well as SQLite state and the chat bridge. This is implemented machinery, not general DM-quality acceptance. See PROJECT_CONTROL.md for the current defects and complete-adventure gate; dated implementation labels elsewhere in this specification are not a live status report.
 
 The implemented foundation includes, in various degrees:
 

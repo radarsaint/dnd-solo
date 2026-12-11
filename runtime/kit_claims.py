@@ -98,7 +98,7 @@ def current_floor_level(source, area=None):
 def default_dc(floor_level=1):
     """Brendon's rule for any check the source gives no DC: 10 + floor(floor level / 3).
 
-    Settled (decided more than once; see docs/collab/BOARD.md, "Settled rules"): when the
+    Settled (Brendon has decided this more than once): when the
     source names no DC, Kit sets it at DM discretion and this is the baseline. It is not
     an open decision; never raise an unnamed DC to Brendon as a question."""
     return 10 + floor_level // 3

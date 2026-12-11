@@ -200,7 +200,7 @@ class AnswerAndHiddenActorTests(unittest.TestCase):
     """B: an offered act is answered, and no performance shows a creature still hidden."""
 
     def test_leaving_handles_out_declares_the_engines_read(self):
-        # docs/TURN_CONTRACT.md 5.1: an offered act left out defaults to the engine's read of the
+        # runtime/kit_decision.py: an offered act left out defaults to the engine's read of the
         # player's words (the offer's hint), or to none when there is no hint. Never a rejection.
         room = Room(self)
         bridge_turn(room, 'I push the lid aside.', omit=True, text='You set your shoulder to the heavy lid.')

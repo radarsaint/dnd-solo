@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Scripted walkthrough: one character through several rooms in one session (room loader
-acceptance test, docs/architecture/ROOM_LOADER.md). No model, no network, dice pinned.
+acceptance test, runtime/kit_rooms.py). No model, no network, dice pinned.
 
 The chain: area 6c -> the synthetic watchroom (barged into) -> the Area 17a stub (a broken
 room refused mid-chain, then bypassed) -> back to the watchroom, restored as it was left.

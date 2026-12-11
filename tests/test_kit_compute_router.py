@@ -72,7 +72,7 @@ class RouterOnTheBridge(Stalls):
         self.assertEqual(self.runtime.pending_kit_turn('s')['body']['compute']['tier'], 'consequential')
         self.assertNotIn('compute', packet['input']['private'])
         plan = self.routine_plan(packet)
-        # docs/TURN_CONTRACT.md: every tier takes the same optional contract; nothing is "Incomplete".
+        # runtime/kit_decision.py: every tier takes the same optional contract; nothing is "Incomplete".
         self.bridge.complete('s', {'decision': plan, 'performance': WAITING, 'manifest': self.echo(packet)})
         trace = self.runtime.committed_kit_turn('s')['trace']
         for key in ('appraisal', 'player_mood', 'player_note', 'tone', 'turn_mode', 'memory_refs'):

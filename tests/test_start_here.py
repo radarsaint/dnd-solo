@@ -1,6 +1,6 @@
 """START_HERE.md maps the ZIP for any GPT reader. These checks keep the map from rotting:
 every listed path exists, every file the engine loads by path is on the load-at-table or
-runtime-fixtures list, every dev-only folder carries its README_FOR_GPT.md, and AGENTS.md and
+runtime-fixtures list, each folder in DEV_FOLDERS carries its README_FOR_GPT.md, and AGENTS.md and
 README.md point at START_HERE.md from their first line."""
 import re
 import unittest
@@ -11,7 +11,7 @@ from runtime import kit_agent, kit_prices, kit_texture, state_context
 ROOT = Path(__file__).resolve().parent.parent
 START = ROOT / 'START_HERE.md'
 PATH = re.compile(r'`([A-Za-z0-9_.*/-]+(?:/|\.(?:md|json|py)))`')
-DEV_FOLDERS = ('tests', 'docs/campaign', 'docs/architecture', 'docs/collab', 'scripts')
+DEV_FOLDERS = ('tests', 'docs/campaign', 'scripts')
 
 
 def block(name):

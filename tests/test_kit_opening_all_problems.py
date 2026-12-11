@@ -1,7 +1,7 @@
 """Nagatha's clean-host review of #129: a fresh host's opening still took seven attempts, because
 each rejection named one problem and some messages named neither the field nor its shape.
 
-Under the slim turn contract (docs/TURN_CONTRACT.md 5.1):
+Under the slim turn contract (runtime/kit_decision.py):
 
 1. Bookkeeping never rejects. A malformed actor basis, player note, mirror or an unknown key is
    filled or set aside, and the accepted turn's notes name the field (with an example where the

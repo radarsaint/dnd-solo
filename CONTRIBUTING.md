@@ -13,7 +13,7 @@ For repository work, [COORDINATION.md](COORDINATION.md) defines authority and co
 ## Load deeper context only when relevant
 
 - Product intent: [KRABS](docs/architecture/KRABS.md), [personality core](docs/personality/dm-personality-core.md) and the applicable accepted behavioral contracts; [Project Brain](docs/PROJECT_UNDERSTANDING.md) supplies rationale when needed.
-- Navigation: [repository map](docs/REPOSITORY_MAP.md); use imports, references, tests and actual implementation to locate the owner. A historical fixture is not a universal runtime model.
+- Navigation: [project understanding](docs/PROJECT_UNDERSTANDING.md); use imports, references, tests and actual implementation to locate the owner. A historical fixture is not a universal runtime model.
 - Research: bfdm-corpus/main is authoritative for its sources and research, not runtime implementation. Read its current control and relevant research evidence only for a research-dependent task.
 - Tools: consult coordination/AGENTS_AND_TOOLS.md when capability discovery matters. For semantic reconciliation only, use coordination/context_state.json and #115; update the Brain if warranted before advancing the cursor.
 - Historical evidence: use Git history, audits and source records when relevant. coordination/CONTEXT_CHANGELOG.md is historical provenance only.

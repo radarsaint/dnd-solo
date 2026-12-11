@@ -89,7 +89,6 @@ determines whether the result is worth playing; passing tests alone cannot do th
 
 - [Current work and known defects](PROJECT_CONTROL.md)
 - [Developer setup and checks](CONTRIBUTING.md)
-- [Historical rebuild evidence and recorded defects](docs/rebuild/HANDOFF.md)
 
 The core runtime uses Python's standard library. Optional PDF and typo-reading
 helpers are listed in `requirements.txt`. Development checks cover Python 3.8

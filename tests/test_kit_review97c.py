@@ -98,7 +98,7 @@ class NoneNeedsAReasonTests(unittest.TestCase):
     """P1-B'."""
 
     def test_a_bare_none_is_the_hosts_call_and_fires_nothing(self):
-        # docs/TURN_CONTRACT.md 5.1: the reason enum is bookkeeping; a bare none is filled in.
+        # runtime/kit_decision.py: the reason enum is bookkeeping; a bare none is filled in.
         for line, text in (('I push the lid aside.', 'It will not budge.'), ('I push it.', 'You push. Nothing gives.')):
             with self.subTest(line=line):
                 room = Room(self)

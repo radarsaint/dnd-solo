@@ -1,6 +1,6 @@
 # Scene Discernment for NPC Improv
 
-**Purpose:** Give Kit a reusable private decision before she performs an NPC or frames a scene. The first adapter and examples below describe the September 2026 experiment, not the scope of current play. The design principles remain useful; current packet and decision fields follow [TURN_CONTRACT.md](../TURN_CONTRACT.md), the [Module Map contract](../rebuild/MODULE_MAP.md), code and tests.
+**Purpose:** Give Kit a reusable private decision before she performs an NPC or frames a scene. The first adapter and examples below describe the September 2026 experiment, not the scope of current play. The design principles remain useful; current packet and decision fields follow [runtime/kit_decision.py](../../runtime/kit_decision.py), the [Module Map contract](../rebuild/MODULE_MAP.md), code and tests.
 
 ## The decision
 
