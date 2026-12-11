@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 115,
+  "state_revision": 116,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "f1c1d77340b48ea05a690cd988d8e6e03e21d42e",
+    "last_semantic_commit": "aba6004c6469eab8353eb0196535ddbdcca64088",
     "last_reviewed_on": "2026-12-11"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "f1c1d77340b48ea05a690cd988d8e6e03e21d42e",
+      "radarsaint/dnd-solo": "aba6004c6469eab8353eb0196535ddbdcca64088",
       "radarsaint/bfdm-corpus": "667a8d21616abb156e0cc78f1f572ac2a22debaa"
     },
     "context_inbox": {
@@ -25,9 +25,9 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-11",
-    "scope": "Triggered by dnd-solo PR #287 merge (Kit's call on an unread act stands, even when the PC stays, merge commit 51cff6e8210f054af945314946102108519768cb). No new #115 comments beyond 6598407850. BFDM main unchanged.",
-    "result": "Narrow accept #287: for go fallback on unread act, leaving go out means only PC stays; if Kit declares a KITS_CALLS key (roll_call, ask_player, with_party, pc_state, world_response) it stands and engine checks it. Without those and no go, refusal stands (keeps #279 floor). Brain updated. No change to North Star or KRABS. No unresolved semantic contradiction.",
-    "resulting_brain_commit": "f1c1d77340b48ea05a690cd988d8e6e03e21d42e",
+    "scope": "Triggered by dnd-solo PR #288 merge (Rewrite the Project Brain as the model of how Kit works, merge commit aba6004c6469eab8353eb0196535ddbdcca64088). No new #115 comments beyond 6598407850. BFDM main unchanged.",
+    "result": "Accept #288: Project Brain rewritten from per-merge log to the model of how Kit works (what Kit is, standing principles, game end-to-end, a turn including host re-anchor, ownership, code locations, known disagreements). Claims checked against live code. No further brain correction needed. No change to North Star or KRABS. No unresolved semantic contradiction from this pass.",
+    "resulting_brain_commit": "aba6004c6469eab8353eb0196535ddbdcca64088",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
