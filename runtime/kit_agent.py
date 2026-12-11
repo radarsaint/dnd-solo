@@ -8693,6 +8693,8 @@ class KitChatBridge:
         # short voice anchor rides every packet.
         sent_core = not cached_session and 'personality_core' in session
         why = persona_refresh_reason(recent, scene, fighting)
+        if why == 'session_start' and self.compact:
+            why = None  # a compact host reads the core at load (personality_ref); scene changes still refresh
         if why and not sent_core:
             layered['persona_refresh'] = {'why': why, 'note': PERSONA_REFRESH_NOTE,
                                           'personality_core': personality_core_text(source=self.runtime.source())}

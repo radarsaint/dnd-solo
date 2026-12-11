@@ -74,10 +74,11 @@ offered only when a save already chose it. New preparation work belongs in the M
 2. **The host is reminded who Kit is.** A long chat drifts back toward the host model's default
    voice. The full personality core comes back once per scene (`persona_refresh` in
    `KitChatBridge._layer`): on the first packet of a session or after a resume, on the first packet
-   in another room or area, and on the first packet after a fight ends. `rehydrate` gives it back
-   whenever the host has lost it. Every other packet carries a short anchor of Kit's voice
-   (`voice_anchor`, her Voice Spec). So Kit at turn 200 is the same person as Kit at turn 1. Compact
-   mode also gets the refresh: the persona is never dropped from play to save space.
+   in another room or area, and on the first packet after a fight ends. In compact mode the host
+   read the core at load (the `persona` command), so the session start skips it, but scene changes
+   still bring it. `rehydrate` gives it back whenever the host has lost it. Every other packet
+   carries a short anchor of Kit's voice (`voice_anchor`, her Voice Spec). So Kit at turn 200 is the
+   same person as Kit at turn 1. The persona is never dropped from play to save space.
 3. **Kit decides and performs.** The host, as Kit, returns `{decision, performance}`. The decision
    carries her calls: `roll_call`, `ask_player`, `pc_state`, and the acts offered this turn
    (`go`, `with_party`, `combat_acts`, `handles`, `downed`, `world_response`, `module_ending`,

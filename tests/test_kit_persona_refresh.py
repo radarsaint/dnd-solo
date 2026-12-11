@@ -93,10 +93,17 @@ class Packets(Layers):
     def test_compact_mode_still_sends_the_core_at_a_new_scene(self):
         self.bridge = KitChatBridge(self.runtime, RoomAdjudicator(roll=lambda: 10, npc_roll=lambda: 10),
                                     manifests=True, compact=True)
-        packet, _ = self.open_room()
+        packet, output = self.open_room()
+        # The compact host read the core at load (personality_ref): the opening holds the anchor.
         self.assertNotIn('personality_core', packet['session_manifest']['body'])
-        self.assertEqual(packet['persona_refresh']['why'], 'session_start')
-        self.assertTrue(packet['persona_refresh']['personality_core'].strip())
+        self.assertNotIn('persona_refresh', packet)
+        self.assertEqual(packet['voice_anchor'], window_voice_core())
+        self.bridge.complete('open', output)
+        with patch.object(self.bridge, '_scene_now', lambda room, delta: (['elsewhere', 'hall'], False)):
+            moved, = self.turns(1)
+        self.assertEqual(moved['persona_refresh']['why'], 'new_room')
+        self.assertEqual(moved['persona_refresh']['personality_core'],
+                         personality_core_text(source=self.runtime.source()))
 
     def test_a_resume_starts_a_new_scene(self):
         packet, output = self.open_room()

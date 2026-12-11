@@ -201,6 +201,9 @@ class AreaChangePacket(unittest.TestCase):
         revision, _ = runtime.load()
         runtime.commit('in', revision, [{'type': 'move', 'exit': 'iron_door', 'evidence': 'In.'}])
         packet = bridge.prepare('I look around the room.', 'inside', one_pass=True)
+        # A new room is a new scene: Kit's whole core comes once (persona refresh). The rest of
+        # the packet is only the new area and stays small.
+        self.assertEqual(packet.pop('persona_refresh')['why'], 'new_room')
         raw = json.dumps(packet, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
         self.assertLess(len(raw), 6000, len(raw))
         self.assertNotIn('body', packet['session_manifest'])
@@ -255,6 +258,7 @@ class EightTurnPackets(unittest.TestCase):
             return packet
 
         sizes = {}
+        scene_changes = []
         committed_roll = set()
         for turn in replay.TURNS:
             if turn['id'] not in set(MAIN_B5_TURN_BYTES) | {'T0'}:
@@ -270,7 +274,12 @@ class EightTurnPackets(unittest.TestCase):
             if turn['id'] != 'T0':
                 self.assertNotIn('loaded', packet, turn['id'])
                 self.assertNotIn('body', packet['session_manifest'], turn['id'])
-                sizes[turn['id']] = nbytes(packet)
+                # The once-per-scene persona refresh is the core on purpose, not packet growth.
+                refreshed = packet.get('persona_refresh')
+                if refreshed:
+                    self.assertIn(refreshed['why'], ('new_room', 'fight_over'), turn['id'])
+                    scene_changes.append(turn['id'])
+                sizes[turn['id']] = nbytes({k: v for k, v in packet.items() if k != 'persona_refresh'})
             speech = {'segments': [
                 {'speaker': speaker, 'text': text,
                  **({'reacts_to': (turn.get('line') or 'the landing')[:40]} if speaker == 'Kit' else {})}
@@ -282,6 +291,7 @@ class EightTurnPackets(unittest.TestCase):
                                       'room': packet['room_manifest']['hash']}
             bridge.complete(packet['turn_id'], output)
         self.assertEqual(set(sizes), set(MAIN_B5_TURN_BYTES))
+        self.assertLessEqual(len(scene_changes), 2, scene_changes)   # once per scene, not per turn
         for turn_id, limit in MAIN_B5_TURN_BYTES.items():
             self.assertLessEqual(sizes[turn_id], limit, turn_id)
         # No climb: the eighth turn is not larger than the first, and the spread stays
