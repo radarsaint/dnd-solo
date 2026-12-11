@@ -367,7 +367,7 @@ def collect(text, heads, chapters, page_of, listed=None):
         signals = _signals_in(body, True, found['kind'] in ('travel', 'event', 'encounter'))
         if found['kind'] in ('travel', 'event'):
             signals.add('travel_event')
-        room = _inside_room(found['offset'], [item for item in rooms if item.get('chapter') == title or True])
+        room = _inside_room(found['offset'], [item for item in rooms if item.get('chapter') == title])
         # Inside a numbered room only when the heading is nested (indented) or the
         # offset sits strictly after that room's heading and this heading is not
         # its own block. An outside heading between rooms is not "inside".

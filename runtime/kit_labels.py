@@ -656,12 +656,24 @@ def _silence(db, section):
 
 
 def _recompile(db, section):
+    """Compile the section again with its new labels. A failure is returned, not hidden.
+
+    On failure the room cached under the old labels is removed, so it cannot be
+    served as if it had the new labels. The next visit compiles again.
+    """
     from .kit_adventure import compile_location, room_file
     try:
-        if room_file(db, section).is_file() or True:
-            compile_location(db, section, neighbours=False)
-    except Exception:
-        pass
+        compile_location(db, section, neighbours=False)
+    except Exception as exc:
+        try:
+            stale = room_file(db, section)
+            for path in (stale, stale.with_suffix('.provenance.json')):
+                if path.is_file():
+                    path.unlink()
+        except Exception:
+            pass
+        return '%s: %s' % (type(exc).__name__, exc)
+    return None
 
 
 def accept(db, reply):
@@ -751,10 +763,13 @@ def accept(db, reply):
     if req['section'] in data.get('silent') or []:
         data['silent'] = [key for key in data.get('silent') or [] if key != req['section']]
     _write(db, data)
-    _recompile(db, req['section'])
+    failed = _recompile(db, req['section'])
     hears = _lines_from(clamped)
-    return {'stage': 'labels_frozen', 'section': req['section'], 'opening': _read(db).get('opening'),
+    done = {'stage': 'labels_frozen', 'section': req['section'], 'opening': _read(db).get('opening'),
             'opening_block': opening, 'player_hears': hears, 'label_request': next_request(db)}
+    if failed:
+        done['recompile_failed'] = failed
+    return done
 
 
 def _lines_from(stored):

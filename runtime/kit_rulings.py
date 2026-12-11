@@ -275,9 +275,11 @@ def _stashed_match(db, action, key):
     """A ruling already sitting on next-move prep, if the action matches it."""
     try:
         from . import kit_skim
-        stash = (kit_skim._read(db).get('next_move_prep') or {}).get('ruling_records') or []
+        prep = kit_skim._read(db).get('next_move_prep') or {}
     except Exception:
         return False, None
+    # Prep made for another area is not this scene's ruling.
+    stash = (prep.get('ruling_records') or []) if prep.get('area_key') == key else []
     if not stash:
         return False, None
     hit = match_action(action, stash)
