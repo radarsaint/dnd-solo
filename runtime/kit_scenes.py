@@ -279,8 +279,8 @@ def _items(body):
     return found[:8]
 
 
-def _relation(scene_off, indent, body, rooms, chapter, travel):
-    same = [room for room in rooms if room.get('chapter') == chapter]
+def _relation(scene_off, indent, body, same, travel):
+    """Where a scene sits against the numbered rooms of its own part (``same``, by position)."""
     prev = None
     nxt = None
     for room in same:
@@ -406,7 +406,7 @@ def collect(text, heads, chapters, page_of, listed=None):
         # when the boxed body is shorter than the usual prose floor.
         if not playable and not inside and (body.lstrip().startswith('>') or '\n>' in body):
             playable = True
-        anchor, relation = _relation(found['offset'], found['indent'], body, rooms, title, 'travel_event' in signals)
+        anchor, relation = _relation(found['offset'], found['indent'], body, here, 'travel_event' in signals)
         heading_name = found['name']
         heading_page = page_of(found['offset'])
         body_at = found['end'] + 1 if found['end'] < len(text) else found['end']
@@ -437,7 +437,7 @@ def collect(text, heads, chapters, page_of, listed=None):
         seen.append(found['offset'])
         i += found['consumed']
 
-    raw.extend(_preamble_scenes(text, chapters, rooms, seen, page_of))
+    raw.extend(_preamble_scenes(text, chapters, rooms, homes, seen, page_of))
 
     # Body signals with no heading: encounter or NPC text before the first room,
     # or a lone cue. One signal stays a check. Two signals before the first key promote.
@@ -445,8 +445,12 @@ def collect(text, heads, chapters, page_of, listed=None):
     for match in _CUE.finditer(text):
         if any(abs(match.start() - off) < 80 for off in seen):
             continue
-        if _inside_room(match.start(), rooms) and not (first_room and match.start() < first_room):
-            chapter = _chapter_at(chapters, match.start())
+        chapter = _chapter_at(chapters, match.start())
+        # Only the rooms of the part the cue sits in: a cue in a part's lead-in is not
+        # inside the previous part's last room.
+        here = [room for room, home in zip(rooms, homes) if home is chapter]
+        inside = _inside_room(match.start(), here)
+        if inside and not (first_room and match.start() < first_room):
             title = chapter['title'] if chapter else ''
             if title and 'appendix' in title.casefold():
                 continue
@@ -457,7 +461,7 @@ def collect(text, heads, chapters, page_of, listed=None):
                 'offset': match.start(), 'body_at': match.start(), 'end': match.start() + len(snippet),
                 'name': name, 'indent': 0, 'signals': ['encounter_cue'], 'score': WEIGHTS['encounter_cue'],
                 'playable': False, 'chapter': title, 'part': _part_number(title), 'site': _site(title),
-                'page': page_of(match.start()), 'body': snippet, 'anchor_room': _inside_room(match.start(), rooms),
+                'page': page_of(match.start()), 'body': snippet, 'anchor_room': inside,
                 'relation': 'in', 'travel': False, 'npc': _npc_name(snippet), 'cue_only': True,
             })
             seen.append(match.start())
@@ -522,21 +526,27 @@ def _part_place(title):
     return name.title() if name.isupper() else name
 
 
-def _preamble_scenes(text, chapters, rooms, seen, page_of):
+def _preamble_scenes(text, chapters, rooms, homes, seen, page_of):
     """A fight told before the first numbered room, with no heading of its own.
 
     Two signals promote it (read-aloud plus the creatures). One signal stays out.
     Book apparatus (Introduction, Glossary, Rests) is not a scene.
     """
-    by_chapter = {}
-    for room in rooms:
-        by_chapter.setdefault(room.get('chapter') or '', []).append(room)
-    titled = {chapter['title']: chapter for chapter in chapters}
+    # Rooms belong to the part they sit in (``homes``, by position), not to the title label
+    # they were indexed under: a re-titled part keeps its own lead-in.
+    groups = []
+    for room, home in zip(rooms, homes):
+        for entry in groups:
+            if entry[0] is home:
+                entry[1].append(room)
+                break
+        else:
+            groups.append((home, [room]))
     found = []
-    for title, group in by_chapter.items():
+    for chapter, group in groups:
         group.sort(key=lambda room: room['offset'])
         first = group[0]
-        chapter = titled.get(title)
+        title = chapter['title'] if chapter else (first.get('chapter') or '')
         start = chapter['offset'] if chapter else 0
         if any(start <= off < first['offset'] for off in seen):
             continue
