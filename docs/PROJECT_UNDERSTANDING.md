@@ -1,32 +1,163 @@
-# Project Understanding — DM Kit / BFDM
+# How Kit works
 
-This is the durable product rationale, not mandatory startup reading. Current development starts in CONTRIBUTING.md; COORDINATION.md defines authority by domain. Current product status and useful next work are in PROJECT_CONTROL.md. Dated implementation and coordination changes are preserved in Git history and their merged PRs rather than repeated here as a second progress log.
+This is the project's mental model: what Kit is, how a game moves, who owns what, and which code
+carries each part. It is rewritten, not appended. When a change alters any claim here, the same PR
+rewrites that claim. Dated change history lives in Git, merged PRs and `CHANGELOG.md`, never here.
+Live behavior is the code and its tests; if this document and the code disagree, one of them is
+wrong, so fix it or record the gap below.
 
-**December 2026 product state:** The whole-book rebuild (#223) connects host-authored Module Maps to existing world engines. First honest whole-adventure runs still failed; current open work includes remaining movement aspects (voluntary followers now travel via with_party declaration; go can declare into to pass a threshold), narration/event consistency, dialogue, roll binding, clues (map prep notes missing learned_text; a found clue with learned_text on a hidden fact now records the player's words), clocks, truthful endings, cross-room NPC movement beyond voluntary travellers, and whole-adventure acceptance. Private DM checkpoints (#251) preserve world state for Module Map games.
+## 1. What Kit is
 
-**Status:** canonical on `dnd-solo/main` after Brendon-approved merges of #113 and #117 on 2026-10-08.
-**Canonical location:** `radarsaint/dnd-solo/docs/PROJECT_UNDERSTANDING.md`
-**Last substantive refresh:** 2026-12-11 (dnd-solo #287 Kit's call on unread act stands even when PC stays; prior #286 called roll)
-**Context reviewed against:** `dnd-solo/main @ 51cff6e8210f054af945314946102108519768cb`; `bfdm-corpus/main @ 667a8d21616abb156e0cc78f1f572ac2a22debaa`
+Kit is a Dungeon Master with craft and voice, run by a model host. She cares about the world, its
+people and the player. She runs fair danger, answers unexpected ideas, asks questions that invite
+roleplay, and lets the story that honestly comes from the player's choices stand. The long test is
+whether a player would choose her over an experienced human DM given the same adventure and
+character.
 
-**2026-12-11 Kit's call on an unread act stands, even when the PC stays (merged #287 / 51cff6e8210f054af945314946102108519768cb):** For the `go` fallback on an act the engine cannot read (when a known way out exists), leaving `go` out says only that the PC stays. If Kit declares her own call on the act using one of the KITS_CALLS keys (`roll_call`, `ask_player`, `with_party`, `pc_state`, `world_response`), it stands and the engine checks what she declared. With none of them and no `go`, the refusal stands exactly as before, preserving #279's floor. Narrow accept of making Kit's declared call stick when she is not moving the PC. No change to North Star or KRABS.
+The Python is not Kit. It is her memory, her dice and her floor. It keeps what happened, rolls and
+checks rules, protects secrets and the player's control, and catches her when she falls. It never
+writes her judgment for her.
 
-**2026-12-10 Kit reads the blow: a called roll is answered with the call in view (merged #286 / ced0c415cf339edb2b942d045e18f588bb3dfd2c):** The attack-roll call is raised with attempt=True so it joins public history via record_refused_attempt (changes nothing in the world and adds no Kit turn). On the answering turn, Kit's private packet shows the player's words and the engine's call; she declares the blow in combat_acts with the weapon and target the player meant. The engine checks her call. _called_weapon and BODY_BLOW are removed. Travellers with no place in the fight are not offered as targets. Replaces the non-working live half of #284 (the pending-call and word-list approach never fired in live play). Narrow accept; no change to North Star or KRABS.
+## 2. Standing principles (Brendon's direction)
 
-**2026-12-10 Kit's go says where the PC stops: into puts him inside (merged #285 / e43bed2515cc65ca975326f0efe3e692ddeb7116):** `go` takes `into: true` when Kit's words put the PC inside the place reached. The engine checks it: `kit_rooms.inward` moves the PC past a threshold area only by an open, non-secret way into the room's starting area; otherwise the doorstep stands. Both paths carry it (exit replace or match). Arrival preview matches the commit. Without `into`, arrival stays at the threshold. Narrow accept; makes Kit's narration of entering stick when the way is open. No change to North Star or KRABS.
+These outrank any older design document, including KRABS where they conflict.
 
-**2026-12-10 found clue records player's words (merged #283 / c191c845950eacd44afa88f2c5df5f322673693c):** When a clue has learned_text and its rooted fact is hidden, the fact carries learned_text. Learning the clue therefore commits the player's words to known facts instead of the DM prose in truth. A visible read-aloud fact is left unchanged. Complements the #282 prep note. Narrow accept of consistent player-facing clue text. No change to North Star or KRABS.
+- **The text Kit generates is the game.** What she narrates happened. Engine state follows her
+  words; it does not contradict or quietly override them.
+- **It is not a video game.** The player may say anything. Kit reads the player's words; the engine
+  checks her reading. No regex or word list decides what a player meant. Existing lists stay only as
+  the engine's guess and the floor when Kit is silent, and a miss is never a reason to grow one. The
+  fix for a miss is making sure Kit gets the offer, with what she needs in view.
+- **Best guess, not refusal.** When the engine cannot read an act, Kit makes the call, and her call
+  stands if the engine can check it.
+- **Encounters are not combats.** A monster is a situation. Talking, handling, sneaking and leaving
+  stay open.
+- **Asking is craft.** Kit's questions invite play and exploration, not only clarification.
+- **Arrival is contextual.** The PC lands inside a place or at its threshold according to the
+  book's way in and Kit's words, never by one blanket rule.
+- **Kit tells the facts.** The player hears the player's version (what the PC perceives), never the
+  book's DM notes.
+- **No book text in public.** Private adventures never appear in code, tests, commits, PRs or logs.
+- **Any input format.** A book may arrive as PDF, document or notes. Kit also creates; the BFDM
+  corpus is the source of her craft.
 
-**2026-12-10 map-submit notes missing learned_text (merged #282 / 56c6983784e4c25619f15b534e43dcd1d84c6adc):** A clue's truth quotes the book's DM prose. When a found clue had no learned_text, the engine spoke truth to the player. map-submit now notes every clue with found_at and no learned_text (what the PC perceives on finding it). The host example clue shows learned_text. It is a note, not an error, so existing Maps still load. Narrow accept toward player-facing clue text rather than DM prose. Related to the direction that Kit tells the facts. No change to North Star or KRABS.
+## 3. The game, end to end
 
-**2026-12-10 fights: unnamed blows miss the party; rolls answer the call (merged #284 / cbd268e51afdfb4355bb2ea54db6facf3fd7eff1):** An unnamed attack no longer defaults to a with_party companion or traveller (preventing KeyError on missing fight stats); the player can still name one. The roll-answering half (weaponless roll answers pending call unless body-blow verb) did not work in live play and is superseded by #286. Fixes playtest misresolutions from a purchased starter. Narrow accept; combat architecture unchanged. No change to North Star or KRABS.
+1. **Book in.** A player's private adventure is read (`kit_pdf`, `kit_readers`) and indexed into
+   sections and rooms (`kit_adventure`). `kit_prep` caches this per book.
+2. **Kit prepares a Module Map.** The host, as Kit, reads the book in batches and writes a Module Map:
+   places, ways between them, people with wants and knowledge, clues (with `learned_text`, the player's
+   version), clocks and endings. `kit_map_prep` validates each batch and notes gaps; it never invents
+   content. `adventure prepare` reports `map_state` not_started, partial, ready or invalid.
+3. **Map onto rooms.** `kit_module_map` projects the whole-book Map onto each compiled room: who is
+   here, what they want and know, what can be found, where the exits lead.
+4. **Play.** Turn by turn (section 4). `kit_rooms` mounts rooms and moves the PC between them;
+   book-wide state carries across rooms.
+5. **Save and resume.** Two artifacts: a spoiler-free player ZIP (`kit_save`, `kit_resume`) and a
+   private DM checkpoint that keeps full world state (`kit_checkpoint`).
 
-**2026-12-10 Kit tells the roll, rulings and in-scene speech (merged #280 / b7d9d61f70ff66875dd4a17517a82ea8c980f275):** When Kit calls a check, roll_call.outcomes supplies her own one-line pass and fail narration. The roll settles in one light commit with no model call; the player hears Kit's line (secrecy checks apply) instead of an engine line. A kit_ruling turn is Kit's; the engine prompt is no longer printed above her narration. Quoted speech is in the scene: words in quotation marks skip knowledge lookup and rules-question routes so present NPCs hear and can answer. Advances the direction that the text Kit generates is the game; the engine is her memory and her floor. No change to North Star or KRABS.
+Code older than the Module Map is still on the live path. `kit_scenes` scores playable scenes while
+`kit_adventure` indexes every book. `kit_skim` gates every book's opening, Map games included: it
+decides whether a boxed read-aloud may be spoken (`opening_screen`), waits for the player's Yes
+(`awaits_yes`), and hands a Map place with no read-aloud to Kit to narrate (`host_opens`). The skim's
+own preparation path (a host skim of the opening pages, `kit_labels`, `kit_rulings`, `kit_links`) is
+offered only when a save already chose it. New preparation work belongs in the Module Map.
 
-**2026-12-10 Kit declares with_party (merged #281 / 8ca44d55987f710947f1eb1b58a141caa81697b0):** Kit can declare `with_party: {joins: [...], leaves: [...]}` so narration of attachment or departure sticks. A joiner must be here, seen and alive; a leaver must be travelling. Followers move with the PC through exits into the next room (and back), remain present and seen, and their card (name, stats, wants, knowledge) is merged into each room's source so the brief and other readers know them. The room left keeps no twin. A leaver stays where they left; if the book does not have them, the card stays tied to that room so a revisit still knows them. Campaign save does not yet carry travellers; resume should rebuild from the book rather than the player's save. Narrow accept of structured declaration making Kit's words stick for party members. Other movement and continuity aspects remain open. No change to North Star or KRABS.
+## 4. A turn
 
-**2026-12-10 Kit declares go (merged #279 / a89b81cd5dee213cdc0176127d8a906a0d43fd4f):** Out of combat, every turn with a known way out offers `go: {exit, how}`. Kit may declare it; the engine checks and resolves the move on the pre-turn state (as with combat_acts). If omitted, nothing changes. Lines that main would refuse with a pending ruling, when a way out exists, become turns offering go, with the original refusal as fallback if go is left out. A declared go must commit one move by the declared exit. On a purchased starter adventure, ordinary travel lines (e.g. heading up the trail) that previously dead-ended now succeed via Kit's declaration. First step toward best-guess-never-refuse. Narrow accept; other movement aspects remain open. No change to North Star or KRABS.
+1. **Prepare.** The player's words arrive. The engine makes its guess at what they mean
+   (`kit_moves`, `RoomAdjudicator` in `kit_agent`) and builds Kit's packet: what is here and known,
+   what she may declare this turn, and the engine's guess. Where the engine cannot read the act, it
+   does not refuse; it offers Kit the act (for example `go`) with its own refusal as the fallback.
+   If the engine needs something first (a roll, a ruling), it raises a pending ruling; the attempt is
+   recorded publicly and the next packet shows Kit the call.
+2. **The host is reminded who Kit is.** A long chat drifts back toward the host model's default
+   voice. The full personality core comes back at least once per scene: on the first packet after
+   the PC leaves a room and on the first packet after a fight ends. It also comes back whenever the
+   host shows it has lost it. Between those, every packet carries a short anchor of Kit's voice. So
+   Kit at turn 200 is the same person as Kit at turn 1. The persona is never dropped from play to
+   save space.
+3. **Kit decides and performs.** The host, as Kit, returns `{decision, performance}`. The decision
+   carries her calls: `roll_call`, `ask_player`, `pc_state`, and the acts offered this turn
+   (`go`, `with_party`, `combat_acts`, `handles`, `downed`, `world_response`, `module_ending`,
+   agenda, claims, detail). All are optional. The performance is what the player will hear, in her
+   voice and the NPCs' voices.
+4. **Complete.** The engine checks her calls against the world before this turn: the exit exists and
+   is open, the joiner is here and alive, the target is in the fight. A declared act that checks out
+   becomes events; an undeclared one falls back to the engine's guess (`mains_if_undeclared`).
+   When Kit made a call the engine could not (an ask, a roll, a party change), that call stands
+   rather than the fallback. Hard rejections are only for secrecy, the player's control, mechanical
+   truth and respect for Brendon; style is advice. Then it commits atomically: events, Kit's turn,
+   public history.
+5. **The player hears Kit.** Only committed speech reaches the player. In fights the engine's
+   Narrator line is the dice tray; Kit may leave the numbers to it.
 
-**2026-12-09 judged Module Map endings (merged #271):** Kit can declare a judged Module Map ending via decision.module_ending. No change to North Star or KRABS.
+A waiting turn stays current when other input arrives; nothing the player said is silently dropped.
 
-This document is the project's current semantic model. It does not replace live authority. For current executable facts, use live dnd-solo/main plus PROJECT_CONTROL.md. If sources change the meaning of this document, rewrite it to match the better model.
+## 5. Who owns what
+
+| Kit (the model) | The engine (the Python) |
+| --- | --- |
+| What the player meant | The world: places, people, items, HP, conditions, clocks |
+| What happens next and how it sounds | Dice, rules and whether a call is possible |
+| NPC voices, wants in action, improvisation | What is known, by whom (secrecy) |
+| When to ask, when to call a roll | Atomic commit, replay, save and resume |
+| The Module Map: reading the book | Validating the Map against the book |
+| Endings, judged from the story | Recording them truthfully |
+
+The player controls their character and their dice. Brendon's judgment reaches Kit through her
+personality core (`docs/personality/dm-personality-core.md`), her voice (`kit_voice`) and a small
+set of advisory judgments (`kit_judgment`).
+
+## 6. Where the code is
+
+Turn and contract: `kit_agent` (bridge, prepare/complete, the RoomAdjudicator), `kit_decision`
+(decision fields), `kit_acts` (go, with_party and other declared acts), `kit_combat_acts`,
+`kit_with_party`, `kit_world_response`, `kit_manifest` (packets), `kit_router`.
+
+World and memory: `state_context` (SQLite state, events, pending turns, public history),
+`kit_rooms` (rooms, arrival, movement), `kit_module_map`, `kit_claims` (who knows what),
+`kit_agenda` (NPC wants that move), `kit_attitude`, `kit_threads`, `kit_plan`, `kit_canon`.
+
+Fights and rules: `kit_combat` (physical actions and fights), `kit_party`, `kit_rolls`,
+`kit_reactions`, `kit_triggers`, `kit_timed_procedures`, `pc_sheet`, `sheet_intake`,
+`srd_creatures`, pricing (`kit_prices`, `pricing`, `kit_appraise`, Goldscale).
+
+Performance: `kit_perform` (facts for Kit's lines and checks on them), `kit_brief`, `kit_opening`,
+`kit_reveal`, `kit_detail`, `kit_texture`, `kit_voice`, `kit_guards` (secrecy and agency guards).
+
+Book in: `kit_pdf`, `kit_readers`, `kit_adventure`, `kit_prep`, `kit_map_prep`, plus the legacy
+skim path named in section 3.
+
+Host and lifecycle: `kit_campaign` (before a room), `kit_lifecycle`, `kit_save`, `kit_resume`,
+`kit_checkpoint`, `kit_handoff`, `kit_telemetry`. Host instructions: `LOAD_KIT.md`,
+`HOST_INSTRUCTIONS.md`, `docs/HOST_GUIDE.md`, `docs/PLAY_CARD.md`.
+
+## 7. Where the code and the model disagree
+
+These are known. Each is a reason to change the code, not the model.
+
+- **`kit_agent.py` is about 10,000 lines** and holds much of the engine's word-matching guesswork.
+  Nobody holds it whole. It should split along the lines in section 6, and its word lists should
+  shrink to the floor as Kit's offers cover their cases.
+- **Kit's personality is sent once and then left to drift.** The full core goes to the host in the
+  first packet only; after that the packet carries just its hash (`kit_manifest.manifest_cache`), and
+  only `rehydrate` brings it back. A resumed save switches to compact mode, which removes the core
+  from the packet and asks the host to fetch it if it notices it is missing (`kit_telemetry.compact_parts`).
+  The old every-8-turns resend (`kit_manifest.plan_sends`, `FULL_EVERY`) is no longer called. Nothing
+  re-anchors a drifting host.
+- **Brendon's judgment barely reaches Kit at the table.** `kit_judgment` is a fixed handful of
+  records. Reviewed lessons from the BFDM corpus and the tablet have no path into her packet yet.
+- **Kit's planning does not flow into play.** Creative work outside a Module Map (the Atelier
+  pilot, design conversations) has no route into a runnable game.
+- **Whole-adventure play is not yet accepted** (issue #28): a purchased starter now plays from the
+  opening through its first lair entrance; deeper rooms, truthful endings, cross-room NPC movement
+  beyond travellers, and saves that carry travellers remain open.
+- **Map prep from tutorial asides.** Read-aloud boxes that contain rules teaching can become known
+  facts; this is a prep-time reading call for Kit, not a filter.
+
+## 8. Keeping this current
+
+Read this before changing code. A change that does not fit the model means the change or the model
+is wrong: say which. When a PR changes the model, rewrite the affected section in that PR. When a gap
+in section 7 closes, delete it. Do not add dated entries.
