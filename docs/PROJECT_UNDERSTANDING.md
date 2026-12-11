@@ -6,8 +6,10 @@ This is the durable product rationale, not mandatory startup reading. Current de
 
 **Status:** canonical on `dnd-solo/main` after Brendon-approved merges of #113 and #117 on 2026-10-08.
 **Canonical location:** `radarsaint/dnd-solo/docs/PROJECT_UNDERSTANDING.md`
-**Last substantive refresh:** 2026-12-10 (dnd-solo #286 called roll answered by Kit's reading of the call; prior #285 go into)
-**Context reviewed against:** `dnd-solo/main @ ced0c415cf339edb2b942d045e18f588bb3dfd2c`; `bfdm-corpus/main @ 667a8d21616abb156e0cc78f1f572ac2a22debaa`
+**Last substantive refresh:** 2026-12-11 (dnd-solo #287 Kit's call on unread act stands even when PC stays; prior #286 called roll)
+**Context reviewed against:** `dnd-solo/main @ 51cff6e8210f054af945314946102108519768cb`; `bfdm-corpus/main @ 667a8d21616abb156e0cc78f1f572ac2a22debaa`
+
+**2026-12-11 Kit's call on an unread act stands, even when the PC stays (merged #287 / 51cff6e8210f054af945314946102108519768cb):** For the `go` fallback on an act the engine cannot read (when a known way out exists), leaving `go` out says only that the PC stays. If Kit declares her own call on the act using one of the KITS_CALLS keys (`roll_call`, `ask_player`, `with_party`, `pc_state`, `world_response`), it stands and the engine checks what she declared. With none of them and no `go`, the refusal stands exactly as before, preserving #279's floor. Narrow accept of making Kit's declared call stick when she is not moving the PC. No change to North Star or KRABS.
 
 **2026-12-10 Kit reads the blow: a called roll is answered with the call in view (merged #286 / ced0c415cf339edb2b942d045e18f588bb3dfd2c):** The attack-roll call is raised with attempt=True so it joins public history via record_refused_attempt (changes nothing in the world and adds no Kit turn). On the answering turn, Kit's private packet shows the player's words and the engine's call; she declares the blow in combat_acts with the weapon and target the player meant. The engine checks her call. _called_weapon and BODY_BLOW are removed. Travellers with no place in the fight are not offered as targets. Replaces the non-working live half of #284 (the pending-call and word-list approach never fired in live play). Narrow accept; no change to North Star or KRABS.
 
