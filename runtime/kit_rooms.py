@@ -646,6 +646,32 @@ def room_private_kit(source, kit, state=None):
             [n for n in notes if not secret(n)])
 
 
+def _keep(state, key, value):
+    if value:
+        state[key] = value
+    else:
+        state.pop(key, None)
+
+
+def carry_intentions(old_source, state, left, new, new_source, going):
+    """Kit's open threads and plan beats across a room boundary (#28, cross-room intentions).
+
+    Threads that name no secret of the room left go on (``going``). Beats go on when their owner
+    and roots stand in the room arrived in (kit_plan.travelling); the rest stay archived with the
+    room left. A revisited room's own archived threads and beats come back beside them."""
+    from . import kit_plan
+    threads = dict(new.get('open_threads') or {})  # the revisited room's own, if any
+    threads.update(copy.deepcopy(going))
+    _keep(new, 'open_threads', threads)
+    restored = kit_plan.current(new)
+    probe = {k: v for k, v in new.items() if k != 'kit_plan'}
+    go, stay = kit_plan.travelling(kit_plan.current(state), old_source, new_source, probe)
+    ids = {beat['id'] for beat in go}
+    beats = go + [beat for beat in restored if beat['id'] not in ids]
+    _keep(new, 'kit_plan', {'beats': beats} if beats else None)
+    _keep(left, 'kit_plan', {'beats': stay} if stay else None)
+
+
 def mounted_state(old_source, state, new_source, area, ref):
     """The state after the PC arrives in ``area`` of ``new_source``: the room left is
     archived under state['rooms'] with how it resolved; the character and the session
@@ -660,8 +686,13 @@ def mounted_state(old_source, state, new_source, area, ref):
         from . import kit_module_map
         kit_module_map.fold(old_source, state)
     sheet, carried, totals = fold_pc(old_source, state)
+    from . import kit_threads
+    going = kit_threads.travelling(old_source, state)
     rooms = copy.deepcopy(state.get('rooms') or {})
     left = {key: copy.deepcopy(value) for key, value in state.items() if key not in SESSION_KEYS}
+    # A thread that travels is moved, not copied: the room left keeps only the ones that name
+    # its secrets, so one paid off elsewhere is not brought back by a return.
+    _keep(left, 'open_threads', {k: v for k, v in (left.get('open_threads') or {}).items() if k not in going})
     left['room'] = dict(left.get('room') or initial_room(old_source), folded=totals)
     from . import kit_with_party
     kit_with_party.leave_room(left, state)  # travellers are not left behind in the room left
@@ -709,6 +740,7 @@ def mounted_state(old_source, state, new_source, area, ref):
     new['room'] = {k: v for k, v in (new.get('room') or {}).items() if k != 'came_by'}  # came from another room
     if area not in new['visited']:
         new['visited'].append(area)
+    carry_intentions(old_source, state, left, new, new_source, going)
     new['rooms'] = rooms
     from . import kit_save  # local: kit_save reads this module
     kit_save.fold_room_exit(old_source, state, new)  # the room file is gone once the next one mounts

@@ -120,6 +120,10 @@ Turn and contract: `kit_agent` (bridge, prepare/complete, the RoomAdjudicator), 
 World and memory: `state_context` (SQLite state, events, pending turns, public history),
 `kit_rooms` (rooms, arrival, movement), `kit_module_map`, `kit_claims` (who knows what),
 `kit_agenda` (NPC wants that move), `kit_attitude`, `kit_threads`, `kit_plan`, `kit_canon`.
+Crossing into another room file (`kit_rooms.carry_intentions`), Kit's open threads go on unless
+they name a secret of the room left, and her plan beats go on when their owner and roots stand in
+the room arrived in. A beat rooted in the room left (its facts, its hooks) stays there and comes
+back with a return. What travels is moved, not copied.
 
 Fights and rules: `kit_combat` (physical actions and fights), `kit_party`, `kit_rolls`,
 `kit_reactions`, `kit_triggers`, `kit_timed_procedures`, `pc_sheet`, `sheet_intake`,
@@ -142,12 +146,6 @@ These are known. Each is a reason to change the code, not the model.
 - **`kit_agent.py` is about 10,000 lines** and holds much of the engine's word-matching guesswork.
   Nobody holds it whole. It should split along the lines in section 6, and its word lists should
   shrink to the floor as Kit's offers cover their cases.
-- **Kit's intentions stay in the room she made them in.** Her private plan (`kit_plan`) and open
-  threads (`kit_threads`) are not session state (`kit_rooms.SESSION_KEYS`): crossing into another
-  room file archives them with the room left (`kit_rooms.mounted_state`), and they come back only on
-  a return. Some should travel (a promise an NPC made to the PC),
-  some must not (a setup rooted in one room's secret). Carrying them needs a rule for which is which,
-  not a blanket move to session state.
 - **Brendon's judgment barely reaches Kit at the table.** `kit_judgment` is a fixed handful of
   records. Reviewed lessons from the BFDM corpus and the tablet have no path into her packet yet.
 - **Kit's planning does not flow into play.** Creative work outside a Module Map (the Atelier

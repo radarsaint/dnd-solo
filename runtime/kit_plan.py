@@ -16,7 +16,7 @@ No model calls; deterministic Python.
 import re
 
 from . import kit_agenda
-from .state_context import require
+from .state_context import InvalidChange, require
 
 MAX_BEATS = 5
 TEXT_MAX = 160
@@ -123,6 +123,39 @@ def check_plan_block(block, source, state):
         gone.add(item['id'])
     missing = sorted(set(prior) - seen - gone)
     require(not missing, f'plan: carry {", ".join(missing)} (keep) or drop it with a reason')
+
+
+def _room_local(root, left):
+    """A root that names a thing of one room file: a source fact (ids like dm_1 repeat across
+    rooms and name different facts) or a hook of its story brief."""
+    return root.startswith('hook:') or root in ((left or {}).get('facts') or {})
+
+
+def travelling(beats, left, source, state):
+    """(go, stay): the beats that still stand in ``source``, arrived from ``left``, and the ones
+    that stay behind.
+
+    A beat goes on when its owner and every root resolve in the room arrived in, none of its
+    roots is local to the room left, and its owner is not unaware of them there: an NPC who
+    travels, an agenda that spans the book. A beat rooted in the room left (its facts, its
+    story hooks, its actors, its canon) stays with that room and comes back if the PC does.
+    """
+    source, state = source or {}, state or {}
+    go, stay = [], []
+    for beat in beats or ():
+        roots = list(beat.get('roots') or ())
+        if any(_room_local(root, left) for root in roots):
+            stay.append(dict(beat))
+            continue
+        try:
+            actor = _who(beat.get('who'), source)
+            stands = bool(roots) and all(_rooted(root, source, state) for root in roots)
+            if stands and actor:
+                stands = not kit_agenda._unaware({'actor': actor}, roots, source, state)
+        except InvalidChange:
+            stands = False
+        (go if stands else stay).append(dict(beat))
+    return go, stay
 
 
 def plan_event(block, turn_id):

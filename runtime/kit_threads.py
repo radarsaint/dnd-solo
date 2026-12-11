@@ -68,6 +68,22 @@ def apply_event(state, event):
         state.pop('open_threads', None)
 
 
+def travelling(source, state):
+    """The open threads that go with the PC out of ``source``: every one that names no unrevealed
+    secret of it (kit_rooms.room_private_kit, the rule her player notes follow). A thread is a hint
+    the player heard; leaving the room does not pay it off."""
+    import copy
+    from . import kit_rooms
+    threads = (state or {}).get('open_threads') or {}
+    if not threads:
+        return {}
+    notes = [{'id': key, 'note': str(item.get('hint') or ''), 'source': 'observed', 'evidence_turns': []}
+             for key, item in threads.items()]
+    private, _ = kit_rooms.room_private_kit(source, {'player_notes': notes}, state)
+    stays = {note['id'] for note in private['player_notes']}
+    return {key: copy.deepcopy(item) for key, item in threads.items() if key not in stays}
+
+
 def view(state, ending):
     """The prepare packet's list, or None when nothing is open. ``ending``: the scene is ending."""
     threads = (state or {}).get('open_threads') or {}

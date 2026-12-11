@@ -905,15 +905,8 @@ def book_state(state, mm):
 def travelling_threads(source, state):
     """Kit's open threads that may leave this room: those that name no unrevealed secret of it
     (kit_rooms.room_private_kit, the rule her player notes follow)."""
-    from . import kit_rooms
-    threads = state.get('open_threads') or {}
-    if not threads:
-        return {}
-    notes = [{'id': key, 'note': str(item.get('hint') or ''), 'source': 'observed', 'evidence_turns': []}
-             for key, item in threads.items()]
-    private, _ = kit_rooms.room_private_kit(source, {'player_notes': notes}, state)
-    stays = {note['id'] for note in private['player_notes']}
-    return {key: copy.deepcopy(item) for key, item in threads.items() if key not in stays}
+    from . import kit_threads
+    return kit_threads.travelling(source, state)
 
 
 def fold(source, state):
