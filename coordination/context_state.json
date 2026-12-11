@@ -2,7 +2,7 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 117,
+  "state_revision": 118,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
@@ -11,7 +11,7 @@
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "fa472e1a3e25f6b735ae4fd8fd90e2d72013790a",
+      "radarsaint/dnd-solo": "1965eb0bd20d8ca1d93a2f73e8c654ed4f5c2712",
       "radarsaint/bfdm-corpus": "667a8d21616abb156e0cc78f1f572ac2a22debaa"
     },
     "context_inbox": {
@@ -25,8 +25,8 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-11",
-    "scope": "Triggered by dnd-solo PR #289 merge (Remove three stale code paths the Foundry audit flagged, merge commit fa472e1a3e25f6b735ae4fd8fd90e2d72013790a). No new #115 comments beyond 6598407850. BFDM main unchanged.",
-    "result": "Accept #289: three correctness fixes (kit_scenes.collect room membership by position not title; kit_labels._recompile reports failures and drops stale cache; kit_prefetch.stash keys prep to scene+beat and area). Aligns code with intended behavior. No change to Project Brain model of how Kit works. No unresolved semantic contradiction from this pass.",
+    "scope": "Triggered by dnd-solo PR #290 merge (Prune stale docs; point references at the model and the code, merge commit 1965eb0bd20d8ca1d93a2f73e8c654ed4f5c2712). No new #115 comments beyond 6598407850. BFDM main unchanged.",
+    "result": "Accept #290: documentation cleanup that deletes 43 superseded handoffs, audits, plans and history files whose content is now held by the Project Brain (docs/PROJECT_UNDERSTANDING.md) and the code. References re-pointed to owning modules or the play card. No change to the model of how Kit works. No unresolved semantic contradiction from this pass.",
     "resulting_brain_commit": "aba6004c6469eab8353eb0196535ddbdcca64088",
     "reconciled_comment_id": 6598407850
   },
