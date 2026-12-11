@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 118,
+  "state_revision": 119,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "aba6004c6469eab8353eb0196535ddbdcca64088",
+    "last_semantic_commit": "d3e06bff1337da1c9d99cf37febabed0d280b6e7",
     "last_reviewed_on": "2026-12-11"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "1965eb0bd20d8ca1d93a2f73e8c654ed4f5c2712",
+      "radarsaint/dnd-solo": "d3e06bff1337da1c9d99cf37febabed0d280b6e7",
       "radarsaint/bfdm-corpus": "667a8d21616abb156e0cc78f1f572ac2a22debaa"
     },
     "context_inbox": {
@@ -25,9 +25,9 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-11",
-    "scope": "Triggered by dnd-solo PR #290 merge (Prune stale docs; point references at the model and the code, merge commit 1965eb0bd20d8ca1d93a2f73e8c654ed4f5c2712). No new #115 comments beyond 6598407850. BFDM main unchanged.",
-    "result": "Accept #290: documentation cleanup that deletes 43 superseded handoffs, audits, plans and history files whose content is now held by the Project Brain (docs/PROJECT_UNDERSTANDING.md) and the code. References re-pointed to owning modules or the play card. No change to the model of how Kit works. No unresolved semantic contradiction from this pass.",
-    "resulting_brain_commit": "aba6004c6469eab8353eb0196535ddbdcca64088",
+    "scope": "Triggered by dnd-solo PR #291 merge (Refresh Kit's persona once per scene; anchor her voice every packet, merge commit d3e06bff1337da1c9d99cf37febabed0d280b6e7). No new #115 comments beyond 6598407850. BFDM main unchanged.",
+    "result": "Accept #291: persona refresh once per scene (persona_refresh on session/resume/room/area change/fight end; voice_anchor on other packets) is now named in Project Brain section 4 step 2. Closed drift gap replaced by the open one in section 7: Kit's plan and threads stay in the room file she made them in. No further brain correction required; the PR already rewrote the affected claims. No unresolved semantic contradiction from this pass.",
+    "resulting_brain_commit": "d3e06bff1337da1c9d99cf37febabed0d280b6e7",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
