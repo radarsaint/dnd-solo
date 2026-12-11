@@ -1,14 +1,10 @@
 # Runtime Backend Documentation
 
-Historical backend design and architecture reference. It is not the current runtime inventory. For implemented behavior consult `runtime/`, [PROJECT_CONTROL.md](../../../PROJECT_CONTROL.md) and the current [Module Map contract](../../rebuild/MODULE_MAP.md). The product authority boundaries below remain design requirements; versioned change notes describe their original checkpoints.
+Historical backend design and architecture reference. It is not the current runtime inventory. For implemented behavior consult `runtime/`, [PROJECT_CONTROL.md](../../../PROJECT_CONTROL.md) and the current [Module Map contract](../../rebuild/MODULE_MAP.md). The product authority boundaries below remain design requirements.
 
 ## Core files
 
-- `DND_SOLO_RUNTIME.md` — full runtime architecture and authority model.
-- `DM_PERSONALITY_BACKEND_CONTRACT.md` — bounded `dm_context` interface supplied to personality arbitration.
 - `MAP_INDEX.md` — deterministic level/map/room binding and fixed-geometry contract.
-- `RUNTIME_CHANGES_0.2.0.md` — introduction of level story engines, NPC accountability, Halaster layers, and map authority.
-- `RUNTIME_CHANGES_0.3.0.md` — personality-backend context interface and persistent player/character/rhythm requirements.
 
 ## Boundary
 

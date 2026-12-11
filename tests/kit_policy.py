@@ -22,7 +22,7 @@ def notes_of(result):
 
 
 def assert_advised(test, pattern, result):
-    """Style is advice (docs/TURN_CONTRACT.md 5.3): the call was accepted and a note names the miss."""
+    """Style is advice: the call was accepted and a note names the miss."""
     test.assertRegex(' | '.join(map(str, notes_of(result))), pattern)
     return result
 

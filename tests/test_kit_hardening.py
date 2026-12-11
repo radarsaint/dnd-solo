@@ -1,7 +1,7 @@
 """Guards for failure modes a live ChatGPT host hits (branch kit-hardening).
 
 Each test class maps to one entry in section (g) of
-docs/architecture/kit-expression-gap.md. Sample lines here are test inputs that
+runtime/kit_guards.py. Sample lines here are test inputs that
 exercise a construction; none of them is a line the runtime ever produces.
 """
 import contextlib

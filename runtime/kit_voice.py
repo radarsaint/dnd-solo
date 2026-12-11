@@ -1,7 +1,7 @@
 """Brendon's voice spec for Kit, built as carriers.
 
-Each spec line that should change what the player reads follows the build pattern
-from docs/architecture/kit-expression-gap.md: private source -> public field ->
+Each spec line that should change what the player reads follows the carrier build
+pattern: private source -> public field ->
 performer instruction -> validator check -> test.
 
 | Spec line                          | Private source         | Public carrier                  |

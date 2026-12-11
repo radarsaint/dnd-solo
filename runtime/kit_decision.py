@@ -1,4 +1,4 @@
-"""The host's decision contract (docs/TURN_CONTRACT.md 5.1). Box 5: a small narration job.
+"""The host's decision contract. Box 5: a small narration job.
 
 Every decision key is optional; ``{}`` is a valid decision. The keys that matter are the ones the
 engine acts on (HOST_KEYS, plus the acts a packet offers). Everything else is the older private
@@ -347,7 +347,7 @@ def default_agenda(packet, focus_actor):
 
 
 def default_acts(plan, offers):
-    """An offered ``handles`` left out means his hands went on nothing listed (TURN_CONTRACT 5.1:
+    """An offered ``handles`` left out means his hands went on nothing listed (decision contract:
     each offered act defaults to none, with no reason enum to fill). downed and a required
     combat_acts stay the host's call: they are real choices the engine cannot make."""
     if not isinstance(plan, dict) or not (offers or {}).get('handles') or plan.get('ask_player'):
@@ -388,7 +388,7 @@ def check_known(plan, allowed, notes):
 
 # ---------------------------------------------------------------------------
 # What the host reads (Box 5). Sent once per session in the session manifest; the per-turn
-# packet carries only what changed (TURN_CONTRACT 5.4). The frozen two-pass API path keeps its
+# packet carries only what changed. The frozen two-pass API path keeps its
 # own PRIVATE_INSTRUCTIONS / PLAN_SCHEMA in kit_agent.
 # ---------------------------------------------------------------------------
 HOST_INSTRUCTIONS = (

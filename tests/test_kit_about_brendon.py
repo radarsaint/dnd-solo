@@ -48,7 +48,7 @@ class AboutBrendonGuardTests(unittest.TestCase):
         kit_voice.check_about_brendon([{'speaker': 'Guard Captain', 'text': 'The sergeant is hard on me.'}])
 
     def test_wired_into_check_speech(self):
-        # Brendon overrode docs/TURN_CONTRACT.md 5.3 for this one: respect is a hard rule.
+        # Brendon overrode "style is advice" for this one: respect is a hard rule.
         self.assertIn('hard(kit_voice.check_about_brendon', inspect.getsource(kit_agent.check_speech))
 
 

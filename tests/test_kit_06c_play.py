@@ -12,7 +12,7 @@ from pathlib import Path
 from runtime import kit_agent, kit_voice
 from runtime.kit_agent import KitAgent, RoomAdjudicator, npc_addressed_player, room_intent
 
-# The 6c room's own words (its tub, its south door) come from its file (ROOM_LOADER.md).
+# The 6c room's own words (its tub, its south door) come from its file (runtime/kit_rooms.py).
 from runtime import kit_agent as _kit_agent
 from runtime.kit_rooms import read_room as _read_room
 _SIXC_WORDS = _kit_agent.room_words(_read_room('tests/fixtures/level_01_area_06c.json'),

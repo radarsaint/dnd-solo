@@ -1,7 +1,7 @@
 """Brendon's voice spec as carriers (runtime/kit_voice.py): the private mood read and
 its public mirror, turn modes, showtime presence, and NPC noticing. For each carrier:
 it reaches the performer, its private source does not, and a turn that ignores it commits
-with a note naming the miss (docs/TURN_CONTRACT.md: style is advice, never a rejection)."""
+with a note naming the miss (style is advice, never a rejection)."""
 import json
 import tempfile
 import unittest

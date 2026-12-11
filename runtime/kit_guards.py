@@ -1,6 +1,6 @@
 """Guards for failure modes a live ChatGPT host hits in play (branch kit-hardening).
 
-Each guard follows the build pattern in docs/architecture/kit-expression-gap.md:
+Each guard follows the carrier build pattern:
 private source -> public carrier -> performer instruction -> validator check -> test.
 Every threshold is a named constant documented where it is defined. They are cheap,
 crude heuristics: they catch the common, recognizable form of each failure and are

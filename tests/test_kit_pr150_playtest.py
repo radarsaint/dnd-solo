@@ -37,7 +37,7 @@ class RejectionNotice(unittest.TestCase):
 
 class MissingFieldsNamed(unittest.TestCase):
     def test_incomplete_decision_names_the_missing_fields(self):
-        # docs/TURN_CONTRACT.md: every key is optional. Missing and empty keys are filled; an
+        # runtime/kit_decision.py: every key is optional. Missing and empty keys are filled; an
         # unknown key is ignored and named in a note, never a rejection.
         plan = {k: None for k in kit_agent.PLAN_SCHEMA['required'] if k not in ('tone', 'player_mood')}
         plan['bogus'] = 1

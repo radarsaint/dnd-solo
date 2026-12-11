@@ -1,4 +1,4 @@
-"""The slim turn contract (docs/TURN_CONTRACT.md, W2-SLIM). Box 5: a small narration job.
+"""The slim turn contract (runtime/kit_decision.py, W2-SLIM). Box 5: a small narration job.
 
 1. Every decision key is optional: `{}` with a plain narration commits on each fixture room.
 2. Every o.json example in docs/PLAY_CARD.md is accepted by the engine as written.

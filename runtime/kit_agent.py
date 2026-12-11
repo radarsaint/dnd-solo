@@ -486,7 +486,7 @@ STALL_LINE = ('Heavy turn: you may open on just a fitting check call (scope call
               'it if the answer were instant? If not, describe now. Not while a due hook must land.')
 
 # Host loop, in the packet. A plain GPT has no worker to keep warm: one message is one prepare
-# and one complete. Docs/research (decision-speed, 2026-10-04): the engine is ~0.3 s; retries are the wait.
+# and one complete. Measured 2026-10-04: the engine is ~0.3 s; retries are the wait.
 def _with_patter_labels(runtime, result):
     """A clarify or a roll can carry the next section's label pass. The player already has a line."""
     try:
@@ -1189,7 +1189,7 @@ class RoomAdjudicator:
         """Point this adjudicator at the room mounted now. This is the only room-derived
         state it holds: router words, features, exits, procedures, tolls, attitudes and the
         fight config are all read from ``self.source`` on each call, and the texture palette
-        cache is keyed by room id (docs/architecture/ROOM_LOADER.md, "Long-lived hosts")."""
+        cache is keyed by room id."""
         self.source = source
 
     def resolve(self, action, revision, state, addressed=False, last_said='', choice=None):
@@ -3257,7 +3257,7 @@ class RoomAdjudicator:
         return ''
 
     def _exit_taken(self, action, state):
-        """The known exit from here that the player means (docs/architecture/ROOM_LOADER.md,
+        """The known exit from here that the player means (runtime/kit_rooms.py,
         "Which exit"). The most specific match wins: the whole name, then words no other exit
         here shares. A tie on shared words ("the door") narrows to the exit in view (named in
         Kit's last line) or, when the player says they go back, the one they came in by, but
@@ -3308,7 +3308,7 @@ class RoomAdjudicator:
     def _check_onward(self, key, state):
         """An exit into an area linked to another room file: that room must mount before
         the move is accepted. If it cannot, Kit says the plain table line and nothing is
-        committed; the host gets the error naming what is missing (ROOM_LOADER.md)."""
+        committed; the host gets the error naming what is missing (kit_rooms.RoomMountError)."""
         source = self.source or {}
         edge = (source.get('exits') or {}).get(key) or {}
         there = next((a for a in edge.get('areas', ()) if a != state.get('area')), None)
@@ -4403,7 +4403,7 @@ class DecisionProblems:
     or malformed is skipped, since that problem is already named. A one-line Fix: on a problem
     (a mirror, a manifest) is kept on the exception the host catches.
 
-    ``advise`` is a bookkeeping or style check (docs/TURN_CONTRACT.md 5.3): a miss is a note
+    ``advise`` is a bookkeeping or style check: a miss is a note
     returned with the accepted turn, never a rejection."""
 
     def __init__(self):
@@ -4486,7 +4486,7 @@ def _example_value(key):
 
 
 def check_plan_keys(plan):
-    """Every decision key is optional (docs/TURN_CONTRACT.md 5.1): only the object itself is required."""
+    """Every decision key is optional (kit_decision.fill): only the object itself is required."""
     require(isinstance(plan, dict), 'The decision must be a JSON object; every key in it is optional, '
             'so {} is a valid decision. Fix: send "decision": {} with only the keys you need.')
 
@@ -5092,7 +5092,7 @@ def check_speech(speech, plan, public_view, player_action, action_kind=None, gua
     """Validate one performance. Returns the spoken text, or (spoken, notes) when degraded is True.
 
     Hard checks raise: the shape the engine needs, secrecy, the player's agency and mechanics
-    truth (docs/TURN_CONTRACT.md 5.3). Style is advice: each miss is a note (``notes``, a list
+    truth. Style is advice: each miss is a note (``notes``, a list
     the caller keeps and returns with the accepted turn), never a rejection."""
     guards = guards or {}
     notes = notes if notes is not None else []
@@ -7212,7 +7212,7 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
             kinded(check_hidden_facts, f'Kit: {line}', body.get('hidden_facts'))
             kinded(check_sealed, f'Kit: {line}', body.get('sealed'))
             kinded(check_no_internal_labels, f'Kit: {line}')
-    # Advice (docs/TURN_CONTRACT.md 5.3): pacing, carriers and handoffs never cost the turn.
+    # Advice: pacing, carriers and handoffs never cost the turn.
     advise(kit_agenda.check_carriers_spoken, spoken, plan)
     advise(check_held_delivered, body.get('held_description'), spoken)
     if not ask and not stall_check(plan, body['kind']):
@@ -7676,7 +7676,7 @@ def compute_tier(runtime, body, planning_input):
 def first_try_lines(runtime, body, planning_input):
     """A few lines at the top of every packet: what is true about this turn that the host needs
     first (who may speak, what is due, what the player asked for). Only turn facts; the rules are
-    said once in the session instructions (docs/TURN_CONTRACT.md 5.4)."""
+    said once in the session instructions."""
     speakers = turn_speakers(runtime, body)
     lines = ['Speakers this turn: ' + ', '.join(speakers['speakers'])
              + (f"; heard only, not here: {', '.join(h['speaker'] for h in speakers['heard'])}"
@@ -8429,7 +8429,7 @@ class KitChatBridge:
             notice['knowledge'] = KNOWLEDGE_NOTE
         first_try = first_try_lines(self.runtime, body, planning_input)
         if one_pass:
-            # The host contract (docs/TURN_CONTRACT.md 5): short instructions and schema, once per session.
+            # The host contract (docs/PLAY_CARD.md, runtime/kit_decision.py): short instructions and schema, once per session.
             packet = {'first_try': first_try, 'turn_id': turn_id, 'stage': 'one_pass', **notice,
                       'performance_variant': performance_variant,
                       'instructions': kit_decision.HOST_INSTRUCTIONS,
@@ -8795,7 +8795,7 @@ class KitChatBridge:
         if record.get('degraded'):
             result.update(degraded=True, soft_warnings=record['soft_warnings'])
         if record.get('notes'):
-            # Advice, not a rejection: the turn committed as written (docs/TURN_CONTRACT.md 5.3).
+            # Advice, not a rejection: the turn committed as written.
             result['notes'] = list(record['notes'])
         if record.get('engine_line'):
             result.update(engine_line=True, rejected_attempts=record['engine_line']['after_rejections'],

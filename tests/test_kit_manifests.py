@@ -122,7 +122,7 @@ class EchoOrRehydrate(Layers):
                          {'hash': second['room_manifest']['hash'], 'cached': True})
 
     def test_the_echo_is_optional(self):
-        # docs/TURN_CONTRACT.md: the manifest echo is bookkeeping; leaving it out commits.
+        # runtime/kit_decision.py: the manifest echo is bookkeeping; leaving it out commits.
         packet, output = self.open_room(echo=False)
         self.assertNotIn('manifest', output)
         self.assertTrue(self.bridge.complete('open', output)['spoken'])

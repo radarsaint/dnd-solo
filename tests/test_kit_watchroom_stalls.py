@@ -355,7 +355,7 @@ class FirstTryHeader(Stalls):
         packet = self.bridge.prepare(opening=True, one_pass=True)
         self.assertEqual(next(iter(packet)), 'first_try')
         lines = '\n'.join(packet['first_try'])
-        # Turn facts only (docs/TURN_CONTRACT.md 5.4): no bookkeeping enums or tags.
+        # Turn facts only: no bookkeeping enums or tags.
         self.assertIn('heard only, not here: Watch warden', lines)
         for gone in ('reply_to', 'story_anchor', 'appraisal', 'reacts_to'):
             self.assertNotIn(gone, lines)

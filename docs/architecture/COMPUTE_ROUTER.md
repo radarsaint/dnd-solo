@@ -10,6 +10,6 @@
 
 Speech through a threshold can make an audible NPC an available speaker; quiet observation does not itself address the NPC. Consult the router and bridge tests for exact predicates.
 
-**One contract, not three prompts.** The classification is retained in the pending turn's `body['compute']`. The current slim host packet does not expose the old tier-specific `compute` request or require a larger decision on consequential turns. See [TURN_CONTRACT.md](../TURN_CONTRACT.md) and the bridge regressions. The engine fills omitted neutral bookkeeping according to the active contract; the host still owns judgment and performance subject to rules and knowledge boundaries. The router does not select a model or change its reasoning effort.
+**One contract, not three prompts.** The classification is retained in the pending turn's `body['compute']`. The current slim host packet does not expose the old tier-specific `compute` request or require a larger decision on consequential turns. See [runtime/kit_decision.py](../../runtime/kit_decision.py) and the bridge regressions. The engine fills omitted neutral bookkeeping according to the active contract; the host still owns judgment and performance subject to rules and knowledge boundaries. The router does not select a model or change its reasoning effort.
 
 [Original PR4 plan and packet description (historical)](https://github.com/radarsaint/dnd-solo/blob/82ac648503102bb428563ce8b0ac55c1f02d96aa/docs/architecture/COMPUTE_ROUTER.md). Its older mandatory decision fields and packet sizes are not live host instructions.

@@ -332,7 +332,7 @@ def brief(source, state):
     endings = list(story.get('endings') or ())
     if (source.get('areas') or {}).get(area, {}).get('outside') and not story:
         # Outside the room (stage approach or resolution): going in and going past are both
-        # ways this ends (ROOM_LOADER.md: a bypass is a resolution).
+        # ways this ends (a bypass is a resolution).
         endings = ['The player goes in.', 'The player goes past without going in.']
     if not endings:
         endings = ['The player leaves the scene.'] + [

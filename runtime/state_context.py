@@ -432,7 +432,7 @@ class Runtime:
         # leaks) and every table procedure's config. Local import: both import this module.
         from . import kit_agenda, kit_attitude, kit_claims
         # The texture palette is checked lazily, per area, the first time play draws on it
-        # (kit_texture.area_palette): it never delays the first framing (ROOM_LOADER.md).
+        # (kit_texture.area_palette): it never delays the first framing.
         kit_attitude.compile_attitudes(source)
         kit_claims.compile_claims(source)
         kit_agenda.compile_agenda(source)
@@ -802,7 +802,7 @@ class Runtime:
             if kit_record is not None:
                 state.pop('situation_resume', None)
             # Arriving in an area linked to another room file mounts that room in this same
-            # commit (docs/architecture/ROOM_LOADER.md): no host step, and a room that cannot
+            # commit (runtime/kit_rooms.py): no host step, and a room that cannot
             # mount rejects the whole turn, so the session stays where it was. After Kit's episode:
             # the turn that leaves was decided in this room, so its memory stays with this room.
             # Only a move into the linked area this commit. Standing there (a look, a word) must

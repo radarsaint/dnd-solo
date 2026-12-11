@@ -359,7 +359,7 @@ class TempleSceneTests(unittest.TestCase):
 
 class PaletteTests(unittest.TestCase):
     def test_palettes_are_checked_when_play_first_draws_on_them(self):
-        # Room loader (ROOM_LOADER.md, stage 3): a palette never delays the first framing; it is
+        # Room loader (runtime/kit_rooms.py, stage 3): a palette never delays the first framing; it is
         # checked, per area, the first time play draws on it, and a bad one still refuses.
         broken = copy.deepcopy(TAVERN)
         broken['texture_palette']['areas']['taproom']['decks']['drink'][0]['roots'] = ['no_such_fact']

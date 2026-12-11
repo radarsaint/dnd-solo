@@ -14,14 +14,9 @@
     "HOST_INSTRUCTIONS.md"
   ],
   "history_only": [
-    "docs/collab/BOARD.md",
     "coordination/CONTEXT_CHANGELOG.md",
-    "docs/rebuild/HANDOFF.md",
-    "docs/rebuild/GITHUB_RECOVERY.md",
-    "docs/audits/2026-10-07-four-audit-synthesis.md",
     "docs/personality/2026-10-21-mount-to-north-star-handoff.md",
-    "docs/architecture/persona-continuity.md",
-    "docs/history/retired-guidance/README.md"
+    "docs/architecture/persona-continuity.md"
   ],
   "verify_live_main_before_state_sensitive_work": true,
   "canonical_rule": "dnd-solo main is executable runtime truth; open PRs are proposed state",
