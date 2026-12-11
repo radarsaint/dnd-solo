@@ -7828,6 +7828,30 @@ def window_voice_core():
     return (found.group(0) if found else text[:1200]).strip()
 
 
+PERSONA_REFRESH_NOTE = ("A new scene. This is Kit's whole personality again, the same text as at load. "
+                        "Read it before you narrate, and play this scene as her.")
+
+
+def persona_refresh_reason(recent, scene, fighting):
+    """Why the whole personality core goes out with this packet, or None.
+
+    Once per scene: the first packet of a session (or after a resume), the first in a room or
+    area the last refresh was not in, and the first after a fight ends.
+    """
+    last = None
+    for row in reversed(list(recent or ())):
+        if isinstance(row.get('persona'), dict):
+            last = row['persona']
+            break
+    if last is None:
+        return 'session_start'
+    if list(last.get('scene') or []) != list(scene):
+        return 'new_room'
+    if last.get('fighting') and not fighting:
+        return 'fight_over'
+    return None
+
+
 def window_scene(runtime, state):
     """The scene a window line sits in: the area and what the player can see there (no hidden facts)."""
     view = runtime._player_view(runtime.source(), state) or {}
@@ -8608,6 +8632,7 @@ class KitChatBridge:
         parts = kit_manifest.split(packet)
         session, room, delta = parts
         full_room = room
+        scene, fighting = self._scene_now(room, delta)
         if self.compact:
             area = (((delta.get('input') or {}).get('private') or {}).get('dm_context') or {}).get('scene', {}) \
                 .get('current_area')
@@ -8663,6 +8688,18 @@ class KitChatBridge:
                        'rejection_notice': notice,
                        **{k: v for k, v in layered.items()
                           if k not in ('session_manifest', 'room_manifest', 'manifest_rule')}}
+        # Persona refresh: a cached session leaves the core with the host's earliest context, where
+        # it drifts. The whole core comes again once per scene (a room left, a fight over), and a
+        # short voice anchor rides every packet.
+        sent_core = not cached_session and 'personality_core' in session
+        why = persona_refresh_reason(recent, scene, fighting)
+        if why == 'session_start' and self.compact:
+            why = None  # a compact host reads the core at load (personality_ref); scene changes still refresh
+        if why and not sent_core:
+            layered['persona_refresh'] = {'why': why, 'note': PERSONA_REFRESH_NOTE,
+                                          'personality_core': personality_core_text(source=self.runtime.source())}
+        elif not sent_core:  # the whole core is not in this packet: her voice still is
+            layered['voice_anchor'] = window_voice_core()
         new_cache = kit_manifest.remember_cache(
             cache, session=None if cached_session else session_hash,
             room_id=room_id or None, room_hash=room_hash, area=area_id,
@@ -8670,8 +8707,19 @@ class KitChatBridge:
         return layered, {'manifest': {**hashes, 'sent': [layer for layer, cached in (
                              ('session', cached_session), ('room', cached_room)) if not cached]},
                          'manifest_cache': new_cache,
+                         'persona': {'scene': scene, 'fighting': fighting,
+                                     'refreshed': bool(why) or sent_core},
                          'room_manifest': full_room, 'full_packet_bytes': _bytes(packet),
                          'packet_mode': 'compact' if self.compact else 'full'}
+
+    def _scene_now(self, room, delta):
+        """The scene this packet narrates: the room file and area it is in, and whether a fight is on."""
+        area = (((delta.get('input') or {}).get('private') or {}).get('dm_context') or {}).get(
+            'scene', {}).get('current_area')
+        room_id = str(room.get('source_id') or (self.runtime.source() or {}).get('id') or '')
+        _, state = self.runtime.load()
+        fighting = (state.get('combat') or {}).get('status') in ('awaiting_initiative', 'running')
+        return [room_id, area], fighting
 
     def rehydrate(self, turn_id):
         """What the host lost, in full: both manifest bodies for a layered turn and, while the turn
