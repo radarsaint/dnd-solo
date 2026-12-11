@@ -73,6 +73,16 @@ class TravelsWithTheParty(Book):
         self.assertIn('brannoc_vey', self.runtime.source()['actors'])
         bridge.prepare('I look around.', one_pass=True)
 
+    def test_kits_call_on_an_unread_act_stands(self):
+        # A purchased-book playtest: the engine could not read the act and offered go with its
+        # refusal as the fallback; Kit made the call (with_party) and left go out. Her call stands.
+        bridge = self.bridge()
+        packet = bridge.prepare('I steal everything in the room.', one_pass=True)
+        self.assertTrue(bridge.runtime.pending_kit_turn(packet['turn_id'])['body']['acts']['go'].get('fallback'))
+        bridge.complete(packet['turn_id'], {'decision': {'with_party': {'joins': ['brannoc_vey']}},
+                                            'performance': SAID})
+        self.assertIn('brannoc_vey', kit_with_party.travelling(self.runtime.load()[1]))
+
     def test_only_someone_here_and_seen_can_join(self):
         bridge = self.bridge()
         packet = bridge.prepare('I ask the thug to come along.', one_pass=True)
