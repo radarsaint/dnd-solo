@@ -324,6 +324,9 @@ def collect(text, heads, chapters, page_of, listed=None):
     not locations yet. A check is never inserted as a location here.
     """
     rooms = _rooms_from_heads(heads)
+    # A room belongs to the part it sits in. Its title label can lag a part that
+    # was re-titled by a repeated heading, so membership is by position.
+    homes = [_chapter_at(chapters, room['offset']) for room in rooms]
     rows = list(_lines(text))
     raw = []
     seen = []
@@ -367,7 +370,8 @@ def collect(text, heads, chapters, page_of, listed=None):
         signals = _signals_in(body, True, found['kind'] in ('travel', 'event', 'encounter'))
         if found['kind'] in ('travel', 'event'):
             signals.add('travel_event')
-        room = _inside_room(found['offset'], [item for item in rooms if item.get('chapter') == title])
+        here = [room for room, home in zip(rooms, homes) if home is chapter]
+        room = _inside_room(found['offset'], here)
         # Inside a numbered room only when the heading is nested (indented) or the
         # offset sits strictly after that room's heading and this heading is not
         # its own block. An outside heading between rooms is not "inside".
@@ -390,11 +394,10 @@ def collect(text, heads, chapters, page_of, listed=None):
         # later labeling pass, not a guess from the heading.
         explicit = found['kind'] in ('encounter', 'scene', 'section') or bool(
             re.match(r'^(?:encounter|scene|section)\b', found['name'], re.I))
-        numbered = any(room.get('chapter') == title for room in rooms)
+        numbered = bool(here)
         prose = (len(body.strip()) >= BODY_MIN
                  and not re.search(r'(?:armor|armour)\s+class', body, re.I))
-        first_room_off = min((room['offset'] for room in rooms
-                              if (room.get('chapter') or '') == title), default=None)
+        first_room_off = min((room['offset'] for room in here), default=None)
         before_keys = first_room_off is not None and found['offset'] < first_room_off
         if not playable and not inside and prose and len(found['name'].split()) >= 1 and (
                 explicit or not numbered or before_keys):
@@ -408,7 +411,7 @@ def collect(text, heads, chapters, page_of, listed=None):
         heading_page = page_of(found['offset'])
         body_at = found['end'] + 1 if found['end'] < len(text) else found['end']
         if chapter and not any(item.get('chapter') == title and item['offset'] < found['offset'] for item in raw):
-            first_here = min((room['offset'] for room in rooms if room.get('chapter') == title), default=None)
+            first_here = first_room_off
             if first_here is None or found['offset'] < first_here:
                 # The lead-in before the first heading in this part stays with that scene.
                 nl = text.find('\n', chapter['offset'])
