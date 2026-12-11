@@ -1543,16 +1543,62 @@ def _speaker_stubs(read):
     return found
 
 
-def draft_room(db, key, index, text, span=None):
+def _mapped_location(db, index, key):
+    """The attached Module Map's entry for ``key`` (None without one)."""
+    try:
+        from . import kit_module_map
+        doc = kit_module_map.load_for(db, index.get('sha256'))
+    except Exception:
+        return None
+    return ((doc or {}).get('locations') or {}).get(key)
+
+
+def _with_map_ways(loc, mapped, index):
+    """``loc`` with the Map's ways added: the host read the book and cited each one
+    (checked at prep), so a way the indexer missed ("proceed to the next encounter") is
+    still a way. The indexer's own ways stay."""
+    have = {c['to'] for c in loc.get('connections') or ()}
+    added = [{'to': c['to'], 'offset': c['src']['offset'], 'quote': c['src']['quote'],
+              'secret': bool(c.get('secret')), 'explicit': True}
+             for c in (mapped or {}).get('connections') or ()
+             if c['to'] not in have and c['to'] in index['locations'] and c['to'] != loc.get('key')]
+    if not added:
+        return loc
+    loc = dict(loc)
+    loc['connections'] = list(loc.get('connections') or ()) + added
+    return loc
+
+
+def _place_bounds(loc, mapped, start, end):
+    """[(area, lo, hi, place)]: the location's own lead-in as ``here``, then each Map place
+    (a place inside this one location: a challenge on a path, a balcony over a hall) from its
+    cited sentence to the next place's."""
+    stages = sorted((s for s in (mapped or {}).get('places') or () if start < s['from']['offset'] < end),
+                    key=lambda s: s['from']['offset'])
+    bounds, lo = [], start
+    for stage in stages:
+        bounds.append(lo)
+        lo = stage['from']['offset']
+    bounds.append(lo)
+    names = ['here'] + [s['id'] for s in stages]
+    edges = bounds + [end]
+    return [(names[i], edges[i], edges[i + 1], stages[i - 1] if i else None) for i in range(len(names))]
+
+
+def draft_room(db, key, index, text, span=None, mapped=None):
     """The deterministic room draft and its provenance for one keyed location.
 
     ``span`` limits facts, actors, and triggers to that character range. The host skim
     passes the validated opening pages so a later room on the same extract cannot arm
-    this scene.
+    this scene. ``mapped``: the Module Map's entry for this location (read from the
+    attached Map when None): its ways are added and its stages become areas.
     """
     loc = index['locations'].get(key)
     if loc is None:
         raise IngestError([f'no keyed location {key!r} in the index'])
+    if mapped is None:
+        mapped = _mapped_location(db, index, key)
+    loc = _with_map_ways(loc, mapped, index)
     if span is not None:
         loc = dict(loc)
         loc['body'] = [int(span[0]), int(span[1])]
@@ -1602,6 +1648,31 @@ def draft_room(db, key, index, text, span=None):
     areas = {here: {'name': place, 'called': called if called.startswith('the ') else 'the ' + called}}
     prov = {'areas.here.name': {'offset': loc['offset'], 'quote': loc['name']}}
     exits, facts, flags = {}, {}, []
+    # Map places inside this one location: each its own area with its own read-aloud, joined
+    # to the places it names (else the one before it). Not for the skim's opening span.
+    bounds = _place_bounds(loc, mapped, start, end) if span is None else [(here, start, end, None)]
+
+    def area_at(offset):
+        for name, lo, hi, _stage in bounds:
+            if lo <= offset < hi:
+                return name
+        return here
+
+    prev = here
+    for name, lo, hi, stage in bounds[1:]:
+        label = stage['name']['text']
+        said = kit_opening.main_place(' '.join(s for o, s in read if lo <= o < hi))
+        title = (said or label).strip()
+        areas[name] = {'name': label, 'called': title if title.lower().startswith('the ') else 'the ' + title.lower()}
+        prov[f'areas.{name}'] = {'offset': stage['from']['offset'], 'quote': stage['from']['quote']}
+        for other in [j for j in (stage.get('joins') or [prev]) if j in areas and j != name]:
+            way = f'way_{name}' if other == prev or not stage.get('joins') else f'way_{other}_{name}'
+            exits[way] = {
+                'name': f'the way to {label}', 'areas': [other, name], 'secret': False,
+                'aliases': [w for w in re.findall(r'[a-z0-9]+', label.casefold()) if len(w) >= 3][:8],
+                'labels': {other: f'The way to {label}.', name: f'The way back to {areas[other]["name"]}.'}}
+            prov[f'exits.{way}'] = {'offset': stage['from']['offset'], 'quote': stage['from']['quote']}
+        prev = name
     seen_to = set()
     for c in loc['connections']:
         if c['to'] in seen_to:
@@ -1631,36 +1702,54 @@ def draft_room(db, key, index, text, span=None):
         for word in re.findall(r'[a-z0-9]+', c['quote'].casefold()):
             if word in _EXIT_NOUNS and word not in aliases:
                 aliases.append(word)
+        near = area_at(c['offset'])  # the way leaves from the stage whose text states it
         exits[f'way_{_slug(c["to"])}'] = {
-            'name': f'the way to {other["name"]}', 'areas': [here, side], 'secret': c['secret'],
+            'name': f'the way to {other["name"]}', 'areas': [near, side], 'secret': c['secret'],
             'aliases': aliases[:8],
-            'labels': {here: f'The way to {other["name"]}.', side: f'The way back to {loc["name"]}.'}}
+            'labels': {near: f'The way to {other["name"]}.', side: f'The way back to {loc["name"]}.'}}
         for path in (f'areas.{side}', f'exits.way_{_slug(c["to"])}'):
             prov[path] = {'offset': c['offset'], 'quote': c['quote']}
-    for n, (off, sentence) in enumerate(read[:VISIBLE_MAX], 1):
-        fact = {'area': here, 'visible': True, 'layer': 'obvious', 'text': _cut(sentence)}
+    # The caps are per area: a staged location is several places' worth of text.
+    shown, left_out = {}, 0
+    n = 0
+    for off, sentence in read:
+        where = area_at(off)
+        if shown.get(where, 0) >= VISIBLE_MAX:
+            left_out += 1
+            continue
+        shown[where] = shown.get(where, 0) + 1
+        n += 1
+        fact = {'area': where, 'visible': True, 'layer': 'obvious', 'text': _cut(sentence)}
         row = _outcome_row(sentence, n)
         if row:
             fact['row'] = row
         facts[f'seen_{n}'] = fact
         prov[f'facts.seen_{n}'] = {'offset': off, 'quote': sentence}
-    if len(read) > VISIBLE_MAX:
-        flags.append(f'{len(read) - VISIBLE_MAX} read-aloud sentences left out (cap {VISIBLE_MAX})')
+    if left_out:
+        flags.append(f'{left_out} read-aloud sentences left out (cap {VISIBLE_MAX})')
     if not read:
         flags.append('no boxed read-aloud: the scene\'s own sentences are what the player hears')
-    used = 0
+    # The room's DM budget is shared by its areas, so each stage keeps its own first lines
+    # (where its checks are stated). One area: the whole budget, as before.
+    share = HIDDEN_BUDGET_BYTES // len(bounds)
+    used, dropped, full = {}, 0, set()
     for n, (off, sentence) in enumerate(dm, 1):
         cut = _cut(sentence)
-        used += len(cut.encode()) + 60
-        if used > HIDDEN_BUDGET_BYTES:
-            flags.append(f'{len(dm) - n + 1} DM sentences left out to stay inside the room context cap')
-            break
-        fact = {'area': here, 'visible': False, 'text': cut}
+        where = area_at(off)
+        cost = len(cut.encode()) + 60
+        if where in full or used.get(where, 0) + cost > share:
+            full.add(where)  # an area's budget closes at its first overflow, as the room's did
+            dropped += 1
+            continue
+        used[where] = used.get(where, 0) + cost
+        fact = {'area': where, 'visible': False, 'text': cut}
         row = _outcome_row(sentence, n)
         if row:
             fact['row'] = row
         facts[f'dm_{n}'] = fact
         prov[f'facts.dm_{n}'] = {'offset': off, 'quote': sentence}
+    if dropped:
+        flags.append(f'{dropped} DM sentences left out to stay inside the room context cap')
     if not facts:
         raise IngestError([f'location {key} has no text to compile'])
     page = next((p for p in index['pages'] if p['page'] == loc['page']), None)
@@ -1695,7 +1784,8 @@ def draft_room(db, key, index, text, span=None):
         woken = []
         for n in range(1, count + 1):
             akey = _slug(name) + (f'_{n}' if count > 1 else '')
-            actors[akey] = {'name': name.title() if count == 1 else f'{name.title()} {n}', 'location': here,
+            actors[akey] = {'name': name.title() if count == 1 else f'{name.title()} {n}',
+                            'location': area_at(start + rel),
                             'status': 'alive' if seen else 'hidden', 'visible': seen, 'stat_block': block}
             woken.append(akey)
             prov[f'actors.{akey}'] = {'offset': start + rel, 'quote': mention}
@@ -1706,7 +1796,7 @@ def draft_room(db, key, index, text, span=None):
             # ledger"); otherwise the creature shows itself when the PC arrives.
             follow = next((t for o, t in dm if o > start + rel and o - (start + rel) < len(mention) + 3), '')
             follow = follow if re.match(r'(?:They|It|He|She)\b', follow) else ''
-            on, cond = {'enter': here}, DISTURB_RE.search(mention + ' ' + follow)
+            on, cond = {'enter': area_at(start + rel)}, DISTURB_RE.search(mention + ' ' + follow)
             target = cond and next((fk for fk, fact in facts.items()
                                     if re.search(rf"\b{re.escape(cond.group(1))}\b", fact['text'], re.I)), None)
             if target:
@@ -1721,7 +1811,7 @@ def draft_room(db, key, index, text, span=None):
         akey = _slug(name)
         if akey in actors:
             continue
-        actors[akey] = {'name': name, 'location': here, 'status': 'alive', 'visible': True,
+        actors[akey] = {'name': name, 'location': area_at(off), 'status': 'alive', 'visible': True,
                         'role': 'speaker',
                         'immediate_goal': 'Answer whoever speaks to them here.',
                         'motive': 'They are in this scene.'}
@@ -1769,7 +1859,7 @@ def _validate_source_topology(room, sidecar, loc, index, text, expected_room, ex
             continue
         if cand.get('secret') is not conn.get('secret'):
             problems.append(f'exits.{key} secret flag disagrees with the source')
-        if cand.get('areas') != ['here', f'to_{_slug(conn["to"])}']:
+        if cand.get('areas') != ((expected_room.get('exits') or {}).get(key) or {}).get('areas'):
             problems.append(f'exits.{key} changes source connection endpoints')
         cited = (sidecar.get('fields') or {}).get(f'exits.{key}') or {}
         if cited.get('offset') != conn['offset'] or _norm(str(cited.get('quote') or '')) != _norm(conn['quote']):
@@ -1826,11 +1916,15 @@ def validate(room, sidecar, index, text, db=None, span=None):
     location_text = text[loc['body'][0]:loc['body'][1]]
     flat, flat_read = _norm(location_text.replace('>', ' ')), _norm(' '.join(
         l.strip().lstrip('>') for l in location_text.split('\n') if l.strip().startswith('>')))
-    conn_quotes = {_norm(c['quote']) for c in loc['connections']}
     fields = sidecar.get('fields') or {}
     expected_room, expected_sidecar = draft_room(
         db if db is not None else '__validate_only__.sqlite',
         sidecar['location'], index, text, span=span)
+    # Ways and stages the deterministic draft derived (the index's, and the Map's checked ones).
+    conn_quotes = {_norm(c['quote']) for c in loc['connections']} | {
+        _norm(str(entry.get('quote') or '')) for path, entry in (expected_sidecar.get('fields') or {}).items()
+        if path.startswith(('areas.', 'exits.')) and path != 'areas.here.name' and isinstance(entry, dict)}
+    inside = {name for name, area in expected_room['areas'].items() if not area.get('outside')}
     expected_facts = expected_room['facts']
     must = ['areas.here.name'] + [f'areas.{a}' for a in room.get('areas', {}) if a != 'here'] + \
         [f'exits.{e}' for e in room.get('exits', {})] + [f'facts.{f}' for f in room.get('facts', {})]
@@ -1860,7 +1954,7 @@ def validate(room, sidecar, index, text, db=None, span=None):
         quote = _norm(str(entry.get('quote', '')).lstrip('> '))
         if not isinstance(fact, dict):
             continue
-        if fact.get('area') != 'here':
+        if fact.get('area') not in inside:
             problems.append(f'fact {key} must sit in this location')
         if fact.get('visible') and quote and quote not in flat_read:
             # No boxed read-aloud: the scene's own sentences may be spoken. A secret may not.

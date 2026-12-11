@@ -932,7 +932,7 @@ def _norm_location(ctx, lid, raw, path):
     if not isinstance(raw, dict):
         ctx.err(path, 'is an object: {"name": "<heading>", "connections": [...]}')
         return None
-    allowed = {'name', 'connections', 'situation', 'pace', 'scene'}
+    allowed = {'name', 'connections', 'situation', 'pace', 'scene', 'places'}
     extra = set(raw) - allowed
     if extra:
         ctx.err(path, 'unexpected %s (allowed: %s)' % (', '.join(sorted(extra)), ', '.join(sorted(allowed))))
@@ -986,7 +986,38 @@ def _norm_location(ctx, lid, raw, path):
             ctx.err(path + '.pace', 'is a whole number of turns, 1 to 12')
     if raw.get('scene') is not None:
         out['scene'] = _norm_scene(ctx, lid, raw['scene'], path + '.scene', anchor, prefer)
+    if raw.get('places') is not None:
+        out['places'] = _norm_places(ctx, raw['places'], path + '.places', anchor, prefer)
     return {k: v for k, v in out.items() if v is not None}
+
+
+def _norm_places(ctx, raw, path, anchor, prefer):
+    """Places inside one location (a challenge on a path, a balcony over a hall), in book
+    order: {"id", "name", "from": <its first sentence>, "joins"?: [earlier place ids or "here"]}."""
+    if not isinstance(raw, list) or not raw:
+        ctx.err(path, 'is a list of {"id", "name", "from": "<its first sentence>", "joins"?}')
+        return None
+    out = []
+    for i, place in enumerate(raw):
+        ppath = '%s[%d]' % (path, i)
+        if not isinstance(place, dict):
+            ctx.err(ppath, 'is {"id", "name", "from", "joins"?}')
+            continue
+        extra = set(place) - {'id', 'name', 'from', 'joins'}
+        if extra:
+            ctx.err(ppath, 'unexpected %s' % ', '.join(sorted(extra)))
+        pid = _id(place.get('id'), ppath + '.id', ctx)
+        name = _text(ctx, place.get('name'), ppath + '.name', anchor, prefer)
+        if place.get('from') is None:
+            ctx.err(ppath + '.from', 'quote the first sentence of this place in the book')
+        frm = _span(ctx, place['from'], ppath + '.from', prefer) if place.get('from') is not None else None
+        if not (pid and name and frm):
+            continue
+        item = {'id': pid, 'name': name, 'from': frm}
+        if place.get('joins'):
+            item['joins'] = _ids(place['joins'], ppath + '.joins', ctx)
+        out.append(item)
+    return out or None
 
 
 def _norm_scene(ctx, lid, raw, path, anchor, prefer):

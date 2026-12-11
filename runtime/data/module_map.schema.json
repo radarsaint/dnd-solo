@@ -203,7 +203,20 @@
         "connections": {"type": "array", "items": {"$ref": "#/definitions/Connection"}},
         "situation": {"$ref": "#/definitions/Text", "description": "What is going on here right now (projects to level_context.pressure_here)."},
         "pace": {"type": "integer", "minimum": 1, "maximum": 12, "description": "Agenda advance due every N turns here (default 1)."},
-        "scene": {"$ref": "#/definitions/Scene"}
+        "scene": {"$ref": "#/definitions/Scene"},
+        "places": {"type": "array", "minItems": 1, "maxItems": 12, "items": {"$ref": "#/definitions/Place"}, "description": "Places inside this location (a challenge on a path, a balcony over a hall), in book order. Each becomes its own area with its own read-aloud."}
+      }
+    },
+    "Place": {
+      "description": "A place inside one location. Its text runs from 'from' (its first sentence in the book) to the next place's. It joins the places named in 'joins' ('here' is the location's own lead-in); without joins, the one before it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "from"],
+      "properties": {
+        "id": {"$ref": "#/definitions/Id"},
+        "name": {"$ref": "#/definitions/Text"},
+        "from": {"$ref": "#/definitions/Span"},
+        "joins": {"type": "array", "minItems": 1, "items": {"$ref": "#/definitions/Id"}}
       }
     },
     "Move": {

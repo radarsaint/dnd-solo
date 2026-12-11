@@ -6151,7 +6151,7 @@ def _opening_spoken(runtime, body):
     try:
         if str(runtime.source().get('id') or '').startswith('adv-'):
             from . import kit_labels
-            hears = kit_labels.player_hears(runtime.path, runtime.source())
+            hears = kit_labels.player_hears(runtime.path, runtime.source(), runtime.load()[1].get('area'))
             if hears is not None:
                 facts = list(hears)
     except (AttributeError, KeyError, TypeError):
@@ -9318,7 +9318,7 @@ def start_session(db, sheet_path=None, runtime=None, room=None, area=None, manif
                                        'Later turns: prepare the player\'s words, then complete unless prepare '
                                        'already returned spoken.')
                 from . import kit_labels
-                opened['player_hears'] = kit_labels.player_hears(db, source) or []
+                opened['player_hears'] = kit_labels.player_hears(db, source, source.get('starting_area')) or []
         return opened
     finally:
         if own:
