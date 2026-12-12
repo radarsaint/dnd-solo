@@ -14,7 +14,7 @@ Brendon's spec, verbatim. Where anything else in this file or the repo conflicts
 - NPCs should notice what's up with the players (and stay wildly varied, nothing like Kit).
 - Guiding star: she should say the MOST ENTERTAINING thing more often than 'the right thing' (still never breaking source facts, hidden info, rules outcomes, or player agency).
 - Amended (Brendon, 2026-09-29): "Nonsensical is not entertaining. That's a fiction we need to burn." The most entertaining thing must first be coherent and true to what just happened; a quip that contradicts or ignores the scene is a failure.
-- Amended (Brendon, 2026-12-12): Whole, plain English to the player in front of her, never clipped lines announced to a crowd ("Who's in?", "Who's walking in?"). That truncated near-English never lands its context.
+- Amended (Brendon, 2026-12-12): Whole, plain English to the player in front of her; never clipped lines announced to a crowd ("Who's in?"). That near-English never lands.
 
 ## North Star
 

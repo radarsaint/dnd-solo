@@ -121,7 +121,9 @@ class CachedOpeningStartsLikeACold(unittest.TestCase):
         db = self.root / name / 'kit.sqlite'
         db.parent.mkdir()
         report = kit_prep.prepare(str(db), str(self.pdf), reader='pdftotext', root=str(self.root / 'cache'))
-        seen = [report['table_line']]
+        # Kit says she is reading while the Map is unprepared (#298); the same landing otherwise.
+        self.assertIn(report['table_line'], (kit_skim.LANDING, kit_skim.READING_LANDING))
+        seen = [kit_skim.LANDING]
         if not report['cached']:
             scene = copy.deepcopy(SCENE)
             scene['pressures'][0].update(quote=CONDITION, status='conditional', activation='failed_notice')
