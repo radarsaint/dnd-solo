@@ -148,6 +148,25 @@ class MapOpening(unittest.TestCase):
         self.assertIn('--start ferry_landing', ready['start_command'])
         self.assertNotIn('skim', ready['next'].replace('no skim', ''))
 
+    def test_kit_says_she_is_reading_the_book_until_the_map_is_ready(self):
+        from runtime import kit_prep, kit_skim
+        ready = kit_prep.map_route(self.db)
+        self.assertEqual(kit_prep.landing_line(ready), kit_skim.LANDING)
+        for state in ('not_started', 'partial'):
+            line = kit_prep.landing_line({'map_state': state})
+            self.assertIn('read through this', line)
+            self.assertIn("who you're playing", line)
+        legacy = {'map_state': 'not_started', 'legacy_start': True}
+        self.assertEqual(kit_prep.landing_line(legacy), kit_skim.LANDING)
+
+    def test_a_cold_prepare_says_kit_is_reading(self):
+        from runtime import kit_prep
+        pdf = ROOT / 'tests' / 'fixtures' / 'books' / 'book_a_millrace_hollow.pdf'
+        with tempfile.TemporaryDirectory() as tmp:
+            out = kit_prep.prepare(Path(tmp) / 'kit.sqlite', pdf, reader='stdlib', root=Path(tmp) / 'cache')
+        self.assertEqual(out['map_state'], 'not_started', out)
+        self.assertIn('read through this', out['table_line'])
+
     def test_cli_start_command_from_the_map_opens(self):
         command = kit_map_prep.status(self.db)['start_command'].replace('<sheet.json>', str(SHEET)).split()
         proc = subprocess.run([sys.executable] + command[1:], cwd=str(ROOT), capture_output=True, text=True)

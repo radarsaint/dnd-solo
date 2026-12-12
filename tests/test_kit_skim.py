@@ -54,7 +54,7 @@ class SkimValidate(unittest.TestCase):
         self.assertIn('skim_request', report)
         self.assertNotIn('label_request', report)
         self.assertLess(report['ingest_ms'], 8000)
-        self.assertIn("who's walking in", report['landing']['table_line'].casefold())
+        self.assertIn("who you're playing", report['landing']['table_line'].casefold())
         return report
 
     def test_an_invented_opening_is_rejected(self):

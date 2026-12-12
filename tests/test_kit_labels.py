@@ -127,7 +127,7 @@ class LabelPass(unittest.TestCase):
     def _ingest(self, text):
         report = kit_adventure.ingest_adventure(self.db, text=text)
         self.assertIn('landing', report)
-        self.assertIn('who\'s walking in', report['landing']['table_line'].casefold())
+        self.assertIn('who you\'re playing', report['landing']['table_line'].casefold())
         self.assertEqual(report['landing']['opening_after'], 'Yes.')
         self.assertIn('skim', report['landing']['same_exchange'])
         report['label_request'] = kit_labels.next_request(self.db)

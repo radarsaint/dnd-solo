@@ -89,7 +89,7 @@ class PrepareCache(unittest.TestCase):
         self.assertTrue(report['index_complete'])
         for step in ('hash_ms', 'ingest_ms', 'index_ms', 'cache_save_ms'):
             self.assertIn(step, report['steps_ms'])
-        self.assertEqual(report['table_line'], kit_skim.LANDING)
+        self.assertEqual(report['table_line'], kit_skim.READING_LANDING)
         self.assertTrue(report['cache_saved'])
 
     def test_the_same_book_in_a_fresh_save_restores_from_the_cache(self):
@@ -171,7 +171,7 @@ class PrepareRoutesToTheMap(unittest.TestCase):
                          'python3 -m runtime.kit_agent adventure map-plan --db %s' % kit_prep._q(db))
         self.assertIn('map_command', report['next'])
         self.assertNoSkimOffered(report)
-        self.assertEqual(report['table_line'], kit_skim.LANDING)
+        self.assertEqual(report['table_line'], kit_skim.READING_LANDING)
 
     def test_cli_output_for_a_cold_pdf(self):
         import subprocess
