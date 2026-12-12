@@ -99,6 +99,8 @@ offered only when a save already chose it. New preparation work belongs in the M
 
 A waiting turn stays current when other input arrives; nothing the player said is silently dropped.
 
+When a declared move enters a place the Module Map has not yet read, complete returns `stage: read_ahead` with `committed: false` and the decision kept. The table line is Kit's own ("Hang on, let me read ahead to the Loft."). The private packet carries `read_ahead.unread`: the places next to the PC that are not read yet, with their batch, so the host can map them between turns. After the host submits the Map for that place, completing the same `turn_id` again commits the move into the now-mapped room. A place named in `unresolved`, one that no batch holds, or books without a Map plan go through as before. `kit_map_prep.read_ahead` is the shared check.
+
 **Secrets.** On a Module Map game every clue is one secret record, the same in every room
 (`kit_secrets`, built at projection). One gate says whether it is sealed, earnable from here or
 earned: a roll where it is found, a present NPC who knows it, or, for a perceivable clue, simply
