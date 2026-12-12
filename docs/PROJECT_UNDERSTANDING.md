@@ -46,7 +46,10 @@ These outrank any older design document, including KRABS where they conflict.
   she follows** (a roll's result, a hit and its damage, a trap firing, a book fact, what stays
   hidden), which she may not contradict and which the floor may check; and **tools she generally
   uses** (prepared lines, offers, suggested exits, knowledge answers, read-ahead notes, the voice
-  anchor), which she may take, change or ignore and which are never enforced.
+  anchor), which she may take, change or ignore and which are never enforced. One piece can be both
+  (a read-aloud box: its facts are rules, its wording a tool; "Roll initiative": the roll is owed,
+  the call is hers). Kit must know how her tools work: each tool reaches her with what it is, when
+  it helps and what happens if she leaves it, in her packet or the play card.
 - **No book text in public.** Private adventures never appear in code, tests, commits, PRs or logs.
 - **Any input format.** A book may arrive as PDF, document or notes. Kit also creates; the BFDM
   corpus is the source of her craft.
