@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 121,
+  "state_revision": 122,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "068cf87c9428d3e22b266b79a66ffd75612cddb4",
-    "last_reviewed_on": "2026-12-11"
+    "last_semantic_commit": "c082db7ed7ba9b4cc9d7f80648c36c050e13d256",
+    "last_reviewed_on": "2026-12-12"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "068cf87c9428d3e22b266b79a66ffd75612cddb4",
+      "radarsaint/dnd-solo": "c082db7ed7ba9b4cc9d7f80648c36c050e13d256",
       "radarsaint/bfdm-corpus": "667a8d21616abb156e0cc78f1f572ac2a22debaa"
     },
     "context_inbox": {
@@ -24,10 +24,10 @@
   },
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
-    "completed_on": "2026-12-11",
-    "scope": "Triggered by dnd-solo PR #293 merge (Carry Kit's threads and plan beats across room files, merge commit 068cf87c9428d3e22b266b79a66ffd75612cddb4). No new #115 comments beyond 6598407850. BFDM main unchanged.",
-    "result": "Accept #293: Kit's open threads and plan beats now travel across room files by rule (kit_threads.travelling, kit_plan.travelling, kit_rooms.carry_intentions). Open threads go on unless they name a secret of the room left; plan beats go on when owner and roots resolve in the room arrived in and are not local to the left room (facts/hooks stay). Moved, not copied, so a paid-off thread does not return. The Project Brain already states the rule under World and memory and deletes the prior gap; no further correction required. No unresolved semantic contradiction from this pass.",
-    "resulting_brain_commit": "068cf87c9428d3e22b266b79a66ffd75612cddb4",
+    "completed_on": "2026-12-12",
+    "scope": "Triggered by dnd-solo PR #295 merge (Secrets part 1: one record, one gate, one reveal for Module Map clues, merge commit bb7e8c4fa60409dee9ff52b0d3ced7ddbe9110ec). Live main c082db7ed7ba9b4cc9d7f80648c36c050e13d256. No new #115 comments beyond 6598407850. BFDM main unchanged.",
+    "result": "Accept #295: Module Map clues are now one secret record each, same across rooms (kit_secrets). One gate (sealed/earnable/earned) with status table in the packet. One reveal via secret_revealed event that records book-wide, opens ways, and delivers player_text. Routes include roll_call.secret, engine checks, and knower truths. Project Brain already states this under A turn / Secrets and lists remaining gaps in section 7; no further correction required. No unresolved semantic contradiction from this pass.",
+    "resulting_brain_commit": "c082db7ed7ba9b4cc9d7f80648c36c050e13d256",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
@@ -39,7 +39,8 @@
     "October #115 comment 6266120288 records accepted user ruling requirements. Current sheet intake identifies unsourced proficiencies, asks once without auto-ruling, and preserves settled proficiency sources; exact no-slot/upcast and equipment misuse/negotiated ruling behavior still requires targeted comparison. Do not treat the dated draft status as current.",
     "Whole-book ingestion and Module Map preparation are implemented (#223); actual Mad Mage and other complete-adventure play remain unverified, not blocked solely by absence of preauthored room files.",
     "Goldscale versus older in-play pricing formula discrepancy remains a product question until evidence or director decision resolves it.",
-    "Private DM checkpoints for Module Map host continuity are implemented (#251); honest complete-adventure acceptance, some cross-room NPC movement beyond voluntary travellers, and some continuity aspects remain open after #223; follow PROJECT_CONTROL.md and actual play evidence. Campaign save does not yet carry with_party travellers."
+    "Private DM checkpoints for Module Map host continuity are implemented (#251); honest complete-adventure acceptance, some cross-room NPC movement beyond voluntary travellers, and some continuity aspects remain open after #223; follow PROJECT_CONTROL.md and actual play evidence. Campaign save does not yet carry with_party travellers.",
+    "Secrets unification is partial (SECRETS-DESIGN): record/gate/status/one reveal landed for Map clues (#295); remaining gaps listed in Project Brain section 7 (leak checks, player view, pc_band, reveal-by-id, overhearing, load-time proofs)."
   ],
   "needs_review": [
     "October combat and ruling requirements have been reclassified against current source, but exact product equivalence and independent play evidence remain open. No automatic cursor advance from this maintenance patch."
