@@ -2116,7 +2116,9 @@ def play_ready(mp, index):
 
 def left_out(mp, lid):
     """A place the host named in unresolved (by its id) is deliberately not mapped."""
-    return any(lid in str(note) for note in mp.get('unresolved') or ())
+    # A whole id, not a substring: naming book-30 must not leave out book-3 (Codex review, 12-12).
+    whole = re.compile(r'(?<![\w:-])%s(?![\w:-])' % re.escape(lid))
+    return any(whole.search(str(note)) for note in mp.get('unresolved') or ())
 
 
 def next_batch(plan, index, mp, done):
@@ -2283,6 +2285,7 @@ def submit(db, bid, fragment):
     synced = sync_index(db, plan, index, text, candidate)
     index = _read(paths['folder'] / 'index.json') or index
     attached = attach(db, candidate)
+    rooms = refresh_rooms(db) if attached.get('attached') else {}
     cached = _keep_in_prep_cache(db)
     done = _done(db, plan)
     upcoming = next_batch(plan, index, candidate, done)
@@ -2290,7 +2293,7 @@ def submit(db, bid, fragment):
     counts = {section: len(frag.get(section) or {}) for section in ID_SECTIONS}
     counts['endings'] = len(frag.get('endings') or [])
     q = str(db)
-    return {'stage': 'map_accepted', 'batch': bid, 'committed': True, 'added': counts,
+    return {'stage': 'map_accepted', 'batch': bid, 'committed': True, 'added': counts, 'rooms': rooms,
             'pending_refs': _pending_summary(pending, plan, index), 'notes': ctx.notes[:20],
             'can_play': ready, 'play': why, 'start': candidate['book'].get('start'),
             'start_command': _start_command(db, index, candidate) if ready else None,
@@ -2550,6 +2553,58 @@ def attach(db, mp):
                 return {'attached': False, 'why': 'the loader refused the Map', 'problems': problems[:12]}
             dropped += sorted(bad)
     return {'attached': False, 'why': 'the loader refused the Map', 'problems': problems[:12]}
+
+
+def refresh_rooms(db):
+    """At the table: Kit just read ahead (a Map change), so the rooms she runs carry what she read,
+    including the one the PC is standing in. Every compiled room of this book is compiled again from
+    the new Map; a game in progress on this save reloads its current room in place (progress kept,
+    state_context.Runtime.reload_room). A prepared turn still waiting is left alone: the room reloads
+    after it, at the next Map change or arrival."""
+    out = {'recompiled': [], 'reloaded': False}
+    try:
+        index = _read(kit_adventure.folder_for(db) / 'index.json') or {}
+        sha = index.get('sha256')
+        folder = kit_adventure.folder_for(db) / 'rooms' / str(sha)
+        if not sha or not folder.is_dir():
+            return out
+        for prov in sorted(folder.glob('*.provenance.json')):
+            key = (_read(prov) or {}).get('location')
+            if not key:
+                continue
+            try:
+                kit_adventure.compile_location(db, key, neighbours=False, source_sha=sha)
+                out['recompiled'].append(key)
+            except kit_adventure.IngestError as exc:
+                out.setdefault('not_recompiled', {})[key] = [str(p) for p in (getattr(exc, 'problems', None) or [exc])][:3]
+        session = Path(str(db))
+        if not session.is_file():
+            return out
+        import sqlite3
+        with sqlite3.connect(str(session)) as probe:
+            has = probe.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='source'").fetchone()
+            row = probe.execute('SELECT body FROM source WHERE id=1').fetchone() if has else None
+        if not row:
+            return out
+        live = json.loads(row[0])
+        current = ((live.get('_module_map') or {}).get('location'))
+        if not current:
+            return out
+        from .state_context import Runtime, InvalidChange
+        runtime = Runtime(str(session))
+        path = kit_adventure.room_file(db, current, sha)
+        if not path.is_file():
+            return out
+        fresh = _read(path)
+        try:
+            out['reloaded'] = runtime.reload_room(fresh, room_path=path) is not None
+        except InvalidChange as exc:
+            out['reload_skipped'] = str(exc)
+        finally:
+            runtime.db.close()
+    except (OSError, ValueError) as exc:
+        out['error'] = str(exc)
+    return out
 
 
 def _keep_in_prep_cache(db):

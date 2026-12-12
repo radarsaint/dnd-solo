@@ -3,6 +3,7 @@ open while play can reach an unmapped place in it, and a later fragment for the 
 the earlier one. Book A run on 45ce9f8: the host mapped only areas 2-3 of b001, map-submit closed
 the batch, and the loft (area 4) was never offered again."""
 import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -56,3 +57,51 @@ class ReadsAhead(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class LeftOutMatchesWholeIds(unittest.TestCase):
+    def test_naming_book_30_does_not_leave_out_book_3(self):
+        mp = {'unresolved': ['book-30 is a map key, not a place.']}
+        self.assertTrue(kit_map_prep.left_out(mp, 'book-30'))
+        self.assertFalse(kit_map_prep.left_out(mp, 'book-3'))
+        self.assertTrue(kit_map_prep.left_out({'unresolved': ['Skip book-3.']}, 'book-3'))
+
+
+class TheRoomInFrontOfThePlayerUpdates(unittest.TestCase):
+    """At the table: Kit reads further into the room the PC is standing in (here, the chute door
+    behind the grain bin). A DM who has read it has it in the room in front of the player. Before,
+    the live room was compiled once and kept, so a Map change never reached it."""
+
+    def test_a_clue_mapped_later_is_in_the_room_the_pc_is_in(self):
+        from runtime import kit_adventure
+        from runtime.kit_agent import start_session
+        from runtime.state_context import Runtime
+        first = load('book_a_b001_rooms_2_3.json')
+        chute = {'clues': {'chute_door': first['clues'].pop('chute_door')}}
+        for way in first['locations']['book-2']['connections']:
+            way.pop('found_by', None)
+            way.pop('secret', None)
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)  # a session connection may still hold the db on Windows
+        if True:
+            db = Path(tmp) / 'kit.sqlite'
+            kit_prep.prepare(db, BOOK, reader='stdlib', root=Path(tmp) / 'cache')
+            kit_map_prep.plan_view(db)
+            kit_map_prep.submit(db, 'open', load('book_a_open.json'))
+            kit_map_prep.submit(db, 'b001', first)
+            compiled = kit_adventure.compile_location(db, 'book-2')
+            start_session(str(db), str(ROOT / 'tests' / 'fixtures' / 'characters' / 'nik.json'),
+                          room=compiled['room'])
+
+            def secrets_here():
+                runtime = Runtime(str(db))
+                try:
+                    return set(((runtime.source().get('_module_map') or {}).get('book') or {}).get('secrets') or {})
+                finally:
+                    runtime.db.close()
+            self.assertNotIn('chute_door', secrets_here())
+            added = kit_map_prep.submit(db, 'b001', chute)
+            self.assertEqual(added['stage'], 'map_accepted', added)
+            self.assertIn('book-2', added['rooms']['recompiled'])
+            self.assertTrue(added['rooms']['reloaded'], added['rooms'])
+            self.assertIn('chute_door', secrets_here())
