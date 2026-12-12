@@ -3501,6 +3501,13 @@ PLAN_SCHEMA = {
         # only an id the packet's module.judged_endings offers (runtime/kit_module_map.py).
         'module_ending': {'type': 'object', 'additionalProperties': False, 'required': ['id', 'why'],
                           'properties': {'id': {'type': 'string'}, 'why': {'type': 'string'}}},
+        # Secrets the PC earns this turn by a way the packet's secrets shows open (runtime/kit_secrets.py):
+        # found (a notice route), told (by someone present who knows it) or judged (Kit's ruling, with why).
+        'reveals': {'type': 'array', 'maxItems': 4, 'items': {
+            'type': 'object', 'additionalProperties': False, 'required': ['secret', 'how'],
+            'properties': {'secret': {'type': 'string'},
+                           'how': {'type': 'string', 'enum': ['found', 'told', 'judged']},
+                           'by': {'type': 'string'}, 'why': {'type': 'string'}}}},
         'player_move': {
             'type': 'object', 'additionalProperties': False, 'required': ['kind'],
             'properties': {
@@ -3519,11 +3526,11 @@ PLAN_SCHEMA = {
 API_PLAN_SCHEMA = json.loads(json.dumps(PLAN_SCHEMA))
 OPTIONAL_PLAN_KEYS = ('claims', 'agenda', 'salience', 'roll_call', 'pc_state', 'pc_oddity', 'ask_player', 'risk_confirm', 'plan',
                       'open_threads', 'observed_event', 'detail', 'reveal_entry', 'player_move', 'world_response',
-                      'module_ending', 'with_party') + tuple(kit_acts.SCHEMAS)  # the engine fills these when left out (PR3 a, c)
+                      'module_ending', 'with_party', 'reveals') + tuple(kit_acts.SCHEMAS)  # the engine fills these when left out (PR3 a, c)
 # Strict mode cannot leave an object out, so the chat-only paths (a PC state change, an
 # oddity reaction, a question to the player) are not offered to the API model at all.
 CHAT_ONLY_PLAN_KEYS = ('pc_state', 'pc_oddity', 'ask_player', 'risk_confirm', 'plan', 'open_threads', 'reveal_entry',
-                       'player_move', 'world_response', 'module_ending')
+                       'player_move', 'world_response', 'module_ending', 'reveals')
 for _key in CHAT_ONLY_PLAN_KEYS:
     API_PLAN_SCHEMA['properties'].pop(_key)
 # Strict mode: handles always carries reason ("none" on a declaration; kit_acts.NONE_REASONS on none).
@@ -4545,6 +4552,13 @@ def check_plan(plan, episodes, public_event, action_kind=None, candidates=None, 
         if plan.get('module_ending'):
             from . import kit_module_map
             kit_module_map.check_module_ending(plan['module_ending'], source or {}, state or {})
+    with part('decision.reveals'):
+        if plan.get('reveals'):
+            from . import kit_secrets
+            try:
+                kit_secrets.check_form(plan['reveals'])  # the gate: in turn_events, after this turn's events
+            except ValueError as exc:
+                raise InvalidChange(str(exc)) from None
     with part('decision.with_party'):
         if plan.get('with_party'):
             kit_with_party.check(plan['with_party'], source or {}, state or {})
@@ -5283,6 +5297,16 @@ def turn_events(runtime, body, plan, turn_id, record=None):
     if plan.get('module_ending'):
         from . import kit_module_map
         events.append(kit_module_map.ending_event(plan['module_ending'], turn_id))
+    if plan.get('reveals'):
+        # The one reveal (kit_secrets), checked against the gate as it stands after this turn's events.
+        from . import kit_secrets
+        revision, _ = runtime.load()
+        after = runtime.preview_state(revision, events)
+        try:
+            events += kit_secrets.declared_events(runtime.source(), after, plan['reveals'],
+                                                  f'Kit declared the reveal on turn {turn_id}.')
+        except ValueError as exc:
+            raise InvalidChange(str(exc)) from None
     if plan.get('risk_confirm'):
         events.append(kit_interstitial.risk_event(plan['risk_confirm'], turn_id))
     if plan.get('open_threads'):
@@ -9607,7 +9631,7 @@ def main():
                 engine_ns=total - (serial or 0), serialization_ns=serial, packet=text)
 
 
-RECORD_FIELDS = ('happened', 'revealed', 'facts', 'encounter')
+RECORD_FIELDS = ('happened', 'revealed', 'facts', 'encounter', 'secrets')
 
 
 def record_hand_beat(db, beat):
@@ -9615,7 +9639,10 @@ def record_hand_beat(db, beat):
 
     ``beat``: {"happened": what happened at the table, "revealed": [names or creatures the
     player now knows], "facts": [facts the table established], "encounter": "started" |
-    "ended" | null}. Revealed names leave the spoiler fence and hidden actors who match come
+    "ended" | null, "secrets": [{"secret", "how": found|told|judged, "by"?, "why"?}]}. Secrets go
+    through the one reveal (runtime/kit_secrets.py): checked against their gate, a judged one tagged
+    as the host's ruling; a secret no route opens is refused with its routes, and nothing is recorded.
+    Revealed names leave the spoiler fence and hidden actors who match come
     out of hiding; an encounter flag lets later turns know a fight is on (rules questions go
     to Kit). Nothing is adjudicated and no combat is run here (v0.13). Any prepared,
     uncommitted turn is dropped: the hand ruling replaced it."""
@@ -9632,7 +9659,12 @@ def record_hand_beat(db, beat):
                  'revealed': list(beat.get('revealed') or []), 'facts': list(beat.get('facts') or []),
                  'encounter': beat.get('encounter'),
                  'evidence': 'Resolved by hand at the table and recorded by the host.'}
-        committed = runtime.commit('record-%d' % revision, revision, [event])
+        reveals = []
+        if beat.get('secrets'):
+            from . import kit_secrets
+            reveals = kit_secrets.declared_events(runtime.source(), _state, beat['secrets'],
+                                                  'Recorded by the host from a beat resolved by hand.')
+        committed = runtime.commit('record-%d' % revision, revision, [event] + reveals)
         from . import kit_opening, kit_skim
         data, opening = kit_opening._load(runtime)
         folded = [str(term).strip().casefold() for term in event['revealed']]

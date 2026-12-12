@@ -251,6 +251,10 @@ def pc_band(claim_id, claim, sheet, state, floor_level=1):
     learned = set(state.get('known_facts') or []) | set((state.get('claims') or {}).get('learned') or [])
     if claim_id in learned or (claim.get('fact') and claim['fact'] in learned):
         return 'learned'
+    if claim.get('exposure') == 'perceivable':
+        # There to be seen where it is: earnable, not yet learned. Showing it delivers it (the
+        # narrator's truth, or decision.reveals found); before that it is not the PC's (S2).
+        return 'earnable' if claim.get('fact') else 'blind'
     if claim.get('exposure') != 'hidden':
         return 'learned'
     if sheet and claim.get('pc_access') == 'passive' and \
@@ -381,7 +385,8 @@ def check_claims(items, packet, source, state):
             band = entry['npc_bands'].get(speaker)
             pc, wink = entry['pc_band'], entry['wink']
         if speaker == 'narrator':
-            allowed = {'learned': ('truth',), 'fingerprint': ('fingerprint',), 'blind': ()}[pc]
+            allowed = {'learned': ('truth',), 'earnable': ('truth', 'fingerprint'), 'fingerprint': ('fingerprint',),
+                       'blind': ()}[pc]
             require(item['stance'] in allowed,
                     f'The narrator knows only what the player character has earned: this claim is '
                     f'{pc} for them' + (', so show only its fingerprint (deniable evidence, never the label)'
@@ -458,6 +463,14 @@ def said_events(items, turn_id, packet, state, source=None):
     sheet = pc_sheet.sheet_now(state)
     told = set()
     for item in items or ():
+        entry = ((packet or {}).get('claims') or {}).get(item['claim']) or {}
+        if source is not None and item['speaker'] == 'narrator' and item['stance'] == 'truth' and \
+                entry.get('pc_band') == 'earnable' and item['claim'] not in told:
+            # The narrator shows what is there to be seen: the PC has found it.
+            told.add(item['claim'])
+            events += learned_events(source, state, item['claim'],
+                                     f'The narrator showed {item["claim"]} on turn {turn_id}.', reveal_fact=True,
+                                     cause='found')
         if item['stance'] == 'silence' or (item['speaker'] in ('narrator', 'kit') and item['claim'] != 'new'):
             continue
         record = {'claim': item['claim'], 'by': item['speaker'], 'to': 'pc', 'version': item['version'],

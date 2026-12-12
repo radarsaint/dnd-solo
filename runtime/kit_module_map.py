@@ -646,6 +646,8 @@ class Projector:
                                      for k in self.keys(pid))}
             if c.get('learned_text'):
                 record['player_text'] = c['learned_text']['text']
+            if c.get('fingerprint'):
+                record['fingerprint'] = c['fingerprint']['text']
             rc = c.get('reveals_connection')
             if rc:
                 record['way'] = [rc['from'], rc['to']]
