@@ -417,11 +417,24 @@ def told_truths(items, packet, source):
     return out
 
 
-def learned_events(source, state, claim_id, evidence, reveal_fact=False):
-    """The events for the player character learning ``claim_id``: claim_learned, and, when the
-    claim reveals a way (``reveals_exit``), reveal_exit for that way from here (E2): a secret
-    door that is found can be used. ``reveal_fact``: its fact here is revealed too (a truth
-    told in conversation, E6; a passed check reveals it at its own call site)."""
+def learned_events(source, state, claim_id, evidence, reveal_fact=False, cause='check', by=None):
+    """The events for the player character learning ``claim_id``.
+
+    A Module Map secret has one reveal (kit_secrets): secret_revealed, whose reducer records it
+    book-wide, opens every way it opens in this room and reveals its fact where the PC stands.
+    The engine has already gated these callers (its own check, a truth told by a knower), so the
+    event carries their cause. Elsewhere: claim_learned, and, when the claim reveals a way
+    (``reveals_exit``), reveal_exit for that way from here (E2). ``reveal_fact``: its fact here is
+    revealed too (a truth told in conversation, E6; a passed check reveals it at its own call site)."""
+    from . import kit_secrets
+    if claim_id in kit_secrets.table(source):
+        if claim_id in kit_secrets.learned(state):
+            return []
+        event = {'type': 'secret_revealed', 'secret': claim_id, 'cause': cause, 'learners': ['pc'],
+                 'evidence': evidence}
+        if by:
+            event['by'] = by
+        return [event]
     events = [{'type': 'claim_learned', 'claim': claim_id, 'evidence': evidence}]
     claim = ((source or {}).get('claims') or {}).get(claim_id) or {}
     fact = ((source or {}).get('facts') or {}).get(claim.get('fact') or '')
@@ -463,7 +476,8 @@ def said_events(items, turn_id, packet, state, source=None):
             told.add(item['claim'])
             events += learned_events(source, state, item['claim'],
                                      f'{item["speaker"]} told the player character the truth of '
-                                     f'{item["claim"]} on turn {turn_id}.', reveal_fact=True)
+                                     f'{item["claim"]} on turn {turn_id}.', reveal_fact=True,
+                                     cause='told', by=item['speaker'])
     return events
 
 

@@ -5320,6 +5320,11 @@ def turn_events(runtime, body, plan, turn_id, record=None):
             # Called on the way into another room file: the outcome is of the room arrived in.
             roll_source, area = arrival[0], arrival[1]['area']
         cited = check_reveal_text(roll_source, area)
+        secret = pending['check'].get('secret')
+        if secret:
+            # The secret this roll is for: its own player words, never the room's first find row.
+            from . import kit_secrets
+            cited = (kit_secrets.table(roll_source).get(secret) or {}).get('player_text') or ''
         from . import kit_skim
         told = (plan.get('roll_call') or {}).get('outcomes')
         if told:
@@ -5338,6 +5343,7 @@ def turn_events(runtime, body, plan, turn_id, record=None):
         events.append({'type': 'prepared_roll', 'roll': {
             'skill': skill, 'dc': pending['check'].get('dc') or 12,
             'called_turn': pending['check'].get('called_turn'),
+            **({'secret': secret} if secret else {}),
             'bands': bands}, 'evidence': 'The outcome of this %s check is prepared for the roll.' % name})
     if plan.get('claims'):
         events += kit_claims.said_events(plan['claims'], turn_id, body.get('claims_here'),
@@ -5757,6 +5763,13 @@ def prepare_inputs(runtime, revision, state, action, resolution, use_memory, one
                   kit_module_map.judged_view(source, post_event_state))
         if module:
             planning_input['module'] = module
+        if not table_talk:
+            # Private: the book's secrets as the engine holds them: sealed, earnable or earned,
+            # with the routes open from here (kit_secrets). The same gate decides a reveal.
+            from . import kit_secrets
+            secrets = kit_secrets.packet_view(source, post_event_state)
+            if secrets:
+                planning_input['secrets'] = secrets
     standing = post_event_state.get('standing_check')
     if standing:
         # Private: an established result that holds while the PC keeps at it (Let It Ride).
@@ -8179,7 +8192,19 @@ class KitChatBridge:
             return None
         if '?' not in spoken:
             spoken += '\nKit: What do you do?'
-        events = [
+        events = []
+        if result == 'pass' and prepared.get('secret'):
+            # The one reveal (kit_secrets): the secret this roll was called for is earned.
+            from . import kit_secrets
+            try:
+                events += kit_secrets.reveal_events(
+                    self.runtime.source(), state, prepared['secret'], 'check',
+                    f'{skill} {total} against DC {dc} passed the check Kit called for '
+                    f'{prepared["secret"]}.', skill=skill)
+            except ValueError as exc:
+                events.append({'type': 'beat', 'tags': ['secret_refused'],
+                               'evidence': f'The pass reveals nothing: {exc}'[:400]})
+        events += [
             {'type': 'beat', 'tags': ['prepared_roll', result],
              'evidence': f'Prepared {band} for {skill} {total}. {text[:200]}'},
             {'type': 'pending_check', 'check': None,
