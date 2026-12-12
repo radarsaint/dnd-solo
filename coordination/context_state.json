@@ -2,7 +2,7 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 125,
+  "state_revision": 126,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
@@ -11,7 +11,7 @@
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "2defbfa535e70040e45ecb3a53e1a1fd32fe3b9b",
+      "radarsaint/dnd-solo": "8a00b09f91e16f8839d6116ec2af242df6cd6cec",
       "radarsaint/bfdm-corpus": "667a8d21616abb156e0cc78f1f572ac2a22debaa"
     },
     "context_inbox": {
@@ -25,8 +25,8 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-12",
-    "scope": "Triggered by dnd-solo PR #298 merge (Kit says she is reading the book; she speaks in plain English, not to a crowd, merge commit c400f876f748e45c42cf829abf345d87d437abb7). Live main 2defbfa535e70040e45ecb3a53e1a1fd32fe3b9b. No new #115 comments beyond 6598407850. BFDM main unchanged.",
-    "result": "Accept #298: Kit's cold-prepare landing now states she is reading the book (plain English to the player). Consistent with Project Brain: Kit reads the book for the Module Map; voice principles already require plain speech. No brain correction required. No unresolved semantic contradiction from this pass.",
+    "scope": "Triggered by dnd-solo PR #300 merge (Kit reads ahead: a partly mapped batch stays open and later fragments add to it, merge commit 8a00b09f91e16f8839d6116ec2af242df6cd6cec). Live main 8a00b09f91e16f8839d6116ec2af242df6cd6cec. No new #115 comments beyond 6598407850. BFDM main unchanged.",
+    "result": "Accept #300: Module Map prep now keeps partly-mapped batches open (next_batch follows the reachable unmapped frontier) and merges later fragments into earlier submissions. Consistent with Project Brain section 3: Kit reads the book in batches, kit_map_prep validates and notes gaps. Supports mapping ahead between turns without treating a partial submit as final. No brain correction required. No unresolved semantic contradiction from this pass. Remaining next work (not in this PR): Kit announces she is reading ahead when the player heads to an unmapped place; a Map change rebuilds the PC's current room in place.",
     "resulting_brain_commit": "37d145215e48799d980ef1fa94a122a5a51731c7",
     "reconciled_comment_id": 6598407850
   },
