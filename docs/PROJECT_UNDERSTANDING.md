@@ -176,7 +176,11 @@ These are known. Each is a reason to change the code, not the model.
 
 - **`kit_agent.py` is about 10,000 lines** and holds much of the engine's word-matching guesswork.
   Nobody holds it whole. It should split along the lines in section 6, and its word lists should
-  shrink to the floor as Kit's offers cover their cases.
+  shrink to the floor as Kit's offers cover their cases. Measure before cutting: every player line
+  records which path in `prepare` answered it (`answered_by`: `kit` for a turn she narrates, or the
+  shortcut that answered without her) and every committed turn whose voice the player heard
+  (`voice`). `tools/kit_paths.py` counts both across saved games, reading no spoken text, so a path
+  that never fires in real play can be deleted and the engine's voice can be tracked to zero.
 - **Brendon's judgment barely reaches Kit at the table.** `kit_judgment` is a fixed handful of
   records. Reviewed lessons from the BFDM corpus and the tablet have no path into her packet yet.
 - **Kit's planning does not flow into play.** Creative work outside a Module Map (the Atelier

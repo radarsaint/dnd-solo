@@ -8146,31 +8146,31 @@ class KitChatBridge:
             from . import kit_situation
             situation = kit_situation.prepare(self.runtime, action, turn_id, one_pass=one_pass, entry=opening)
             if situation is not None:
-                return situation
+                return self._answered(turn_id, 'world_response', situation)
         from . import kit_skim
         pushed = self._open_ask_pushback(action)
         if pushed is not None:
-            return pushed
+            return self._answered(turn_id, 'roll_pushback', pushed)
         answered = self._verified_roll_answer(action)
         if answered is not None:
-            return answered
+            return self._answered(turn_id, 'roll_answer', answered)
         opened = kit_skim.opening_turn(self.runtime, action)
         if opened is not None:
-            return opened
+            return self._answered(turn_id, 'skim_opening', opened)
         from . import kit_opening
         sourced = kit_opening.sourced_play(self.runtime, action)
         if sourced is not None:
-            return sourced
+            return self._answered(turn_id, 'sourced_play', sourced)
         ready = self._prepared_answer(action)
         if ready is not None:
-            return ready
+            return self._answered(turn_id, 'prepared_roll', ready)
         from . import kit_skim
         more = kit_skim.release(self.runtime, action)
         if more is not None:
-            return more
+            return self._answered(turn_id, 'skim_release', more)
         looked = kit_skim.lookup_beat(self.runtime, action)
         if looked is not None:
-            return looked
+            return self._answered(turn_id, 'skim_lookup', looked)
         from . import kit_perform
         # Words in quotation marks are the PC speaking in the scene ("What does the book say,
         # Captain?"): someone present hears them. Never table talk to Kit (a purchased-book
@@ -8185,7 +8185,7 @@ class KitChatBridge:
             # one knowledge check, with no DC shown.
             asked = self._knowledge_lookup_ask(action)
             if asked is not None:
-                return asked
+                return self._answered(turn_id, 'knowledge_ask', asked)
             table_talk = True
         elif action and not opening and not in_character and kit_moves.classify(str(action)) == 'ask_dm':
             # A rules question ("Do I need to roll...", "Can I use my bonus action...") is the
@@ -8203,26 +8203,26 @@ class KitChatBridge:
                     self.runtime, self.adjudicator, action, use_memory, one_pass=one_pass,
                     table_talk=table_talk)
             except EngineInterstitial as raised:
-                return self._window_voice(turn_id, action, raised.revision, raised.resolution, started, clock, stamps)
+                return self._answered(turn_id, 'combat_window', self._window_voice(turn_id, action, raised.revision, raised.resolution, started, clock, stamps))
             except WindowAnswer as asked:
-                return self._window_answer(turn_id, action, asked, started, clock, stamps)
+                return self._answered(turn_id, 'combat_window_answer', self._window_answer(turn_id, action, asked, started, clock, stamps))
             except PendingRuling as exc:
                 rescued = kit_skim.rescue_roll(self.runtime, action)
                 if rescued is not None:
-                    return rescued
+                    return self._answered(turn_id, 'rescue_roll', rescued)
                 self._held(action, exc)
         forked = kit_skim.fork_check(self.runtime, body)
         if forked is not None:
-            return forked
+            return self._answered(turn_id, 'fork_check', forked)
         if knowledge_answer:
             body['knowledge_answer'] = knowledge_answer  # the engine line's answer if narration fails
         spoken_now = self._speak_prepared_engine_line(turn_id, revision, body, action)
         if spoken_now is not None:
-            return self._with_book_ruling(spoken_now, action)
-        return self._with_book_ruling(
+            return self._answered(turn_id, 'engine_spoken', self._with_book_ruling(spoken_now, action), kind=body.get('kind'))
+        return self._answered(turn_id, 'kit', self._with_book_ruling(
             self._stage(turn_id, revision, body, planning_input, one_pass, performance_variant, started, clock,
                         stamps),
-            action)
+            action), kind=body.get('kind'))
 
     def _speak_prepared_engine_line(self, turn_id, revision, body, action=None):
         """Speak finished Perception/Stealth asks and off-script fire rulings at prepare.
@@ -9202,12 +9202,29 @@ class KitChatBridge:
                 return engine_line_record(body, plan, performance_variant, exc, self._rejections(turn_id))
             raise rejected from exc
 
+    def _answered(self, turn_id, path, result, **extra):
+        """Path counts (docs/PROJECT_UNDERSTANDING.md, 'Measure before fixing'): which path in
+        prepare answered this player line. Telemetry only, never part of the turn; it never fails
+        a turn. tools/kit_paths.py reads the counts from saved games."""
+        if result is not None:
+            try:
+                self.runtime.record_kit_timing(turn_id, answered_by=path, **{
+                    key: value for key, value in extra.items() if value is not None})
+            except Exception:  # noqa: BLE001 - a count must never cost the player a turn
+                pass
+        return result
+
     def _finish_timing(self, turn_id, record=None):
         timing = self.runtime.kit_timing(turn_id) or {}
         now = time.time()
         fields = {'committed_at': now}
         if record is not None and record.get('degraded'):
             fields['degraded'] = True
+        if record is not None:
+            # One voice at the table: whose words reached the player on this turn.
+            fields['voice'] = ('engine_line' if record.get('engine_line') else
+                               'said_less' if record.get('cut') else
+                               'engine_said' if record.get('engine_said') else 'kit')
         if 'prepared_at' in timing:
             # Includes host model time between stages; excludes anything before prepare.
             fields['prepare_to_commit_s'] = round(now - timing['prepared_at'], 3)
