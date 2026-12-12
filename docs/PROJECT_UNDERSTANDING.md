@@ -50,7 +50,10 @@ These outrank any older design document, including KRABS where they conflict.
    version), clocks and endings. `kit_map_prep` validates each batch and notes gaps; it never invents
    content. `adventure prepare` reports `map_state` not_started, partial, ready or invalid.
 3. **Map onto rooms.** `kit_module_map` projects the whole-book Map onto each compiled room: who is
-   here, what they want and know, what can be found, where the exits lead.
+   here, what they want and know, what can be found, where the exits lead. After an accepted
+   `map-submit`, `kit_map_prep.refresh_rooms` recompiles every room from the new Map. If a game is
+   in progress and no turn is waiting, the current room reloads in place through `Runtime.reload_room`
+   (keeping known facts, exits, visited areas and actors); otherwise the reload is skipped and noted.
 4. **Play.** Turn by turn (section 4). `kit_rooms` mounts rooms and moves the PC between them;
    book-wide state carries across rooms.
 5. **Save and resume.** Two artifacts: a spoiler-free player ZIP (`kit_save`, `kit_resume`) and a
@@ -104,10 +107,10 @@ secret's fingerprint, what may be shown of it before it is earned. There is one 
 `secret_revealed` event with its cause. Its reducer records the secret book-wide, opens every way it
 opens in this room from wherever the PC stands, and reveals its fact here; arriving in another room
 opens that room's ways too. Every route produces it: Kit's `roll_call.secret` (a pass reveals it and
-the player hears its `player_text`), the engine's own check, a truth told by someone who knows it,
+   the player hears its `player_text`), the engine's own check, a truth told by someone who knows it,
 the narrator showing a perceivable clue, Kit's `decision.reveals` (found, told, or judged with a
-why), and the host's `record` with `secrets`. A hidden secret is never merely "found": it takes a
-roll, a teller, or a ruling. A reveal no route allows is refused with the routes open here.
+   why), and the host's `record` with `secrets`. A hidden secret is never merely "found": it takes a
+   roll, a teller, or a ruling. A reveal no route allows is refused with the routes open here.
 
 **Judgment stays the host's.** The host may rule a secret earned (`judged`, with why) for anything in
 scope, and when a secret an ending needs is still unearned after several turns here, the packet says
