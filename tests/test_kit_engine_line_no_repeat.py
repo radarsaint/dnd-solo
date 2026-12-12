@@ -34,6 +34,21 @@ class EngineLineSaysItOnce(unittest.TestCase):
         self.assertIn('Narrator: You kneel by the grey claw', result['spoken'])
         self.assertEqual(room.state['combat']['status'], 'awaiting_initiative')
 
+    def test_what_she_left_untold_goes_before_her_call(self):
+        # One voice: Kit called the roll herself; the engine says only what she left out, and
+        # says it before her call, so the turn still ends on the roll.
+        room, result = self.pry('You kneel by the grey claw. Roll initiative.')
+        lines = result['spoken'].split('\n')
+        self.assertTrue(lines[-1].endswith('Roll initiative.'), result['spoken'])
+        self.assertTrue(any(line.startswith('Narrator: ') and 'initiative' not in line.casefold()
+                            for line in lines[1:-1]), result['spoken'])
+
+    def test_her_own_words_for_the_outcome_are_not_repeated(self):
+        self.assertEqual(kit_agent.untold_sentences(
+            'Kit: The goblin\'s blade bites your arm for five damage.', 'The goblin hits you for 5 damage.'), '')
+        self.assertEqual(kit_agent.untold_sentences(
+            'Narrator: The goblin misses.', 'The goblin hits you for 5 damage.'), 'The goblin hits you for 5 damage.')
+
     def test_a_narration_that_was_only_the_repeat_leaves_no_empty_line(self):
         room, result = self.pry('You kneel by the grey claw and work your fingers under the stiff talons.')
         self.assertEqual(result['spoken'].count('Roll initiative'), 1)

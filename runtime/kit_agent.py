@@ -7313,6 +7313,26 @@ def untold_sentences(spoken, engine_line):
     return ' '.join(untold)
 
 
+def floor_before_call(spoken, floor, engine_line):
+    """The untold part of the engine's outcome, placed so the turn still ends on the call: when
+    Kit already said the engine's closing call herself ("Roll initiative."), what she left untold
+    goes just before her call, not after it. Otherwise it closes the turn."""
+    sentences = [part for part in _SENTENCE_END.split((engine_line or '').strip()) if part.strip()]
+    call = _sentence_key(sentences[-1]) if sentences else ''
+    lines = (spoken or '').split('\n')
+    if call and call not in _sentence_key(floor):
+        for index in range(len(lines) - 1, -1, -1):
+            label, sep, text = lines[index].partition(': ')
+            parts = _SENTENCE_END.split(text) if sep else []
+            at = next((i for i in range(len(parts) - 1, -1, -1) if _sentence_key(parts[i]) == call), None)
+            if at is None:
+                continue
+            before, after = ' '.join(parts[:at]).strip(), ' '.join(parts[at:]).strip()
+            placed = ([f'{label}: {before}'] if before else []) + [f'Narrator: {floor}', f'{label}: {after}']
+            return '\n'.join(lines[:index] + placed + lines[index + 1:])
+    return (f'{spoken}\n' if spoken else '') + f'Narrator: {floor}'
+
+
 def checked_record(body, plan, speech, performance_variant, source=None, degraded=False):
     """Validate a performance. Every variant faces the same checks; the record names
     which performer instructions ran so play reviews can tell the variants apart. A
@@ -7405,8 +7425,7 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
         # a fight it starts ends the turn on the roll call ("Roll initiative.").
         floor = untold_sentences(spoken, declared['public'])
         if floor:
-            before = without_engine_sentences(spoken, floor)
-            spoken = (f"{before}\n" if before else '') + f"Narrator: {floor}"
+            spoken = floor_before_call(without_engine_sentences(spoken, floor), floor, declared['public'])
             engine_said.append(floor)
         public_event = f"{public_event} {declared['public']}".strip()
     record = {'player_input': body['action'], 'public_event': public_event,
