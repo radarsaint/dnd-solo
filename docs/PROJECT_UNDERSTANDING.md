@@ -42,6 +42,11 @@ These outrank any older design document, including KRABS where they conflict.
   name). Nothing crosses except through Kit: she reads behind the screen and tells the player's
   version (what the PC perceives), never the book's DM notes. The host is Kit, so it sits behind
   the screen with her. Secrets, secret rolls and the engine's voice are all this one rule.
+  Behind the screen, the engine's words to Kit are one of two kinds (Brendon, 2026-12-12): **rules
+  she follows** (a roll's result, a hit and its damage, a trap firing, a book fact, what stays
+  hidden), which she may not contradict and which the floor may check; and **tools she generally
+  uses** (prepared lines, offers, suggested exits, knowledge answers, read-ahead notes, the voice
+  anchor), which she may take, change or ignore and which are never enforced.
 - **No book text in public.** Private adventures never appear in code, tests, commits, PRs or logs.
 - **Any input format.** A book may arrive as PDF, document or notes. Kit also creates; the BFDM
   corpus is the source of her craft.
