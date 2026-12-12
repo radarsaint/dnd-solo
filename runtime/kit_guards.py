@@ -575,9 +575,10 @@ def check_paraphrased_leaks(text, public_view, player_action, sets, labels=()):
                            _NEGATION.search(normalize(sentence))):
                 continue
             if _sentence_hits(sentence, entry['groups']):
-                # Name the set, never the hidden fact, so the retry reason is public-safe.
+                # Name the set and her own sentence, never the hidden fact itself.
                 raise InvalidChange(
-                    f'Public text paraphrases a private fact (keyword set {entry["name"]!r}). Stay '
+                    f'Public text paraphrases a private fact (keyword set {entry["name"]!r}; your words: '
+                    f'"{sentence.strip()[:160]}"). Stay '
                     'with what the player can perceive.')
 
 

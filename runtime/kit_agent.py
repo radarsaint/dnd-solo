@@ -3808,7 +3808,6 @@ VALIDATOR_KINDS = {
     # the turn spine's speaking contract (runtime/kit_moves.py)
     'kit_moves.check_turn_shape': 'style', 'kit_moves.check_stance': 'agency',
 }
-ENGINE_LINE_AT_ONCE = frozenset({'secrecy', 'agency'})
 
 
 def validator_kind(check):
@@ -3835,8 +3834,10 @@ def kinded(check, *args, **kwargs):
 
 def engine_line_due(rejections, exc):
     """Whether this rejection (the turn's rejections-th) commits the engine line."""
-    if failure_kinds(exc) & ENGINE_LINE_AT_ONCE:
-        return rejections >= ENGINE_LINE_AFTER_REJECTIONS
+    # Every kind keeps one retry (Brendon, 2026-12-12). A rejected narration never reached the
+    # player, so a DM who almost let something slip catches themselves and says it again; the
+    # rejection names the words. Book A: the miller was asked, the engine line "They speak to the
+    # room." committed at once, and Aldous never answered.
     return rejections >= ENGINE_LINE_AFTER_REJECTIONS + STYLE_RETRIES
 
 
@@ -3846,8 +3847,7 @@ def _full_stop(text):
 
 
 ENGINE_LINE_NOTE = ('If the next narration for this turn is rejected, the engine commits its own '
-                    'public_event sentence as the turn instead of another retry. A narration that '
-                    'speaks hidden information or acts for the player commits it at once.')
+                    'public_event sentence as the turn instead of another retry.')
 # What a decision establishes only by being voiced: dropped when the engine line commits instead.
 ENGINE_LINE_DROPS = ('claims', 'roll_call', 'agenda', 'open_threads', 'risk_confirm',
                      'pc_state', 'detail', 'plan')
@@ -3859,10 +3859,10 @@ HOST_RETRY_NOTE = (
     'correcting the fields the message names (its acts, rolls, and claims stay as first sent). The '
     'same decision with only a new performance is accepted and commits (a key left out, or sent as '
     'the engine filled it, counts as the same). If '
-    'decide is rejected, fix the plan and call decide again. A performance rejected only on style gets '
-    'one retry; a second rejection, or one that speaks hidden information or acts for the player, is not '
-    'retried: the engine commits its own fallback line as the turn (the result says engine_line '
-    'and last_rejection) and the table moves on; show its spoken text. A lost response is safe to retry: '
+    'decide is rejected, fix the plan and call decide again. A rejected performance gets one retry (the '
+    'message names your words that failed: say it again without them); a second rejection is not '
+    'retried: your line commits without the sentences that slipped (said_less), or, when none of it '
+    'is left, the engine\'s own line (engine_line); either way show its spoken text. A lost response is safe to retry: '
     'resubmitting an already committed turn returns the committed result.')
 
 DEGRADED_INSTRUCTION = (
@@ -5073,7 +5073,7 @@ def check_public_content(text, public_view, player_action, leak_sets=(), phrases
         player_named = phrase in phrases.get('player_may_name', ()) and (
             phrase in declared or phrase in phrases.get('player_said', ()))
         if phrase in text and phrase not in public and not player_named:
-            raise InvalidChange('Public performance mentioned a private fact')
+            raise InvalidChange(f'Public performance mentioned a private fact (your words: "{phrase}")')
     kit_guards.check_paraphrased_leaks(text, public_view, player_action, leak_sets)
     # Pinned research (record ids, evidence locators, the corpus pin) is private.
     # The error names the guard, not the marker.
@@ -5274,6 +5274,10 @@ def turn_events(runtime, body, plan, turn_id, record=None):
         # Its agenda went with the plan: the engine's line advances nothing (an agenda room's
         # fallback turn used to fail here, with "the decision needs agenda").
         body = {**body, 'held_description': None, 'agenda_here': None}
+    elif record and record.get('cut'):
+        # Some of her sentences were cut: what she claimed to have told may have gone with them.
+        # What was said is read from the spoken line (heard_events); her claims list is not trusted.
+        plan = {key: value for key, value in plan.items() if key != 'claims'}
     if plan.get('ask_player'):
         # A question to the player: the action is not resolved and nothing mechanical
         # commits; one rhythm beat keeps the pacing record honest.
@@ -7200,7 +7204,7 @@ def check_hidden_facts(spoken, runs):
     text = ' '.join(_word_list(spoken))
     for run in runs or ():
         if run in text:
-            raise InvalidChange('The performance describes something still hidden (not found yet). Only what '
+            raise InvalidChange(f'The performance describes something still hidden (not found yet; your words: "{run}"). Only what '
                                 'the player can perceive: if the PC finds it, it comes out through a passed check '
                                 "or declared handles, and the engine marks it found.")
 
@@ -7214,7 +7218,7 @@ def check_hidden_actors(spoken, words):
     for word in words:
         if ' ' in word and word in text or ' ' not in word and re.search(
                 r'\b' + re.escape(word) + r'(?:s|es)?\b', text):
-            raise InvalidChange('The performance shows a creature that is still hidden. Only what the '
+            raise InvalidChange(f'The performance shows a creature that is still hidden (your words: "{word}"). Only what the '
                                 'player can perceive: if the PC sets something off, declare handles and the '
                                 "engine's outcome brings it out.")
 
@@ -7222,7 +7226,7 @@ def check_hidden_actors(spoken, words):
 def check_secrecy_and_agency_first(body, speech, guards):
     """The secrecy and agency validators, run before any style or structural check (Nagatha's
     79196b5 review): a narration that leaks or acts for the player is rejected as such even when
-    its shape or style also fails, so the engine line commits at once. Reads whatever segments are
+    its shape or style also fails, and the retry names the right failure. Reads whatever segments are
     well formed; the full checks follow in check_speech and checked_record."""
     segments = [segment for segment in ((speech or {}).get('segments') or [] if isinstance(speech, dict) else [])
                 if isinstance(segment, dict) and isinstance(segment.get('speaker'), str) and
@@ -7400,6 +7404,57 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
         near = None  # check_speech already reported it; degraded mode kept it as a warning
     if near:
         record['floor_note'] = near  # inside the feature-floor margin: committed, not a retry
+    return record
+
+
+SLIP_KINDS = frozenset({'secrecy', 'agency'})
+
+
+def _sentence_slips(body, speaker, sentence, guards):
+    """Whether one sentence, said alone, gives a secret away or acts for the player."""
+    alone = {'segments': [{'speaker': speaker, 'text': sentence}]}
+    spoken = f'{speaker}: {sentence}'
+    try:
+        check_secrecy_and_agency_first(body, alone, guards)
+        check_hidden_actors(spoken, body.get('hidden_actors'))
+        check_hidden_facts(spoken, body.get('hidden_facts'))
+        check_threshold_contents(sentence, body.get('threshold_hidden'))
+        check_sealed(spoken, body.get('sealed'))
+    except InvalidChange:
+        return True
+    return False
+
+
+def said_less(body, plan, speech, performance_variant, source, rejected, rejections, degraded=False):
+    """One voice at the table (docs/PROJECT_UNDERSTANDING.md): after her retry, Kit's line without
+    the sentences that slip (a secret, the player's agency), when what is left still passes every
+    check; else None. The record says how many sentences went, never their words: what was cut
+    never reached the player, so it teaches nothing (turn_events drops her claims too)."""
+    if not failure_kinds(rejected) & SLIP_KINDS or not isinstance(speech, dict):
+        return None
+    guards = guard_context(source, body)
+    kept, dropped = [], 0
+    for segment in speech.get('segments') or ():
+        text, speaker = segment.get('text'), segment.get('speaker')
+        if not isinstance(text, str) or not isinstance(speaker, str):
+            return None
+        good = []
+        for sentence in _SENTENCE_END.split(text.strip()):
+            if sentence and _sentence_slips(body, speaker, sentence, guards):
+                dropped += 1
+            elif sentence:
+                good.append(sentence)
+        if good:
+            kept.append({**segment, 'text': ' '.join(good)})
+    if not dropped or not kept:
+        return None
+    try:
+        record = checked_record(body, plan, {**speech, 'segments': kept}, performance_variant, source,
+                                degraded=degraded)
+    except InvalidChange:
+        return None
+    record['cut'] = {'dropped': dropped, 'after_rejections': int(rejections),
+                     'kinds': sorted(failure_kinds(rejected)), 'last_rejection': str(rejected)[:500]}
     return record
 
 
@@ -8966,6 +9021,10 @@ class KitChatBridge:
             result.update(engine_line=True, rejected_attempts=record['engine_line']['after_rejections'],
                           last_rejection=record['engine_line']['last_rejection'],
                           rejection_kinds=record['engine_line']['kinds'])
+        elif record.get('cut'):
+            result.update(said_less=True, cut_sentences=record['cut']['dropped'],
+                          rejected_attempts=record['cut']['after_rejections'],
+                          last_rejection=record['cut']['last_rejection'], rejection_kinds=record['cut']['kinds'])
         kind = (record.get('interstitial') or {}).get('kind')
         if record.get('turn_role') == 'interstitial' or kind in ('roll_call', 'clarify', 'risk_confirm'):
             # A short beat is a complete turn (plan update #3). Do not replace a more specific next_step.
@@ -9066,8 +9125,15 @@ class KitChatBridge:
         except InvalidChange as exc:
             rejected = self._log_rejection(turn_id, exc, performance=True)
             if engine_line_due(self._performance_rejections(turn_id), exc):
-                # The narration failed (a style miss twice, or a secret or the player's agency
-                # once): the engine's line commits (no further narration).
+                # One voice at the table: a DM who still can't say it clean says less. Her line
+                # stands without the sentences that give a secret away or act for the player.
+                cut = said_less(body, plan, speech, performance_variant, self.runtime.source(), exc,
+                                self._rejections(turn_id), degraded)
+                if cut is not None:
+                    self.runtime.record_kit_timing(turn_id, cut_sentences=cut['cut']['dropped'])
+                    return cut
+                # Nothing of hers survives (or the miss was not a slip): the engine's line is
+                # still the floor. A known gap in this family (docs/PROJECT_UNDERSTANDING.md).
                 self.runtime.record_kit_timing(turn_id, engine_line=True)
                 return engine_line_record(body, plan, performance_variant, exc, self._rejections(turn_id))
             raise rejected from exc

@@ -508,10 +508,12 @@ class EngineLineAfterOneFailedNarration(BridgeCase):
         self.staged('I take a seat.', 'hard')
         leaky = {'segments': [{'speaker': 'Narrator', 'text': 'The doppelganger smiles.'},
                               {'speaker': 'Dealer', 'text': 'Sit.'}]}
+        with self.assertRaises(kit_agent.PerformanceRejected):
+            self.bridge.finish('hard', leaky)  # one retry, naming her words
         result = self.bridge.finish('hard', leaky)
-        self.assertTrue(result['engine_line'])
+        self.assertTrue(result['said_less'])  # her line without the slip, not the engine's
         self.assertNotIn('doppelganger', result['spoken'].casefold())
-        self.assertIn('private fact', self.runtime.recent_kit_turns()[-1]['engine_line']['last_rejection'])
+        self.assertIn('private fact', self.runtime.recent_kit_turns()[-1]['cut']['last_rejection'])
 
     def test_a_resubmission_after_the_engine_line_returns_what_was_committed(self):
         self.staged(NIK_GREETING, 'lost', reply_to='Whats going on here?')
@@ -533,7 +535,7 @@ class EngineLineAfterOneFailedNarration(BridgeCase):
                                      {'speaker': 'Dealer', 'text': 'Sit.'}]}
 
         result = KitAgent(self.runtime, AlwaysLeaky(), self.adjudicator).turn('I take a seat.', 'api-leak')
-        self.assertEqual(result['timing']['model_calls'], 1 + 1, 'one plan and one narration, no retry')
+        self.assertEqual(result['timing']['model_calls'], 1 + 2, 'one plan, a narration and its one retry')
         self.assertTrue(result['timing']['engine_line'])
         self.assertEqual(result['spoken'], f"Narrator: {result['public_event']}")
 

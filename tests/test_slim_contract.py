@@ -84,13 +84,17 @@ class HardChecksStay(unittest.TestCase):
         room = Room(self, 'carcass.json')
         leak = {'segments': [{'speaker': 'Narrator',
                               'text': "A milky glass orb is clenched in the basilisk's claw."}]}
+        with self.assertRaises(InvalidChange):
+            room.complete({'decision': {}, 'performance': leak})  # one retry, naming her words
         result = room.complete({'decision': {}, 'performance': leak})
-        self.assertTrue(result['engine_line'])  # secrecy: the engine line, never the leak
+        self.assertTrue(result['engine_line'])  # nothing of hers left without the leak: the floor
         self.assertNotIn('orb', result['spoken'].casefold())
 
     def test_acting_for_the_player_is_still_refused(self):
         room = Room(self, 'carcass.json')
         pushy = {'segments': [{'speaker': 'Narrator', 'text': 'You decide to search the carcass at once.'}]}
+        with self.assertRaises(InvalidChange):
+            room.complete({'decision': {}, 'performance': pushy})
         result = room.complete({'decision': {}, 'performance': pushy})
         self.assertTrue(result['engine_line'])
         self.assertIn('agency', result['rejection_kinds'])
