@@ -8052,27 +8052,37 @@ def window_voice_core():
     return (found.group(0) if found else text[:1200]).strip()
 
 
-PERSONA_REFRESH_NOTE = ("A new scene. This is Kit's whole personality again, the same text as at load. "
-                        "Read it before you narrate, and play this scene as her.")
+PERSONA_REFRESH_NOTE = ("A new scene, or a long one. This is Kit's whole personality again, the same text as "
+                        "at load. Read it before you narrate, her North Star first, and play this scene as her.")
+
+
+PERSONA_REFRESH_EVERY = 10  # packets in one scene before her whole personality comes again
 
 
 def persona_refresh_reason(recent, scene, fighting):
     """Why the whole personality core goes out with this packet, or None.
 
     Once per scene: the first packet of a session (or after a resume), the first in a room or
-    area the last refresh was not in, and the first after a fight ends.
+    area the last refresh was not in, and the first after a fight ends. A long scene in one
+    place (a tavern conversation) gets it again every PERSONA_REFRESH_EVERY packets: the host
+    drifts back to being an assistant over many turns, so the reminder comes on a clock, not on
+    a guess at whether it slipped.
     """
-    last = None
-    for row in reversed(list(recent or ())):
-        if isinstance(row.get('persona'), dict):
-            last = row['persona']
-            break
-    if last is None:
+    rows = [row['persona'] for row in recent or () if isinstance(row.get('persona'), dict)]
+    if not rows:
         return 'session_start'
+    last = rows[-1]
     if list(last.get('scene') or []) != list(scene):
         return 'new_room'
     if last.get('fighting') and not fighting:
         return 'fight_over'
+    since = 0
+    for row in reversed(rows):
+        if row.get('refreshed'):
+            break
+        since += 1
+    if since >= PERSONA_REFRESH_EVERY - 1:
+        return 'long_scene'
     return None
 
 
