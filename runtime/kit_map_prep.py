@@ -2114,12 +2114,17 @@ def play_ready(mp, index):
     return True, 'the start and every place next to it are mapped', []
 
 
+def left_out(mp, lid):
+    """A place the host named in unresolved (by its id) is deliberately not mapped."""
+    return any(lid in str(note) for note in mp.get('unresolved') or ())
+
+
 def next_batch(plan, index, mp, done):
     """The opening, then what play reaches first: the start's neighbours, then outward from the
-    start, then the rest in book order."""
+    start, then the rest in book order. Kit reads ahead (Brendon, 2026-12-12): an unmapped place
+    play can reach reopens its batch even after a fragment was submitted for it, unless the host
+    named it in unresolved, so a partly mapped batch is never silently closed."""
     todo = [b['id'] for b in plan['batches'] if b['id'] not in done]
-    if not todo:
-        return None
     if 'open' in todo:
         return 'open'
     start = mp['book'].get('start')
@@ -2132,7 +2137,7 @@ def next_batch(plan, index, mp, done):
                     wanted.append(lid)
             for lid in wanted:
                 bid = _batch_of_location(plan, index, lid)
-                if bid in todo:
+                if bid in todo or (bid and not left_out(mp, lid)):
                     return bid
             nxt = []
             for lid in frontier:
@@ -2141,6 +2146,8 @@ def next_batch(plan, index, mp, done):
                         seen.add(conn['to'])
                         nxt.append(conn['to'])
             frontier = nxt
+        if not todo:
+            return None
         # exits the text does not number: read on from the start, keyed areas first
         at = None
         loc = (index.get('locations') or {}).get(start) or {}
@@ -2150,7 +2157,7 @@ def next_batch(plan, index, mp, done):
             later = [b for b in plan['batches'] if b['id'] in todo and b['kind'] == 'areas' and b['ranges'][0][0] >= at]
             if later:
                 return min(later, key=lambda b: b['ranges'][0][0])['id']
-    return todo[0]
+    return todo[0] if todo else None
 
 
 def _known(mp):
@@ -2187,6 +2194,13 @@ def _batch_view(plan, index, text, batch, mp, db):
                             '(book_headings), so later batches can name it before it is mapped.')
     if mp['locations'] or mp['people']:
         view['already_mapped'] = _known(mp)
+        mapped_here = [lid for lid in batch['locations'] if lid in mp['locations']]
+        missing = [lid for lid in batch['locations'] if lid not in mp['locations'] and not left_out(mp, lid)]
+        if mapped_here and missing:
+            view['still_unmapped'] = missing
+            view['partly_mapped'] = ('Part of this batch is mapped already. Map the places in still_unmapped; '
+                                     'what you send adds to the earlier fragment (an id sent again replaces it). '
+                                     'Name a place in unresolved by its id to leave it out.')
     q = str(db)
     view['submit'] = 'python3 -m runtime.kit_agent adventure map-submit --db %s --batch %s --input-file frag.json' % (q, batch['id'])
     return view
@@ -2213,6 +2227,16 @@ def plan_view(db, batch=None, rebuild=False):
     return out
 
 
+def merge_fragments(earlier, new):
+    out = copy.deepcopy(earlier)
+    for key, value in new.items():
+        if isinstance(value, dict) and isinstance(out.get(key), dict):
+            out[key] = dict(out[key], **value)
+        else:
+            out[key] = copy.deepcopy(value)
+    return out
+
+
 def submit(db, bid, fragment):
     """Check one batch's fragment; merge it, or say exactly what to fix."""
     clock = time.perf_counter()
@@ -2222,6 +2246,11 @@ def submit(db, bid, fragment):
     ctx = _Ctx(text, batch, index, base, plan.get('headings'))
     frag = normalize(ctx, fragment)
     problems = list(ctx.errors)
+    earlier = _read(_paths(db)['frags'] / ('%s.json' % bid))
+    if earlier and not problems:
+        # A batch mapped in parts (Kit reads ahead): this fragment adds to what is already mapped;
+        # an id given again replaces its entry, a list given again replaces the list.
+        frag = merge_fragments(earlier, frag)
     if bid == 'open' and not (frag.get('book') or {}).get('start') and not base['book'].get('start') and not problems:
         problems.append('book.start: say where play begins: a location id from this batch (start_guess is %s)'
                         % (plan.get('start_guess') or 'none'))

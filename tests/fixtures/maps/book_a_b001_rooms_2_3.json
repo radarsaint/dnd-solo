@@ -1,0 +1,29 @@
+{
+ "locations": {
+  "book-2": {"name": "2. Grinding Floor",
+   "connections": [
+    {"to": "book-1", "src": "The mill door leads back out to the yard (area 1)."},
+    {"to": "book-4", "src": "The ladder leads up to the loft (area 4)."},
+    {"to": "book-5", "src": "A ladder below the trapdoor leads down to the undercroft (area 5)."},
+    {"to": "book-7", "secret": true, "found_by": "chute_door", "src": "Beyond it, a narrow stair cut in the rock spirals down to area 7."}]},
+  "book-3": {"name": "3. Wheel Pit",
+   "connections": [
+    {"to": "book-1", "src": "The steps climb back to the yard (area 1)."},
+    {"to": "book-6", "src": "Behind the wheel, a gap between the paddles and the wall leads into the flooded culvert (area 6)."}]}
+ },
+ "clues": {
+  "boot_prints": {"truth": "The tracks lead to the grain bin at the base of the chute and stop at the wall, as though the walkers went through it.",
+   "learned_text": "Hobnailed boot prints churn the flour and run straight into the grain bin, then stop at the wall.",
+   "found_at": [{"location": "book-2", "how": "search", "skills": ["survival", "investigation"],
+     "dc": {"value": 10, "src": "A character who examines the floor and succeeds on a DC 10 Wisdom (Survival) or Intelligence (Investigation) check notices that the flour has been churned by hobnailed boots"}}]},
+  "chute_door": {"truth": "The back of the grain bin is a panel that swings inward on oiled hinges.",
+   "learned_text": "The back of the grain bin gives under your hand: a panel on oiled hinges, and a stair going down.",
+   "found_at": [{"location": "book-2", "how": "search", "skills": ["perception"],
+     "dc": {"value": 13, "src": "It is a secret door: a character who searches the bin finds it with a successful DC 13 Wisdom (Perception) check, or automatically if the character is following the boot prints or already knows the door is there."}}]},
+  "smugglers_mark": {"truth": "A character who succeeds on a DC 11 Intelligence (History) check recognizes the mark of the vale",
+   "learned_text": "The mark burned into the beam is the sign of the vale's smugglers. No goblin did this.",
+   "found_at": [{"location": "book-3", "how": "search", "skills": ["history"],
+     "dc": {"value": 11, "src": "A character who succeeds on a DC 11 Intelligence (History) check recognizes the mark of the vale"}}]}
+ },
+ "unresolved": ["Areas 4 to 7 of this batch are not mapped yet."]
+}
