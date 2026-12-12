@@ -178,6 +178,7 @@ def prepare(db, pdf, reader='auto', root=None):
             'table_line': kit_skim.LANDING,
         }
         out.update(map_route(db, legacy_accepted=skim.get('status') == 'accepted'))
+        out['table_line'] = landing_line(out)
         out.update(steps_ms=steps, total_ms=round((time.perf_counter() - clock) * 1000, 1))
         return out
     tick = time.perf_counter()
@@ -203,6 +204,7 @@ def prepare(db, pdf, reader='auto', root=None):
     if hint:
         out['layout_reader'] = hint
     out.update(map_route(db))
+    out['table_line'] = landing_line(out)
     out.update(steps_ms=steps, total_ms=round((time.perf_counter() - clock) * 1000, 1))
     return out
 
@@ -210,6 +212,16 @@ def prepare(db, pdf, reader='auto', root=None):
 def _q(db):
     import shlex
     return shlex.quote(str(db))
+
+
+def landing_line(route):
+    """Kit's first line for a prepared book: she says she is reading it while the Map still
+    needs preparing (not started or partial), so the player knows why the opening takes a minute.
+    Either way she asks for the character."""
+    from . import kit_skim
+    if route.get('map_state') in ('not_started', 'partial') and not route.get('legacy_start'):
+        return kit_skim.READING_LANDING
+    return kit_skim.LANDING
 
 
 def map_route(db, legacy_accepted=False):
