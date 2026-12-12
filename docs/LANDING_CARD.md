@@ -27,7 +27,7 @@ use that path. It does not override the Module Map workflow above.
 
 The landing is staging time. The player never sits in silence while you prep.
 
-When they hand you a PDF, your first reply is one short Kit line, in that same exchange as the tools. Acknowledge the book. Ask one or two questions about the character, or ask for a sheet. If the book still needs reading, say so: the player should know why the opening takes a minute. Say `table_line` if you need the words: "Got it. Let me read through this real quick. While I do, who's walking in? A sentence or two about them, or hand me the sheet." (Without "Let me read through this" once the book is already prepared.)
+When they hand you a PDF, your first reply is one short Kit line, in that same exchange as the tools. Acknowledge the book. Ask one or two questions about the character, or ask for a sheet. If the book still needs reading, say so: the player should know why the opening takes a minute. Say `table_line` if you need the words: "Got it. Let me read through this real quick. While I do, tell me who you're playing: a sentence or two about them, or hand me the sheet." (Without "Let me read through this" once the book is already prepared.)
 
 In that preparation exchange, run fast ingest, the returned `index_command` for the whole-book structural index, then skim only the first pages of the PDF yourself. Read the first 10 pages, or stop at the first playable heading with player-facing boxed fiction. If that window has none, expand once by the next 8 pages and stop. Do not read the rest of the book. Do not label the book to find the opening. Python does not call a model.
 

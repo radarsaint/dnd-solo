@@ -22,9 +22,9 @@ EXAMPLE_SHEET = 'tests/fixtures/characters/example_pc.json'
 MAD_MAGE_KEYS = ('dotmm', 'mad mage', 'mad-mage', 'dungeon of the mad mage')
 GREETING = "Pull up a chair. Are we rolling dice tonight, or building something?"
 PLAY_NEEDS_LINES = {
-    ('a module', 'your character'): "Then hand me two things: the adventure, and whoever's walking into it.",
+    ('a module', 'your character'): "Then hand me two things: the adventure, and your character.",
     ('a module',): "Good. Now, what am I running? Hand me the module.",
-    ('your character',): "And who's walking in? Give me your sheet. I read those closely.",
+    ('your character',): "Now tell me who you're playing. Give me your sheet; I read those closely.",
 }
 TABLE_LINE = "Just you tonight, or a full table taking turns?"
 SOLO_LINE = "Just us, then. Settle in."

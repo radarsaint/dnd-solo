@@ -24,11 +24,11 @@ BURST_WORDS = 100
 PICK_MAX = 4
 KEYS = ('burst', 'source_quote', 'page_start', 'page_end', 'alt_starts', 'design_start_name', 'scene')
 
-LANDING = "Got it. Who's walking in? A sentence or two about them, or hand me the sheet."
+LANDING = "Got it. Tell me who you're playing: a sentence or two about them, or hand me the sheet."
 # The same landing while Kit still has the book to read (the Module Map is not play-ready):
 # she says she is reading it, so the player knows why the opening takes a minute.
-READING_LANDING = ("Got it. Let me read through this real quick. While I do, who's walking in? "
-                   "A sentence or two about them, or hand me the sheet.")
+READING_LANDING = ("Got it. Let me read through this real quick. While I do, tell me who you're "
+                   "playing: a sentence or two about them, or hand me the sheet.")
 READY_LINE = "We're set. Say Yes and we start at the beginning of the book."
 MUDDY = "Opening's muddy on my copy."
 

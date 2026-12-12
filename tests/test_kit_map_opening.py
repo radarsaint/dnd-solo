@@ -155,7 +155,7 @@ class MapOpening(unittest.TestCase):
         for state in ('not_started', 'partial'):
             line = kit_prep.landing_line({'map_state': state})
             self.assertIn('read through this', line)
-            self.assertIn("who's walking in", line)
+            self.assertIn("who you're playing", line)
         legacy = {'map_state': 'not_started', 'legacy_start': True}
         self.assertEqual(kit_prep.landing_line(legacy), kit_skim.LANDING)
 
