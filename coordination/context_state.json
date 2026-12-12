@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 132,
+  "state_revision": 133,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "7fcc79933b8a91ca1a06bec3d4388175d42c44db",
+    "last_semantic_commit": "0cb3dcfff18df358bc65a1d8a8a461d837450cda",
     "last_reviewed_on": "2026-12-12"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "7fcc79933b8a91ca1a06bec3d4388175d42c44db",
+      "radarsaint/dnd-solo": "0cb3dcfff18df358bc65a1d8a8a461d837450cda",
       "radarsaint/bfdm-corpus": "667a8d21616abb156e0cc78f1f572ac2a22debaa"
     },
     "context_inbox": {
@@ -25,9 +25,9 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-12",
-    "scope": "Triggered by dnd-solo PR #306 merge (Kit's whole personality, North Star first, comes again in a long scene, head commit c7c3da1cd0bea66df37b09089fe47ab4809ae415). Live main advanced to 7fcc79933b8a91ca1a06bec3d4388175d42c44db. No new #115 comments beyond 6598407850. BFDM main unchanged.",
-    "result": "Accept #306: persona_refresh_reason gains long_scene (full personality core after PERSONA_REFRESH_EVERY=10 packets in the same scene). North Star rides every refresh and the note points to it first. Recorded in Project Brain §4 step 2. Clock-based, no host-slip guessing. No unresolved semantic contradiction from this pass.",
-    "resulting_brain_commit": "7fcc79933b8a91ca1a06bec3d4388175d42c44db",
+    "scope": "Triggered by dnd-solo PR #307 merge (An act Kit rules on is recorded as an act, not as speech, head commit fa20f5c7bb1c99e9b81b4e8fe7d508d003539827). Live main advanced to 4fc1c31f3aed67bbafdca940e479614f85284b7f then brain 0cb3dcfff18df358bc65a1d8a8a461d837450cda. No new #115 comments beyond 6598407850. BFDM main unchanged.",
+    "result": "Accept #307: feature acts, declared goes and combat acts use act_event (\"They act; what happens is Kit's call.\") instead of social_event so the engine's notes to Kit do not record an act as speech. Social bids keep their line. Smallest brain correction in §4 complete and §7. No unresolved semantic contradiction from this pass.",
+    "resulting_brain_commit": "0cb3dcfff18df358bc65a1d8a8a461d837450cda",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
