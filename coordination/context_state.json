@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 130,
+  "state_revision": 131,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "9d07859cbfd2a92e2693dda5807b6d1c5ba48cbe",
+    "last_semantic_commit": "7d150d1c57b4f3694cfbfd12a9800bfddcad3c42",
     "last_reviewed_on": "2026-12-12"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "9d07859cbfd2a92e2693dda5807b6d1c5ba48cbe",
+      "radarsaint/dnd-solo": "7d150d1c57b4f3694cfbfd12a9800bfddcad3c42",
       "radarsaint/bfdm-corpus": "667a8d21616abb156e0cc78f1f572ac2a22debaa"
     },
     "context_inbox": {
@@ -25,9 +25,9 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-12",
-    "scope": "Triggered by dnd-solo PR #304 merge (One voice at the table: the engine says only what Kit left untold, merge commit 9d07859cbfd2a92e2693dda5807b6d1c5ba48cbe). Live main advanced to brain commit 9d07859cbfd2a92e2693dda5807b6d1c5ba48cbe. No new #115 comments beyond 6598407850. BFDM main unchanged.",
-    "result": "Accept #304: untold_sentences keeps only the engine outcome sentences that Kit's line does not carry (every number and at least half the content words by stem); those alone are still said in the engine's voice and recorded as engine_said. Applies at the three splice points in checked_record. Recorded as gap in Project Brain §4 step 5 and §7 one-voice family. No unresolved semantic contradiction from this pass.",
-    "resulting_brain_commit": "9d07859cbfd2a92e2693dda5807b6d1c5ba48cbe",
+    "scope": "Triggered by dnd-solo PR #305 merge (Path counts: which path answered each line, and whose voice the player heard, merge commit 7d150d1c57b4f3694cfbfd12a9800bfddcad3c42). Live main advanced to brain commit 7d150d1c57b4f3694cfbfd12a9800bfddcad3c42. No new #115 comments beyond 6598407850. BFDM main unchanged.",
+    "result": "Accept #305: KitChatBridge.prepare records answered_by on each player line (kit with kind, or the shortcut name) and voice on committed Kit turns (kit, engine_said, said_less, engine_line). tools/kit_paths.py counts them across saves without reading spoken text. Recorded in Project Brain §7 as the measure-before-cutting step for the engine's word-matching. No unresolved semantic contradiction from this pass.",
+    "resulting_brain_commit": "7d150d1c57b4f3694cfbfd12a9800bfddcad3c42",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
