@@ -39,6 +39,14 @@ class PathCounts(unittest.TestCase):
         _, timing = self.turn('You kneel by the grey claw. Roll initiative.')
         self.assertEqual(timing['voice'], 'engine_said')
 
+    def test_an_act_kit_rules_on_is_not_recorded_as_speech(self):
+        # One voice / honest notes: prying a claw is an act, not the PC speaking to the room.
+        room, _ = self.turn('The stiff grey limb shifts under your hands and the carcass rocks with it. '
+                            'Two giant centipedes boil out from under it, mandibles clicking. Roll initiative.')
+        event = room.runtime.recent_kit_turns(1)[0]['public_event']
+        self.assertNotIn('speak to the room', event)
+        self.assertIn("They act; what happens is Kit's call.", event)
+
     def test_the_tool_counts_a_save_without_reading_its_text(self):
         room, _ = self.turn('You kneel by the grey claw. Roll initiative.')
         save = next(Path(row[2]) for row in room.runtime.db.execute('PRAGMA database_list') if row[2])
