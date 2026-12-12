@@ -36,6 +36,18 @@ class RefreshRule(unittest.TestCase):
                   {'persona': {'scene': ['r', 'b'], 'fighting': False}}, {'turn_id': 'y'}]
         self.assertIsNone(persona_refresh_reason(recent, ['r', 'b'], False))
 
+    def test_a_long_scene_in_one_place_refreshes_on_a_clock(self):
+        # A tavern conversation never changes scene: her whole personality still comes again
+        # every PERSONA_REFRESH_EVERY packets, so the host does not drift back to an assistant.
+        from runtime.kit_agent import PERSONA_REFRESH_EVERY as every
+        here = {'scene': ['r', 'a'], 'fighting': False}
+        recent = [{'persona': {**here, 'refreshed': True}}] + [{'persona': dict(here)}] * (every - 2)
+        self.assertIsNone(persona_refresh_reason(recent, ['r', 'a'], False))
+        recent.append({'persona': dict(here)})
+        self.assertEqual(persona_refresh_reason(recent, ['r', 'a'], False), 'long_scene')
+        recent.append({'persona': {**here, 'refreshed': True}})
+        self.assertIsNone(persona_refresh_reason(recent, ['r', 'a'], False))
+
 
 class Packets(Layers):
     def turns(self, n, start=0):
