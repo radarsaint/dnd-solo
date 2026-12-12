@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 131,
+  "state_revision": 132,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "7d150d1c57b4f3694cfbfd12a9800bfddcad3c42",
+    "last_semantic_commit": "7fcc79933b8a91ca1a06bec3d4388175d42c44db",
     "last_reviewed_on": "2026-12-12"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "7d150d1c57b4f3694cfbfd12a9800bfddcad3c42",
+      "radarsaint/dnd-solo": "7fcc79933b8a91ca1a06bec3d4388175d42c44db",
       "radarsaint/bfdm-corpus": "667a8d21616abb156e0cc78f1f572ac2a22debaa"
     },
     "context_inbox": {
@@ -25,9 +25,9 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-12",
-    "scope": "Triggered by dnd-solo PR #305 merge (Path counts: which path answered each line, and whose voice the player heard, merge commit 7d150d1c57b4f3694cfbfd12a9800bfddcad3c42). Live main advanced to brain commit 7d150d1c57b4f3694cfbfd12a9800bfddcad3c42. No new #115 comments beyond 6598407850. BFDM main unchanged.",
-    "result": "Accept #305: KitChatBridge.prepare records answered_by on each player line (kit with kind, or the shortcut name) and voice on committed Kit turns (kit, engine_said, said_less, engine_line). tools/kit_paths.py counts them across saves without reading spoken text. Recorded in Project Brain §7 as the measure-before-cutting step for the engine's word-matching. No unresolved semantic contradiction from this pass.",
-    "resulting_brain_commit": "7d150d1c57b4f3694cfbfd12a9800bfddcad3c42",
+    "scope": "Triggered by dnd-solo PR #306 merge (Kit's whole personality, North Star first, comes again in a long scene, head commit c7c3da1cd0bea66df37b09089fe47ab4809ae415). Live main advanced to 7fcc79933b8a91ca1a06bec3d4388175d42c44db. No new #115 comments beyond 6598407850. BFDM main unchanged.",
+    "result": "Accept #306: persona_refresh_reason gains long_scene (full personality core after PERSONA_REFRESH_EVERY=10 packets in the same scene). North Star rides every refresh and the note points to it first. Recorded in Project Brain §4 step 2. Clock-based, no host-slip guessing. No unresolved semantic contradiction from this pass.",
+    "resulting_brain_commit": "7fcc79933b8a91ca1a06bec3d4388175d42c44db",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
