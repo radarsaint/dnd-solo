@@ -171,7 +171,9 @@ COMBAT_DECLARED_EVENTS = ('beat', 'combat_state', 'scene_state', 'actor_status',
 # Kit's declared go (runtime/kit_acts.py) replaces the engine's read of the words: one move, by the
 # exit she named, and what arriving there sets off (a trigger, a hidden creature, a called check).
 GO_DECLARED_EVENTS = ('move', 'beat', 'reveal_fact', 'trigger_fired', 'scene_state', 'combat_state',
-                      'actor_status', 'pc_conditions', 'pending_check')
+                      'actor_status', 'pc_conditions', 'pending_check',
+                      # leaving ends a standing attempt (a new area is a material change)
+                      'standing_check')
 COMMIT_APPENDED_EVENTS = ('canon_entry', 'oracle_draw', 'claim_said', 'agenda_turn',
                           'pc_state', 'kit_plan', 'story_beat', 'threshold_crossed',
                           'attitude_shift', 'pending_check', 'open_threads', 'risk_warned', 'prepared_roll',

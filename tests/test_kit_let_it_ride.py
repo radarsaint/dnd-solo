@@ -198,3 +198,23 @@ class NoSilentPcRolls(Ride):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class WalkingAwayEndsTheAttempt(Ride):
+    """Book B speedrun: with a standing check, a go Kit declared was refused ("Pending Kit event
+    changed") because leaving appends the standing_check end event. Leaving is a new area: the
+    attempt ends and the move commits."""
+
+    def test_a_declared_go_during_a_standing_check_moves_and_ends_it(self):
+        from test_kit_combat_acts_slice2 import plan_for
+        self.establish()
+        packet = self.bridge.prepare('I slip back out the way I came.', 'leave1', one_pass=True)
+        exits = packet['input']['private']['acts']['go']['exits']
+        self.assertTrue(exits, packet['input']['private']['acts']['go'])
+        way = next(iter(exits))
+        before = self.runtime.load()[1]['area']
+        self.bridge.complete('leave1', {'decision': plan_for(packet, go={'exit': way, 'how': 'walk'}),
+                                        'performance': {'segments': [{'speaker': 'Kit', 'text': 'You ease back out.'}]}})
+        state = self.runtime.load()[1]
+        self.assertNotEqual(state['area'], before)
+        self.assertIsNone(state.get('standing_check'))
