@@ -113,7 +113,7 @@ offered only when a save already chose it. New preparation work belongs in the M
    who almost lets something slip catches themselves and says it again. If the retry still slips (a
    secret, the player's agency), her line stands without the sentences that slip (`said_less`), and
    her claims for that turn are dropped, since what was cut was never said. Then it commits atomically: events, Kit's turn,
-   public history.
+   public history. Acts Kit rules on (a watched feature, a declared go, a declared combat act) are recorded as `act_event` ("They act; what happens is Kit's call."); social bids stay `social_event`. Both are behind the screen.
 5. **The player hears Kit, and only Kit.** The engine's words are behind the screen: it never
    speaks to the player. It tells Kit what happened and she tells the player. Only committed speech reaches the player. In fights the engine's
    Narrator line is the dice tray; Kit may leave the numbers to it.
@@ -217,7 +217,7 @@ These are known. Each is a reason to change the code, not the model.
   as `engine_said` so playtests count how often that floor speaks. Python also composes lines the player hears under Kit's name: knowledge
   answers, prepared roll replies, initiative and "What is the roll for?" lines, table-talk handoffs,
   the opening fallback, and the "What do you do?" it appends. Git shows this as the most refixed area
-  ("Look again, or speak to someone here", "They speak to the room.", "You go through the way to ...").
+  ("Look again, or speak to someone here", "You go through the way to ..."). Acts Kit rules on are recorded as acts, not speech.
   Each should become facts handed to Kit for her to say.
 - **Judgment written as code.** `kit_claims.wink_tier` decides by formula how loudly Kit may hint
   (Brendon's Sep 29 ruling). How to nudge is judgment, Candy C's to own; nothing new should build on
