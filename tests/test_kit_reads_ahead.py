@@ -105,3 +105,62 @@ class TheRoomInFrontOfThePlayerUpdates(unittest.TestCase):
             self.assertIn('book-2', added['rooms']['recompiled'])
             self.assertTrue(added['rooms']['reloaded'], added['rooms'])
             self.assertIn('chute_door', secrets_here())
+
+
+class AHeadUnreadPlaceWaitsForKitToRead(unittest.TestCase):
+    """At the table: the player climbs to the loft, which Kit has not read yet. Before, the engine
+    built a bare room from the index (no Map people, clues or secrets): the player walked into a
+    wrong world. A good DM says "Hang on, let me read ahead to the loft", reads it, and the move
+    goes through. Python names the batch; the host reads it; the same turn then completes."""
+
+    def setUp(self):
+        from runtime import kit_adventure
+        from runtime.kit_agent import KitChatBridge, RoomAdjudicator, start_session
+        from runtime.state_context import Runtime
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        self.db = Path(tmp) / 'kit.sqlite'
+        kit_prep.prepare(self.db, BOOK, reader='stdlib', root=Path(tmp) / 'cache')
+        kit_map_prep.plan_view(self.db)
+        kit_map_prep.submit(self.db, 'open', load('book_a_open.json'))
+        kit_map_prep.submit(self.db, 'b001', load('book_a_b001_rooms_2_3.json'))
+        compiled = kit_adventure.compile_location(self.db, 'book-2')
+        start_session(str(self.db), str(ROOT / 'tests' / 'fixtures' / 'characters' / 'nik.json'),
+                      room=compiled['room'])
+        self.runtime = Runtime(str(self.db))
+        self.addCleanup(self.runtime.db.close)
+        self.bridge = KitChatBridge(self.runtime, RoomAdjudicator())
+
+    def climb(self, turn_id='t1'):
+        from test_kit_combat_acts_slice2 import plan_for
+        packet = self.bridge.prepare('I climb the ladder to the loft.', turn_id, one_pass=True)
+        self.assertIn('way_book_4', packet['input']['private']['acts']['go']['exits'])
+        return packet, {'decision': plan_for(packet, go={'exit': 'way_book_4', 'how': 'climb', 'into': True}),
+                        'performance': {'segments': [{'speaker': 'Narrator', 'text': 'You climb into the loft.'}]}}
+
+    def test_the_packet_names_the_unread_places_next_to_the_pc(self):
+        packet = self.bridge.prepare('I look around.', 'look', one_pass=True)
+        ahead = packet['input']['private']['read_ahead']
+        self.assertIn({'location': 'book-4', 'name': 'the Loft', 'batch': 'b001'}, ahead['unread'])
+        self.assertNotIn('book-1', [p['location'] for p in ahead['unread']], 'the yard is mapped')
+        self.assertIn('--batch b001', ahead['map_command'])
+
+    def test_the_move_waits_while_she_reads_then_goes_through(self):
+        _, output = self.climb()
+        before = self.runtime.load()[0]
+        held = self.bridge.complete('t1', output)
+        self.assertEqual(held['stage'], 'read_ahead', held)
+        self.assertFalse(held['committed'])
+        self.assertEqual(held['table_line'], 'Hang on, let me read ahead to the Loft.')
+        self.assertEqual(held['read_ahead']['batch'], 'b001')
+        self.assertEqual(self.runtime.load()[0], before, 'nothing committed')
+        self.assertEqual(kit_map_prep.submit(self.db, 'b001', LOFT)['stage'], 'map_accepted')
+        done = self.bridge.complete('t1', output)
+        self.assertEqual(done['revision'], before + 1, done)
+        self.assertEqual(self.runtime.source()['_module_map']['location'], 'book-4')
+
+    def test_a_place_left_out_on_purpose_goes_through(self):
+        kit_map_prep.submit(self.db, 'b001', {'unresolved': ['book-4 is not mapped: test.']})
+        _, output = self.climb()
+        done = self.bridge.complete('t1', output)
+        self.assertIn('revision', done, done)
