@@ -194,6 +194,13 @@ def social_event(action):
     return 'They speak to the room.'
 
 
+def act_event(action):
+    """Public line for an act Kit rules on (a watched feature, a declared go, a combat act): the
+    player did something and nothing changed from the words alone. Never the social line: Kit's
+    notes would say the PC spoke when they acted. The player's words stay in the evidence."""
+    return 'They act; what happens is Kit\'s call.'
+
+
 # Host-declared table talk (prepare --table-talk): the player talking to Kit, not the PC to
 # the room. It is answered in meta mode and never resolved; NPCs do not hear it.
 TABLE_TALK_PREFIX = 'Table talk to Kit: '
@@ -1384,7 +1391,7 @@ class RoomAdjudicator:
         # line), never a bare echo; her declaration replaces it at commit (declare).
         fallback = {'message': str(exc), 'attempt': bool(exc.attempt),
                     'player_line': getattr(exc, 'player_line', None)}
-        return Resolution('feature_act', social_event(action), [event],
+        return Resolution('feature_act', act_event(action), [event],
                           offers={'combat_acts': {**offer, 'required': True, 'fallback': fallback}})
 
     def _go_offer(self, state):
@@ -1424,7 +1431,7 @@ class RoomAdjudicator:
                              'nothing changed from the words alone.'}
         fallback = {'message': str(exc), 'attempt': bool(exc.attempt),
                     'player_line': getattr(exc, 'player_line', None)}
-        return Resolution('feature_act', social_event(action), [event],
+        return Resolution('feature_act', act_event(action), [event],
                           offers={'go': {'exits': exits, 'hint': None, 'fallback': fallback}})
 
     def _go_declared(self, decl, action, revision, state):
@@ -2004,7 +2011,7 @@ class RoomAdjudicator:
         event = {'type': 'beat', 'tags': ['feature_act'],
                  'evidence': f'Player declared: {action}. Resolution: Kit rules whether this handles a '
                              'watched feature (handles); nothing changed from the words alone.'}
-        return Resolution('feature_act', social_event(action), [event], offers={'handles': offer} if offer else None)
+        return Resolution('feature_act', act_event(action), [event], offers={'handles': offer} if offer else None)
 
     def declared_acts(self, acts, action, revision, state):
         """Every act Kit declared (validated, runtime/kit_acts.py), in field order, each on the
