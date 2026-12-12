@@ -59,6 +59,14 @@ if __name__ == '__main__':
     unittest.main()
 
 
+class LeftOutMatchesWholeIds(unittest.TestCase):
+    def test_naming_book_30_does_not_leave_out_book_3(self):
+        mp = {'unresolved': ['book-30 is a map key, not a place.']}
+        self.assertTrue(kit_map_prep.left_out(mp, 'book-30'))
+        self.assertFalse(kit_map_prep.left_out(mp, 'book-3'))
+        self.assertTrue(kit_map_prep.left_out({'unresolved': ['Skip book-3.']}, 'book-3'))
+
+
 class TheRoomInFrontOfThePlayerUpdates(unittest.TestCase):
     """At the table: Kit reads further into the room the PC is standing in (here, the chute door
     behind the grain bin). A DM who has read it has it in the room in front of the player. Before,

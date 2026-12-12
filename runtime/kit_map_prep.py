@@ -2116,7 +2116,9 @@ def play_ready(mp, index):
 
 def left_out(mp, lid):
     """A place the host named in unresolved (by its id) is deliberately not mapped."""
-    return any(lid in str(note) for note in mp.get('unresolved') or ())
+    # A whole id, not a substring: naming book-30 must not leave out book-3 (Codex review, 12-12).
+    whole = re.compile(r'(?<![\w:-])%s(?![\w:-])' % re.escape(lid))
+    return any(whole.search(str(note)) for note in mp.get('unresolved') or ())
 
 
 def next_batch(plan, index, mp, done):
