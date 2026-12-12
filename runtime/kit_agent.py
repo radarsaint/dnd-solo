@@ -7284,6 +7284,59 @@ def without_engine_sentences(spoken, engine_line):
     return '\n'.join(kept)
 
 
+_TOLD_STOP = frozenset('the and you your yours with from into onto that this there their them they then '
+                       'but for are was were has have had its it\'s not nor out off over upon what when '
+                       'who whom which while than too very just also can could would should will '
+                       'his her him she he our ours we us one'.split())
+_NUMBER_WORDS = {w: str(i) for i, w in enumerate(
+    'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen '
+    'sixteen seventeen eighteen nineteen twenty'.split())}
+
+
+def _told_words(text):
+    words = re.findall(r"[a-z0-9']+", (text or '').casefold().replace('\u2019', "'"))
+    numbers = {_NUMBER_WORDS.get(w, w) for w in words if w.isdigit() or w in _NUMBER_WORDS}
+    stems = {w[:5] for w in words if len(w) >= 3 and not w.isdigit() and w not in _TOLD_STOP}
+    return stems, numbers
+
+
+def untold_sentences(spoken, engine_line):
+    """One voice at the table: the sentences of the engine's outcome Kit has not told in her own
+    words. A sentence is told when her line carries every number in it and most of its content
+    words, at least half (stems, so 'hits'/'hit' and 'initiative'/'initiative!' match). Only these are still
+    said in the engine's voice, as the floor; a DM reads the result off the dice and says it once."""
+    hers_stems, hers_numbers = _told_words(spoken)
+    untold = []
+    for sentence in _SENTENCE_END.split((engine_line or '').strip()):
+        if not sentence.strip():
+            continue
+        stems, numbers = _told_words(sentence)
+        covered = len(stems & hers_stems) >= max(1, -(-len(stems) // 2)) if stems else True
+        if not (covered and numbers <= hers_numbers):
+            untold.append(sentence.strip())
+    return ' '.join(untold)
+
+
+def floor_before_call(spoken, floor, engine_line):
+    """The untold part of the engine's outcome, placed so the turn still ends on the call: when
+    Kit already said the engine's closing call herself ("Roll initiative."), what she left untold
+    goes just before her call, not after it. Otherwise it closes the turn."""
+    sentences = [part for part in _SENTENCE_END.split((engine_line or '').strip()) if part.strip()]
+    call = _sentence_key(sentences[-1]) if sentences else ''
+    lines = (spoken or '').split('\n')
+    if call and call not in _sentence_key(floor):
+        for index in range(len(lines) - 1, -1, -1):
+            label, sep, text = lines[index].partition(': ')
+            parts = _SENTENCE_END.split(text) if sep else []
+            at = next((i for i in range(len(parts) - 1, -1, -1) if _sentence_key(parts[i]) == call), None)
+            if at is None:
+                continue
+            before, after = ' '.join(parts[:at]).strip(), ' '.join(parts[at:]).strip()
+            placed = ([f'{label}: {before}'] if before else []) + [f'Narrator: {floor}', f'{label}: {after}']
+            return '\n'.join(lines[:index] + placed + lines[index + 1:])
+    return (f'{spoken}\n' if spoken else '') + f'Narrator: {floor}'
+
+
 def checked_record(body, plan, speech, performance_variant, source=None, degraded=False):
     """Validate a performance. Every variant faces the same checks; the record names
     which performer instructions ran so play reviews can tell the variants apart. A
@@ -7339,6 +7392,7 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
     if body.get('story_due') and not ask:
         # An undelivered primary hook is overdue: its NPC raises it now (runtime/kit_brief.py).
         advise(kit_brief.check_raised, body['story_due'], source, {'area': body['story_area']}, spoken)
+    engine_said = []  # one voice: what of the engine's outcome she left untold, said as the floor
     if ask:
         advise(kit_agenda.check_ask_spoken, speech['segments'], ask)
     elif _engine_echo(body):
@@ -7349,26 +7403,34 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
     elif (body['kind'] in EVENT_AFTER_PERFORMANCE_KINDS or body.get('rewind')) and not _entering(source, body):
         # The room reacts while the player is still there; then they are gone. The departure
         # line never follows Kit's closing remark (watchroom T6): it goes before her handoff.
-        lines = without_engine_sentences(spoken, body['public_event']).split('\n')
-        handoff = 0
-        while handoff < len(lines) and lines[len(lines) - 1 - handoff].startswith('Kit: '):
-            handoff += 1
-        lines.insert(len(lines) - handoff, f"Narrator: {body['public_event']}")
-        spoken = '\n'.join(lines)
+        floor = untold_sentences(spoken, body['public_event'])
+        if floor:
+            lines = without_engine_sentences(spoken, floor).split('\n')
+            handoff = 0
+            while handoff < len(lines) and lines[len(lines) - 1 - handoff].startswith('Kit: '):
+                handoff += 1
+            lines.insert(len(lines) - handoff, f"Narrator: {floor}")
+            spoken = '\n'.join(lines)
+            engine_said.append(floor)
     elif body['kind'] == 'kit_ruling':
         # The engine decided nothing: its line ("How are you doing that...?") is a prompt for
         # Kit, not something the player hears over her (a purchased-book playtest: printed above
         # Kit's narration of the act the player had just described). Her narration is the turn.
         pass
     elif body['kind'] not in ('social', 'opening', 'feature_act'):
-        rest = without_engine_sentences(spoken, body['public_event'])
-        spoken = f"Narrator: {body['public_event']}" + (f"\n{rest}" if rest else '')
+        floor = untold_sentences(spoken, body['public_event'])
+        if floor:
+            rest = without_engine_sentences(spoken, floor)
+            spoken = f"Narrator: {floor}" + (f"\n{rest}" if rest else '')
+            engine_said.append(floor)
     declared = body.get('declared')
     if declared and declared.get('public'):
         # Kit performed the attempt; the engine's outcome of her declared act follows it, and
         # a fight it starts ends the turn on the roll call ("Roll initiative.").
-        before = without_engine_sentences(spoken, declared['public'])
-        spoken = (f"{before}\n" if before else '') + f"Narrator: {declared['public']}"
+        floor = untold_sentences(spoken, declared['public'])
+        if floor:
+            spoken = floor_before_call(without_engine_sentences(spoken, floor), floor, declared['public'])
+            engine_said.append(floor)
         public_event = f"{public_event} {declared['public']}".strip()
     record = {'player_input': body['action'], 'public_event': public_event,
               'trace': plan, 'spoken': spoken, 'performance_variant': performance_variant}
@@ -7376,6 +7438,8 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
               for segment in speech['segments'] if segment['speaker'] == 'Kit']
     if asides:
         record['kit_reacts_to'] = asides
+    if engine_said:
+        record['engine_said'] = engine_said
     if degraded and warnings:
         record.update(degraded=True, soft_warnings=warnings)
     if notes:
