@@ -1,0 +1,34 @@
+{
+ "book": {"start": "book-1", "situation": "A miller lies to strangers about river goblins to get his daughter back from the smugglers he rents to."},
+ "locations": {
+  "book-1": {"name": "1. Mill Yard",
+   "connections": [
+    {"to": "book-2", "src": "The mill door opens into the grinding floor (area 2)."},
+    {"to": "book-3", "src": "A muddy footpath runs down the bank to the wheel pit (area 3)."}],
+   "scene": {"hooks": [{"by": "aldous", "text": "He begs any armed stranger to bring his daughter back and offers all the coin he has."}]}}
+ },
+ "people": {
+  "aldous": {"name": "Aldous Fenn", "kind": "npc", "location": "book-1",
+   "presence": "This is Aldous Fenn (commoner, see SRD), the miller.",
+   "stats": null,
+   "wants": "His daughter back without the reeve ever learning of his bargain.",
+   "goal_now": "send strangers after river goblins at the wheel pit",
+   "attitude": "friendly", "knows": ["oiled_key"],
+   "moves": {"goblin_story": {"does": "Insists river goblins took Wren and points to the wheel pit.", "trigger": "stall"}}}
+ },
+ "clues": {
+  "oiled_key": {"truth": "notices that the key gleams with fresh oil",
+   "learned_text": "The iron key at the miller's belt shines with fresh oil, not rust.",
+   "found_at": [{"location": "book-1", "how": "search", "skills": ["perception"],
+     "dc": {"value": 12, "src": "A character who succeeds on a DC 12 Wisdom (Perception) check notices that the key gleams with fresh oil."}}]}
+ },
+ "clocks": {
+  "water": {"segments": 3, "when_full": "the culvert is flooded to the roof"},
+  "crates": {"segments": 4, "when_full": "puts Wren aboard and casts off downstream"}
+ },
+ "endings": [
+  {"id": "wren_home", "kind": "success", "when": {"judged": "Wren Fenn is in the mill yard (area 1)"}, "text": "The adventure ends when Wren Fenn is brought back to the mill yard (area 1)."},
+  {"id": "boat_gone", "kind": "failure", "when": {"clock_full": "crates"}, "text": "It also ends, badly, if Corva"}
+ ],
+ "unresolved": ["Aldous uses SRD commoner stats; the book gives no block."]
+}
