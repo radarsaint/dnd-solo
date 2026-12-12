@@ -15,7 +15,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 from runtime import kit_adventure, kit_claims, kit_lifecycle, kit_module_map, kit_rooms, kit_skim, kit_situation
-from runtime.state_context import Runtime
+from runtime.state_context import InvalidChange, Runtime
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / 'tests' / 'fixtures' / 'module_map'
@@ -556,12 +556,17 @@ class ArrivingInALocation(Book):
                     self.runtime = None
                 bridge = self._bridge(fresh=True)
                 packet = bridge.prepare('I go to the mill yard.', one_pass=True)
-                result = bridge.complete(packet['turn_id'], {'decision': {}, 'performance': {'segments': [
-                    {'speaker': 'Narrator', 'text': line}]}})
+                output = {'decision': {}, 'performance': {'segments': [{'speaker': 'Narrator', 'text': line}]}}
+                if leaks:
+                    with self.assertRaises(InvalidChange):
+                        bridge.complete(packet['turn_id'], output)  # one retry, naming her words
+                result = bridge.complete(packet['turn_id'], output)
                 spoken = self.runtime.recent_kit_turns(limit=1)[0]['spoken']
                 if leaks:
                     self.assertEqual(result.get('rejection_kinds'), ['secrecy'], result.get('last_rejection'))
+                    self.assertTrue(result.get('said_less'), result)
                     self.assertNotIn('false bottom', spoken)
+                    self.assertIn('plank bridge', spoken)
                 else:
                     self.assertFalse(result.get('rejection_kinds'), result.get('last_rejection'))
                     self.assertIn('mastiff', spoken)

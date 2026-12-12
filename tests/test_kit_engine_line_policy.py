@@ -6,8 +6,10 @@ turn echoed the question and never answered it).
   (runtime/kit_decision.py): it commits with notes. A narration that fails on mechanics or shape
   (rules no procedure backs, an unknown speaker) keeps ONE retry; the engine line commits on the
   second failure.
-- A secrecy failure (hidden information leaked) or an agency failure (acting for the player)
-  commits the engine line at once.
+- A secrecy failure (hidden information) or an agency failure (acting for the player) keeps one
+  retry too, and the rejection names the words (Brendon, 2026-12-12). The rejected narration never
+  reached the player: a DM who almost let something slip catches themselves and says it again.
+  Book A: the miller was asked, "They speak to the room." committed at once, Aldous never answered.
 - Every validator is classified (kit_agent.VALIDATOR_KINDS); the PR body lists them.
 - The room opening and table talk get a real fallback, built from public state only.
 
@@ -90,25 +92,57 @@ class StyleKeepsOneRetry(BridgeCase):
         self.assertIn('Undeclared procedure', result['last_rejection'])
         self.assertEqual(result['rejected_attempts'], 2)
 
-    def test_secrecy_commits_the_engine_line_at_once(self):
+    def test_secrecy_is_retried_once_naming_the_words(self):
         self.staged('I take a seat.', 'secret')
+        with self.assertRaises(PerformanceRejected) as caught:
+            self.bridge.finish('secret', LEAKY)
+        self.assertIn('private fact', str(caught.exception))
+        self.assertIn('your words: "doppelganger"', str(caught.exception))
+        self.assertIsNone(self.runtime.latest_kit_turn_id(), 'nothing committed: one retry')
         result = self.bridge.finish('secret', LEAKY)
-        self.assertTrue(result['engine_line'])
-        self.assertEqual(result['rejected_attempts'], 1)
-        self.assertIn('private fact', result['last_rejection'])
+        # One voice: her line stands without the sentence that slips; no engine stand-in.
+        self.assertTrue(result['said_less'], result)
+        self.assertFalse(result.get('engine_line'))
+        self.assertEqual((result['cut_sentences'], result['rejected_attempts']), (1, 2))
         self.assertNotIn('doppelganger', result['spoken'].casefold())
+        self.assertIn('Dealer: Sit.', result['spoken'])
 
-    def test_agency_commits_the_engine_line_at_once(self):
+    def test_a_secrecy_retry_said_again_without_the_words_commits_hers(self):
+        self.staged('I take a seat.', 'fixed')
+        with self.assertRaises(PerformanceRejected):
+            self.bridge.finish('fixed', LEAKY)
+        result = self.bridge.finish('fixed', {'segments': [{'speaker': 'Narrator', 'text': 'The dealer smiles.'},
+                                                          {'speaker': 'Dealer', 'text': 'Sit.'}]})
+        self.assertFalse(result.get('engine_line'), result)
+        self.assertIn('The dealer smiles.', result['spoken'])
+
+    def test_agency_is_retried_once_naming_the_words(self):
         self.staged('I take a seat.', 'pushy')
+        with self.assertRaises(PerformanceRejected) as caught:
+            self.bridge.finish('pushy', PUSHY)
+        self.assertIn('Player agency', str(caught.exception))
+        self.assertIn('("you decide', str(caught.exception).casefold())
         result = self.bridge.finish('pushy', PUSHY)
-        self.assertTrue(result['engine_line'])
+        self.assertTrue(result['said_less'], result)
         self.assertIn('Player agency', result['last_rejection'])
+        self.assertNotIn('you decide', result['spoken'].casefold())
 
     def test_a_style_miss_then_a_secrecy_failure_commits(self):
         self.staged(NIK_GREETING, 'mixed', reply_to='Whats going on here?')
         with self.assertRaises(PerformanceRejected):
             self.bridge.finish('mixed', RULES_MISS)
-        self.assertTrue(self.bridge.finish('mixed', LEAKY)['engine_line'])
+        result = self.bridge.finish('mixed', LEAKY)
+        self.assertTrue(result['said_less'], result)
+        self.assertNotIn('doppelganger', result['spoken'].casefold())
+
+    def test_nothing_of_hers_left_is_still_the_engine_floor(self):
+        self.staged('I take a seat.', 'bare')
+        alone = {'segments': [{'speaker': 'Narrator', 'text': 'The doppelganger smiles.'}]}
+        with self.assertRaises(PerformanceRejected):
+            self.bridge.finish('bare', alone)
+        result = self.bridge.finish('bare', alone)
+        self.assertTrue(result['engine_line'])  # a known gap in the one-voice family
+        self.assertNotIn('doppelganger', result['spoken'].casefold())
 
     def test_the_api_turn_retries_a_style_miss(self):
         class Broken(RecordingModel):
@@ -286,15 +320,22 @@ class ReviewAt79196b5(unittest.TestCase):
 
 
 class SecrecyBeforeStyle(BridgeCase):
-    def test_a_leak_in_a_malformed_narration_commits_at_once(self):
+    def test_a_leak_in_a_malformed_narration_is_named_as_a_leak(self):
         self.staged('I take a seat.', 'mixed')
-        result = self.bridge.finish('mixed', {'segments': [{'speaker': 'Nobody', 'text': 'The doppelganger smiles.'}]})
+        leak = {'segments': [{'speaker': 'Nobody', 'text': 'The doppelganger smiles.'}]}
+        with self.assertRaises(PerformanceRejected) as caught:
+            self.bridge.finish('mixed', leak)
+        self.assertIn('private fact', str(caught.exception))
+        result = self.bridge.finish('mixed', leak)
         self.assertTrue(result['engine_line'])
         self.assertIn('secrecy', result['rejection_kinds'])
 
-    def test_acting_for_the_player_in_a_narration_missing_its_move_commits_at_once(self):
+    def test_acting_for_the_player_in_a_narration_missing_its_move_is_named_as_agency(self):
         self.staged('I take a seat.', 'pushy')
-        result = self.bridge.finish('pushy', {'segments': [{'speaker': 'Narrator',
-                                                            'text': 'You decide to sit down at the table.'}]})
+        pushy = {'segments': [{'speaker': 'Narrator', 'text': 'You decide to sit down at the table.'}]}
+        with self.assertRaises(PerformanceRejected) as caught:
+            self.bridge.finish('pushy', pushy)
+        self.assertIn('Player agency', str(caught.exception))
+        result = self.bridge.finish('pushy', pushy)
         self.assertTrue(result['engine_line'])
         self.assertIn('agency', result['rejection_kinds'])
