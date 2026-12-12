@@ -229,7 +229,7 @@ class SecretWays(Book):
         _, state = self.runtime.load()
         self.assertNotIn('way_4', state['known_exits'])
         events = kit_claims.learned_events(self.runtime.source(), state, 'trapdoor_to_cellar', 'test')
-        self.assertEqual([e['type'] for e in events], ['claim_learned', 'reveal_exit'])
+        self.assertEqual([e['type'] for e in events], ['secret_revealed'])  # the one reveal (kit_secrets)
         state = self.commit(*events)
         self.assertIn('way_4', state['known_exits'])
         self.commit(ev('move', exit='way_4'))
@@ -248,7 +248,9 @@ class SecretWays(Book):
         self.play('2')
         _, state = self.runtime.load()
         events = kit_claims.learned_events(self.runtime.source(), state, 'abbey_grain_in_cart', 'test')
-        self.assertEqual([e['type'] for e in events], ['claim_learned'])
+        self.assertEqual([e['type'] for e in events], ['secret_revealed'])
+        before = list(state['known_exits'])
+        self.assertEqual(self.commit(*events)['known_exits'], before)
 
 
 class ToldTruths(Book):
@@ -263,11 +265,15 @@ class ToldTruths(Book):
         source, (_, state) = self.runtime.source(), self.runtime.load()
         packet = kit_claims.claims_here(source, state, None)
         told = kit_claims.said_events(self.items('brannoc_vey', 'truth'), 'turn', packet, state, source)
-        self.assertEqual([e['type'] for e in told], ['claim_said', 'claim_learned', 'reveal_fact'])
+        self.assertEqual([e['type'] for e in told], ['claim_said', 'secret_revealed'])
+        self.assertEqual((told[1]['cause'], told[1]['by']), ('told', 'brannoc_vey'))
         lied = kit_claims.said_events(self.items('brannoc_vey', 'lie'), 'turn', packet, state, source)
         self.assertEqual([e['type'] for e in lied], ['claim_said'])
         state = self.commit(*told)
         self.assertIn('sister_pays_brannoc', state['claims']['learned'])
+        fact = source['claims']['sister_pays_brannoc'].get('fact')
+        if fact and source['facts'][fact]['area'] == state['area']:
+            self.assertIn(fact, state['known_facts'])  # its fact here is revealed with it
 
     def test_someone_who_only_guesses_teaches_nothing(self):
         self.play('2')

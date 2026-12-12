@@ -344,7 +344,10 @@ ROLL_CALL_SCHEMA = {'type': 'object', 'additionalProperties': False, 'properties
     # Optional: how the check lands, in Kit's own words, one line each. The roll settles in one
     # light commit next turn and the player hears Kit's line for the result, not an engine line.
     'outcomes': {'type': 'object', 'additionalProperties': False,
-                 'properties': {'pass': _LINE, 'fail': _LINE}, 'required': ['pass', 'fail']}},
+                 'properties': {'pass': _LINE, 'fail': _LINE}, 'required': ['pass', 'fail']},
+    # Optional: the Module Map secret this roll is for (runtime/kit_secrets.py). A pass reveals it
+    # through the one reveal: it is learned book-wide and opens what it opens.
+    'secret': _LINE},
     'required': ['skill', 'mode', 'cause', 'target']}
 # Copyable forms. No DC: the player never sees one, and a repaired call does not invent one.
 ROLL_CALL_FORM = (
@@ -353,7 +356,7 @@ ROLL_CALL_FORM = (
     '"target": "none"}. For advantage or disadvantage, name a cause that is true now: '
     '{"skill": "perception", "mode": "advantage", "cause": {"kind": "item", "ref": "the shield", "roots": ["held"]}, '
     '"target": "none"}.')
-_ROLL_KEYS = ('skill', 'mode', 'cause', 'target', 'dc', 'outcomes')
+_ROLL_KEYS = ('skill', 'mode', 'cause', 'target', 'dc', 'outcomes', 'secret')
 _NORMAL_CAUSE = {'kind': 'position', 'ref': 'none', 'roots': ['scene']}
 
 
@@ -397,7 +400,7 @@ def check_roll_call(call, source, state, action=''):
 
 def _check_roll_call(call, source, state, action=''):
     from . import pc_sheet
-    require(isinstance(call, dict) and set(call) - {'target', 'dc', 'outcomes'} == {'skill', 'mode', 'cause'} and
+    require(isinstance(call, dict) and set(call) - {'target', 'dc', 'outcomes', 'secret'} == {'skill', 'mode', 'cause'} and
             ('dc' not in call or (type(call['dc']) is int and 1 <= call['dc'] <= 30)) and
             call['mode'] in ROLL_MODES, 'roll_call needs skill, mode, cause, target')
     outcomes = call.get('outcomes')
@@ -472,7 +475,8 @@ def pending_check_event(call, turn_id):
     if skill is None:
         return None
     check = {'skill': skill, 'ability': pc_sheet.SKILLS[skill], 'target': call.get('target') or 'none',
-             'called_turn': turn_id, **({'dc': call['dc']} if type(call.get('dc')) is int else {})}
+             'called_turn': turn_id, **({'dc': call['dc']} if type(call.get('dc')) is int else {}),
+             **({'secret': call['secret']} if isinstance(call.get('secret'), str) else {})}
     return {'type': 'pending_check', 'check': check, 'evidence': f'Kit called for {skill} on turn {turn_id}.'}
 
 

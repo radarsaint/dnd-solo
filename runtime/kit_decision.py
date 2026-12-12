@@ -203,6 +203,18 @@ def fill(plan, kind, action, ooc, candidates, source=None, state=None, performan
                 notes.add(f'roll_call.target {target!r} is not someone or something here; the roll stands '
                           'with no target.')
                 call['target'] = 'none'
+        secret = call.get('secret')
+        if secret is not None and roll_source is not None and roll_state is not None:
+            from . import kit_agenda, kit_secrets
+            route = kit_secrets.check_route(secret, kit_agenda.called_skill(call.get('skill')),
+                                            roll_source, roll_state) if isinstance(secret, str) else None
+            if route is None:
+                notes.add('roll_call.secret: ' + (kit_secrets.refusal(secret, roll_source, roll_state)
+                                                  if isinstance(secret, str) else 'not a secret id') +
+                          ' The roll stands with no secret.')
+                call.pop('secret')
+            elif 'dc' not in call and route.get('dc'):
+                call['dc'] = route['dc']  # the book's number for this secret
     pc_state = plan.get('pc_state')
     if isinstance(pc_state, dict):
         from . import pc_sheet
@@ -411,8 +423,8 @@ HOST_SCHEMA = (
     'note: one private line (<=200 chars). '
     'focus_actor: id of who carries the turn, or "none" (default: the first one here who speaks). '
     'roll_call: {"skill", "target"?: id or "none", "mode"?: normal|advantage|disadvantage, "cause"?: '
-    '{"kind": item|spell|condition|feature|position, "ref"}, "dc"?: the book\'s DC, "outcomes": '
-    '{"pass", "fail"}: your line for each result}. '
+    '{"kind": item|spell|condition|feature|position, "ref"}, "dc"?: the book\'s DC, "secret"?: an '
+    'earnable secret id a pass reveals, "outcomes": {"pass", "fail"}: your line for each result}. '
     'ask_player: {"question"} (rare: the answer changes the outcome). '
     'risk_confirm: {"fact", "action"} (before a risky act). '
     'player_move: {"kind": look|talk|recall|move|use|fight|rest|ask_dm, "target"?, "stance"?: '

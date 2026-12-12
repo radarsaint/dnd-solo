@@ -96,6 +96,15 @@ offered only when a save already chose it. New preparation work belongs in the M
 
 A waiting turn stays current when other input arrives; nothing the player said is silently dropped.
 
+**Secrets.** On a Module Map game every clue is one secret record, the same in every room
+(`kit_secrets`, built at projection). One gate says whether it is sealed, earnable from here (a
+check where it is found, a present NPC who knows it) or earned, and Kit's packet carries that table
+every turn (`secrets`). There is one reveal: a `secret_revealed` event. Its reducer records the
+secret book-wide, opens every way it opens in this room from wherever the PC stands, and reveals its
+fact here; arriving in another room opens that room's ways too. Every route produces it: Kit's
+`roll_call.secret` (a passed roll reveals it and the player hears its `player_text` after Kit's pass
+line), the engine's own check, and a truth told by someone who knows it.
+
 ## 5. Who owns what
 
 | Kit (the model) | The engine (the Python) |
@@ -118,7 +127,8 @@ Turn and contract: `kit_agent` (bridge, prepare/complete, the RoomAdjudicator), 
 `kit_with_party`, `kit_world_response`, `kit_manifest` (packets), `kit_router`.
 
 World and memory: `state_context` (SQLite state, events, pending turns, public history),
-`kit_rooms` (rooms, arrival, movement), `kit_module_map`, `kit_claims` (who knows what),
+`kit_rooms` (rooms, arrival, movement), `kit_module_map`, `kit_secrets` (secret records, the gate,
+the one reveal), `kit_claims` (who knows what),
 `kit_agenda` (NPC wants that move), `kit_attitude`, `kit_threads`, `kit_plan`, `kit_canon`.
 Crossing into another room file (`kit_rooms.carry_intentions`), Kit's open threads go on unless
 they name a secret of the room left, and her plan beats go on when their owner and roots stand in
@@ -153,6 +163,13 @@ These are known. Each is a reason to change the code, not the model.
 - **Whole-adventure play is not yet accepted** (issue #28): a purchased starter now plays from the
   opening through its first lair entrance; deeper rooms, truthful endings, cross-room NPC movement
   beyond travellers, and saves that carry travellers remain open.
+- **Secrets are half unified** (SECRETS-DESIGN). The record, gate, status table and one reveal
+  exist for Map clues. Still separate: the leak checks are word guards over every hidden phrase,
+  not only sealed secrets; player-facing engine lines are not built from one player view; a
+  "perceivable" Map clue still counts as learned before it is delivered (`kit_claims.pc_band`); Kit
+  cannot yet reveal by declaring an id outside a roll, and `record` takes no ids; NPC knowers are
+  not updated when they overhear; load-time checks do not prove every gate can open. Rooms with no
+  Map keep the older claim path.
 - **Map prep from tutorial asides.** Read-aloud boxes that contain rules teaching can become known
   facts; this is a prep-time reading call for Kit, not a filter.
 

@@ -150,7 +150,9 @@ def combat_view(state):
 # quiet DC adjustment for creative use of the scene (Brendon: about -2) with its reason. Not
 # applied anywhere yet.
 PENDING_CHECK_OPTIONAL = {'exit', 'dc_adjust', 'reason', 'threshold', 'held', 'dc', 'action', 'notice_trigger', 'asked',
-                          'open_ask', 'check_trigger'}
+                          'open_ask', 'check_trigger', 'secret'}
+# ``secret``: the Module Map secret Kit's roll is for (roll_call.secret, runtime/kit_secrets.py); a
+# pass reveals it.
 # ``check_trigger``: the room trigger whose moment the book asks a check before (runtime/kit_triggers.py
 # ``check``); the roll resolves against the book's DC, then the trigger fires either way.
 # ``action``: the act a check the engine itself called waits on (the act needs the PC's roll and
@@ -176,6 +178,8 @@ COMMIT_APPENDED_EVENTS = ('canon_entry', 'oracle_draw', 'claim_said', 'agenda_tu
                           # A truth told by someone who knows it is learned (E6), and a learned
                           # claim that reveals a way makes it known (E2): kit_claims.said_events.
                           'claim_learned', 'reveal_exit', 'reveal_fact',
+                          # A Module Map secret earned through its one reveal (kit_secrets).
+                          'secret_revealed',
                           # A Module Map ending that is Kit's call, declared in the decision.
                           'module_ending',
                           # Someone joins or leaves the party, declared in the decision.
@@ -1340,6 +1344,7 @@ class Runtime:
                                       ('exit' not in check or check['exit'] in (source.get('exits') or {})) and
                                       ('threshold' not in check or check['threshold'] in (source.get('exits') or {})) and
                                       ('dc' not in check or (type(check['dc']) is int and 1 <= check['dc'] <= 30)) and
+                                      ('secret' not in check or isinstance(check['secret'], str)) and
                                       ('dc_adjust' not in check or (type(check['dc_adjust']) is int and
                                                                     -5 <= check['dc_adjust'] <= 5)) and
                                       ('held' not in check or (isinstance(check['held'], dict) and
@@ -1467,6 +1472,9 @@ class Runtime:
                             all(isinstance(v, str) and 0 < len(v) <= 60 for v in event[key]),
                             f'pc_state {key} lists up to 12 names')
                     sheet[key] = list(event[key])
+        elif kind == 'secret_revealed':
+            from . import kit_secrets
+            kit_secrets.apply(source, state, event, require)
         elif kind == 'claim_learned':
             key = event.get('claim')
             require(key in (source.get('claims') or {}), 'Unknown claim')

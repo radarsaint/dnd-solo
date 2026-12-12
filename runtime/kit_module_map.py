@@ -627,7 +627,46 @@ class Projector:
                             for e in m['endings']],
                 'people': {pid: {'keys': self.keys(pid), 'location': m['people'][pid]['location'],
                                  'start': (m['people'][pid].get('attitude') or {}).get('start', 'indifferent')}
-                           for pid in sorted(named)}}
+                           for pid in sorted(named)},
+                'secrets': self.secrets_block()}
+
+    def secrets_block(self):
+        """Every clue of the book as one secret record (kit_secrets): what it is about, where it
+        can be found and by which skills, who can tell it, the way it opens, and whether an ending
+        needs it. The same table in every room, so a reveal anywhere is checked against one record."""
+        m = self.m
+        required = {key for e in m['endings'] for pool, key in condition_refs(e['when']) if pool == 'clues'}
+        out = {}
+        for cid, c in m['clues'].items():
+            record = {'about': c['about'], 'exposure': c['exposure'],
+                      'at': [dict({'location': f['location'], 'how': f['how'], 'skills': list(f['skills'])},
+                                  **({'dc': f['dc']['value']} if f.get('dc') else {}))
+                             for f in c.get('found_at') or ()],
+                      'told': sorted(k for pid in (c.get('known_by') or {}) if pid in m['people']
+                                     for k in self.keys(pid))}
+            if c.get('learned_text'):
+                record['player_text'] = c['learned_text']['text']
+            rc = c.get('reveals_connection')
+            if rc:
+                record['way'] = [rc['from'], rc['to']]
+            if cid in required:
+                record['required'] = True
+            out[cid] = record
+        return out
+
+    @staticmethod
+    def ways_here(m, loc, exits_to):
+        """{clue: [exit]}: this room's ways a clue opens, from either end. Learning the clue opens
+        them wherever the PC is when it is learned, and on every later arrival (kit_secrets)."""
+        out = {}
+        for cid, c in m['clues'].items():
+            rc = c.get('reveals_connection') or {}
+            if loc not in (rc.get('from'), rc.get('to')):
+                continue
+            other = rc['to'] if rc.get('from') == loc else rc.get('from')
+            if other in exits_to:
+                out[cid] = [exits_to[other]]
+        return out
 
     # -- the room ------------------------------------------------------------------------
     def project(self, loc, room, prov):
@@ -915,6 +954,9 @@ class Projector:
         room['_module_map'] = {'version': m['module_map_version'], 'location': loc, 'source_sha256': self.sha,
                                'added_facts': extra, 'dropped_actors': dropped, 'book': self.book_block(loc),
                                'read_aloud': self.read_aloud(loc)}
+        ways = self.ways_here(m, loc, exits_to)
+        if ways:
+            room['_module_map']['ways'] = ways
         return room
 
     def read_aloud(self, loc):
@@ -997,6 +1039,12 @@ def project(source, state):
             way = claims[key].get('reveals_exit')
             if way in (source.get('exits') or {}) and way not in known:
                 known.append(way)  # E2 across rooms: a way learned of elsewhere is known here
+    for key in book['learned']:
+        # A secret learned anywhere opens its ways here, whether or not this room holds its claim.
+        for way in (mm.get('ways') or {}).get(key) or ():
+            known = state.setdefault('known_exits', [])
+            if way in (source.get('exits') or {}) and way not in known:
+                known.append(way)
     threads = dict(state.get('open_threads') or {})
     threads.update(copy.deepcopy(book['threads']))
     if threads:
