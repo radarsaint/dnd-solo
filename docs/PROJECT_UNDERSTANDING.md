@@ -35,8 +35,21 @@ These outrank any older design document, including KRABS where they conflict.
 - **Asking is craft.** Kit's questions invite play and exploration, not only clarification.
 - **Arrival is contextual.** The PC lands inside a place or at its threshold according to the
   book's way in and Kit's words, never by one blanket rule.
-- **Kit tells the facts.** The player hears the player's version (what the PC perceives), never the
-  book's DM notes.
+- **Every piece of information is behind the DM screen or in front of it** (Brendon, 2026-12-12).
+  In front: what Kit says, what the player says and does, and what the player has earned or been
+  shown (their sheet, what they have learned, Kit's recap). Behind: everything else, including
+  every word the engine writes (its outcome sentences, its notes to Kit, `public_event` despite its
+  name). Nothing crosses except through Kit: she reads behind the screen and tells the player's
+  version (what the PC perceives), never the book's DM notes. The host is Kit, so it sits behind
+  the screen with her. Secrets, secret rolls and the engine's voice are all this one rule.
+  Behind the screen, the engine's words to Kit are one of two kinds (Brendon, 2026-12-12): **rules
+  she follows** (a roll's result, a hit and its damage, a trap firing, a book fact, what stays
+  hidden), which she may not contradict and which the floor may check; and **tools she generally
+  uses** (prepared lines, offers, suggested exits, knowledge answers, read-ahead notes, the voice
+  anchor), which she may take, change or ignore and which are never enforced. One piece can be both
+  (a read-aloud box: its facts are rules, its wording a tool; "Roll initiative": the roll is owed,
+  the call is hers). Kit must know how her tools work: each tool reaches her with what it is, when
+  it helps and what happens if she leaves it, in her packet or the play card.
 - **No book text in public.** Private adventures never appear in code, tests, commits, PRs or logs.
 - **Any input format.** A book may arrive as PDF, document or notes. Kit also creates; the BFDM
   corpus is the source of her craft.
@@ -100,9 +113,9 @@ offered only when a save already chose it. New preparation work belongs in the M
    who almost lets something slip catches themselves and says it again. If the retry still slips (a
    secret, the player's agency), her line stands without the sentences that slip (`said_less`), and
    her claims for that turn are dropped, since what was cut was never said. Then it commits atomically: events, Kit's turn,
-   public history. Acts Kit rules on (a watched feature, a declared go, a declared combat act) are recorded as `act_event` ("They act; what happens is Kit's call."); social bids stay `social_event`.
-5. **The player hears Kit, and only Kit.** One voice at the table: the engine never speaks to the
-   player. It tells Kit what happened and she tells the player. Only committed speech reaches the player. In fights the engine's
+   public history. Acts Kit rules on (a watched feature, a declared go, a declared combat act) are recorded as `act_event` ("They act; what happens is Kit's call."); social bids stay `social_event`. Both are behind the screen.
+5. **The player hears Kit, and only Kit.** The engine's words are behind the screen: it never
+   speaks to the player. It tells Kit what happened and she tells the player. Only committed speech reaches the player. In fights the engine's
    Narrator line is the dice tray; Kit may leave the numbers to it.
 
 A waiting turn stays current when other input arrives; nothing the player said is silently dropped.
@@ -196,7 +209,7 @@ These are known. Each is a reason to change the code, not the model.
   player-facing engine lines are not built from one player view; NPCs do not learn what they
   overhear; load-time checks do not prove every gate can open. Rooms with no Map keep the older
   claim path.
-- **The engine still speaks in places (one voice at the table).** When nothing of Kit's line
+- **The engine's words still cross the screen in places.** When nothing of Kit's line
   survives a second slip, or the miss was mechanics, the engine's own sentence commits as the turn
   (`engine_line_record`). When the engine decides an outcome (a hit, a find, a declared act's
   result), Kit tells it; only the sentences her line leaves untold are still said in the engine's
