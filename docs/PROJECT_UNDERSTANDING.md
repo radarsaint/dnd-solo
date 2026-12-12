@@ -191,7 +191,10 @@ These are known. Each is a reason to change the code, not the model.
   claim path.
 - **The engine still speaks in places (one voice at the table).** When nothing of Kit's line
   survives a second slip, or the miss was mechanics, the engine's own sentence commits as the turn
-  (`engine_line_record`). Python also composes lines the player hears under Kit's name: knowledge
+  (`engine_line_record`). When the engine decides an outcome (a hit, a find, a declared act's
+  result), Kit tells it; only the sentences her line leaves untold are still said in the engine's
+  voice (`untold_sentences`), before her closing roll call if she made one, and the turn records them
+  as `engine_said` so playtests count how often that floor speaks. Python also composes lines the player hears under Kit's name: knowledge
   answers, prepared roll replies, initiative and "What is the roll for?" lines, table-talk handoffs,
   the opening fallback, and the "What do you do?" it appends. Git shows this as the most refixed area
   ("Look again, or speak to someone here", "They speak to the room.", "You go through the way to ...").
