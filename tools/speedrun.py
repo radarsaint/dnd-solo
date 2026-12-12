@@ -614,6 +614,35 @@ def runtime_ending(state):
                 reason='the runtime ended on %s (%s), as the key expects' % (module.get('ending'), module.get('kind')))
 
 
+def secret_reveals(db):
+    """How each secret was earned in the run's ledger, by cause (runtime/kit_secrets.py): what the
+    engine earned (check, told, found) apart from the host's rulings (judged)."""
+    import sqlite3
+    out = {'by_cause': {}, 'judged': []}
+    if not db or not Path(db).is_file():
+        return out
+    try:
+        con = sqlite3.connect('file:%s?mode=ro' % Path(db).as_posix(), uri=True)
+        try:
+            rows = con.execute('SELECT body FROM ledger ORDER BY seq').fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return out
+    for (body,) in rows:
+        try:
+            event = json.loads(body)
+        except ValueError:
+            continue
+        if event.get('type') != 'secret_revealed':
+            continue
+        cause = event.get('cause') or 'unknown'
+        out['by_cause'][cause] = out['by_cause'].get(cause, 0) + 1
+        if cause == 'judged':
+            out['judged'].append({'secret': event.get('secret'), 'why': event.get('why')})
+    return out
+
+
 def summarize(state, ending=None):
     records = state['records']
     key_records = [r for r in records if not r.get('roll')]
@@ -658,6 +687,10 @@ def summarize(state, ending=None):
         verdict = 'NOT FINISHED: script complete, but %s' % ending.get('reason')
     else:
         verdict = 'NOT FINISHED: %d of %d steps recorded' % (len(key_records), total)
+    secrets = secret_reveals(state.get('db'))
+    if secrets['judged']:
+        # The host's rulings are allowed, and never read as engine progress.
+        verdict += '; %d judged reveal(s)' % len(secrets['judged'])
     return {
         'verdict': verdict, 'run_dir': state['run_dir'], 'source': state['source'], 'mode': state['mode'],
         'sheet': state['sheet'], 'key': state['key']['path'], 'key_ending': state['key'].get('ending'),
@@ -672,6 +705,7 @@ def summarize(state, ending=None):
         'turn_cap_s': state['caps']['turn_s'],
         'failures_total': failures, 'failures_by_kind': by_kind,
         'nudges_total': len(nudges), 'nudges_by_kind': nudge_kinds,
+        'secrets': secrets,
         'latency': latency,
         'rejections_total': sum(r.get('rejections') or 0 for r in records),
         'engine_lines': sum(1 for r in records if r.get('engine_line')),
@@ -713,6 +747,10 @@ def render_md(summary):
     out.append('- Failures: %d %s; nudges: %d %s' % (
         summary['failures_total'], json.dumps(summary['failures_by_kind']), summary['nudges_total'],
         json.dumps(summary['nudges_by_kind'])))
+    secrets = summary.get('secrets') or {}
+    out.append('- Secrets revealed by cause: %s%s' % (
+        json.dumps(secrets.get('by_cause') or {}),
+        ''.join('\n  - judged %s: %s' % (j['secret'], j['why']) for j in secrets.get('judged') or ())))
     out.append('- Rejections: %d; engine fallback lines: %d; silent turns: %d' % (
         summary['rejections_total'], summary['engine_lines'], summary['silent_turns']))
     if summary['key_ending'] is not None:

@@ -426,6 +426,8 @@ HOST_SCHEMA = (
     '{"kind": item|spell|condition|feature|position, "ref"}, "dc"?: the book\'s DC, "secret"?: an '
     'earnable secret id a pass reveals, "outcomes": {"pass", "fail"}: your line for each result}. '
     'ask_player: {"question"} (rare: the answer changes the outcome). '
+    'reveals: [{"secret", "how": found|told|judged, "by"? (told), "why"? (judged)}]: a secret the PC '
+    'earns this turn (see secrets). '
     'risk_confirm: {"fact", "action"} (before a risky act). '
     'player_move: {"kind": look|talk|recall|move|use|fight|rest|ask_dm, "target"?, "stance"?: '
     'hold|advance|withdraw}. '

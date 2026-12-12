@@ -17,13 +17,29 @@ Rooms with no Module Map keep the older claim path (kit_claims.learned_events).
 """
 
 SEALED, EARNABLE, EARNED = 'sealed', 'earnable', 'earned'
-CAUSES = ('check', 'told', 'found')
+# check: a roll passed (Kit's roll_call.secret, the engine's own check). told: someone present who
+# knows it said it. found: a perceivable secret delivered where it is (Kit said it, or declared it).
+# judged: the host's ruling, with its why, for a secret in scope that no route opens (Brendon:
+# the host has room to decide, and is prompted when play stalls). Always tagged in the ledger and
+# counted apart from what the engine earned, so a ruling never reads as engine progress.
+CAUSES = ('check', 'told', 'found', 'judged')
+DECLARABLE = ('found', 'told', 'judged')  # what decision.reveals and record may claim; a roll is the dice's
+STALL_TURNS = 4  # turns in this room with a needed secret still unearned before the packet says so
+STALL_RULE = ('The player may be stuck: the secrets in stalled are needed for an ending and still unearned '
+              'after {turns} turns here. Your call: show a fingerprint, let a route open in the fiction, '
+              'or rule it found with decision.reveals [{{"secret", "how": "judged", "why"}}]. A judged '
+              'reveal is recorded as your ruling.')
 
 RULE = ('secrets: the book\'s secrets in scope here. sealed: no way to it is open from here; say nothing '
         'that gives it away. earnable: a route is open (routes); when the PC earns it, it is theirs. '
         'earned: the PC knows it; say it freely. To let a roll find one, name it in roll_call.secret: a '
         'pass reveals it, opens what it opens, and the player hears its player_text after your pass line. '
-        'A truth told by someone who knows it (claims, stance truth) reveals it the same way. '
+        'A truth told by someone who knows it (claims, stance truth) reveals it the same way. A notice '
+        'route means it is there to be seen: when you show it, declare decision.reveals '
+        '[{"secret", "how": "found"}] (or "told" with "by": who told it). A hidden secret is earned only '
+        'by a roll or a teller; a reveal from no open route is refused with the routes. fingerprint: '
+        'what may be seen of a secret before it is earned; always safe to show. When the fiction '
+        'earns a secret no route covers, you may rule it: "how": "judged" with a "why". '
         'elsewhere: the book\'s other unearned secrets, by id and about, so you can foreshadow them.')
 
 
@@ -59,6 +75,8 @@ def routes(record, source, state):
     out = []
     loc = location(source)
     for spot in record.get('at') or ():
+        if spot.get('location') == loc and record.get('exposure') == 'perceivable':
+            out.append({'route': 'notice'})  # there to be seen: delivered when shown
         if spot.get('location') == loc:
             route = {'route': 'passive' if spot.get('how') == 'passive' else 'check',
                      'skills': list(spot.get('skills') or ())}
@@ -76,7 +94,7 @@ def status(secret_id, source, state):
     record = table(source).get(secret_id)
     if record is None:
         return SEALED
-    if secret_id in learned(state):
+    if secret_id in learned(state) or record.get('exposure') == 'public':
         return EARNED
     return EARNABLE if routes(record, source, state) else SEALED
 
@@ -103,12 +121,18 @@ def packet_view(source, state):
                 row['routes'] = routes(record, source, state)
             if record.get('player_text'):
                 row['player_text'] = record['player_text']
+            if state_of != EARNED and record.get('fingerprint'):
+                row['fingerprint'] = record['fingerprint']
             if record.get('required'):
                 row['required'] = True
             rows[sid] = row
         elif state_of != EARNED:
             elsewhere[sid] = record['about']
     view = {'rule': RULE, 'here': rows}
+    turns = sum((((state or {}).get('room') or {}).get('turns_in') or {}).values())
+    stuck = sorted(sid for sid, row in rows.items() if row.get('required') and row['status'] != EARNED)
+    if stuck and turns >= STALL_TURNS:
+        view['stalled'] = {'secrets': stuck, 'turns_here': turns, 'rule': STALL_RULE.format(turns=turns)}
     if elsewhere:
         view['elsewhere'] = elsewhere
     earned = sorted(sid for sid in learned(state) if sid in records and sid not in rows)
@@ -129,12 +153,23 @@ def check_route(secret_id, skill, source, state):
 
 
 def refusal(secret_id, source, state):
-    """Why ``secret_id`` cannot be revealed from here, naming the routes that are open."""
+    """Why ``secret_id`` cannot be revealed that way from here, naming the routes open here (or,
+    when none is, every route the book gives it)."""
     record = table(source).get(secret_id)
     if record is None:
         return f'{secret_id!r} is not one of the book\'s secrets.'
     if secret_id in learned(state):
         return f'{secret_id} is already earned.'
+    here = []
+    for route in routes(record, source, state):
+        if route['route'] == 'told':
+            here.append('told by ' + ' or '.join(route['by']))
+        elif route['route'] == 'notice':
+            here.append('found: it is there to be seen')
+        else:
+            here.append('a roll: ' + '/'.join(route['skills']))
+    if here:
+        return f'{secret_id} cannot be revealed that way; open routes here: {"; ".join(here)}.'
     spots = ', '.join('%s at %s' % ('/'.join(s.get('skills') or ()), s.get('location'))
                       for s in record.get('at') or ())
     tellers = ', '.join(record.get('told') or ())
@@ -142,7 +177,7 @@ def refusal(secret_id, source, state):
     return f'{secret_id} is sealed from here' + (f' (routes: {ways}).' if ways else '.')
 
 
-def reveal_events(source, state, secret_id, cause, evidence, by=None, skill=None):
+def reveal_events(source, state, secret_id, cause, evidence, by=None, skill=None, why=None):
     """The one reveal: [secret_revealed] when the cause matches an open route, [] when the PC
     already knows it. Raises ValueError with the open routes otherwise; nothing is committed."""
     if cause not in CAUSES:
@@ -157,14 +192,18 @@ def reveal_events(source, state, secret_id, cause, evidence, by=None, skill=None
         ok = any(r['route'] == 'told' and by in r['by'] for r in open_routes)
     elif cause == 'check':
         ok = check_route(secret_id, skill, source, state) is not None
-    else:  # found: in plain sight here (a perceivable clue delivered by the engine)
-        ok = any(r['route'] in ('check', 'passive') for r in open_routes)
+    elif cause == 'judged':
+        ok = in_scope(secret_id, record, source, state)  # the host's ruling, on what is here
+    else:  # found: a perceivable secret shown where it is. Never a hidden one: that needs a roll.
+        ok = any(r['route'] == 'notice' for r in open_routes)
     if not ok:
         raise ValueError(refusal(secret_id, source, state))
     event = {'type': 'secret_revealed', 'secret': secret_id, 'cause': cause, 'learners': ['pc'],
              'evidence': evidence}
     if by:
         event['by'] = by
+    if cause == 'judged':
+        event['why'] = why
     return [event]
 
 
@@ -176,6 +215,8 @@ def apply(source, state, event, require):
     records = table(source)
     require(secret_id in records, 'Unknown secret')
     require(event.get('cause') in CAUSES, 'secret_revealed needs a known cause')
+    require(event['cause'] != 'judged' or (isinstance(event.get('why'), str) and event['why'].strip()),
+            'a judged reveal records why')
     mm = source['_module_map']
     book = kit_module_map.book_state(state, mm)
     if secret_id not in book['learned']:
@@ -192,3 +233,36 @@ def apply(source, state, event, require):
     for way in (mm.get('ways') or {}).get(secret_id) or ():
         if way in (source.get('exits') or {}) and way not in state['known_exits']:
             state['known_exits'].append(way)
+
+
+def check_form(items):
+    """The shape of decision.reveals and record's secrets, without the gate (the gate is checked
+    against the state after the turn's own events). Raises ValueError."""
+    for item in items or ():
+        if not isinstance(item, dict) or not isinstance(item.get('secret'), str):
+            raise ValueError('each reveal is {"secret": id, "how": "found", "told" or "judged", '
+                             '"by"?: who told it, "why"?: the ruling\'s reason}')
+        how = item.get('how')
+        if how not in DECLARABLE:
+            raise ValueError(f'{item["secret"]}: how is "found", "told" or "judged"; a roll reveals '
+                             'through roll_call.secret')
+        if how == 'told' and not isinstance(item.get('by'), str):
+            raise ValueError(f'{item["secret"]}: a told reveal names "by", the one who told it')
+        if how == 'judged' and not (isinstance(item.get('why'), str) and len(item['why'].split()) >= 4):
+            raise ValueError(f'{item["secret"]}: a judged reveal says why, in a sentence: what in the '
+                             'fiction earned it')
+
+
+def declared_events(source, state, items, evidence):
+    """decision.reveals and record's secrets: [{secret, how: found|told|judged, by?, why?}], each
+    through the one reveal. Raises ValueError naming the secret and its open routes; then nothing
+    commits."""
+    check_form(items)
+    events, seen = [], set()
+    for item in items or ():
+        if item['secret'] in seen:
+            continue
+        seen.add(item['secret'])
+        events += reveal_events(source, state, item['secret'], item['how'], evidence, by=item.get('by'),
+                                why=item.get('why'))
+    return events

@@ -97,13 +97,24 @@ offered only when a save already chose it. New preparation work belongs in the M
 A waiting turn stays current when other input arrives; nothing the player said is silently dropped.
 
 **Secrets.** On a Module Map game every clue is one secret record, the same in every room
-(`kit_secrets`, built at projection). One gate says whether it is sealed, earnable from here (a
-check where it is found, a present NPC who knows it) or earned, and Kit's packet carries that table
-every turn (`secrets`). There is one reveal: a `secret_revealed` event. Its reducer records the
-secret book-wide, opens every way it opens in this room from wherever the PC stands, and reveals its
-fact here; arriving in another room opens that room's ways too. Every route produces it: Kit's
-`roll_call.secret` (a passed roll reveals it and the player hears its `player_text` after Kit's pass
-line), the engine's own check, and a truth told by someone who knows it.
+(`kit_secrets`, built at projection). One gate says whether it is sealed, earnable from here or
+earned: a roll where it is found, a present NPC who knows it, or, for a perceivable clue, simply
+being there to see it. Kit's packet carries that table every turn (`secrets`), with each unearned
+secret's fingerprint, what may be shown of it before it is earned. There is one reveal: a
+`secret_revealed` event with its cause. Its reducer records the secret book-wide, opens every way it
+opens in this room from wherever the PC stands, and reveals its fact here; arriving in another room
+opens that room's ways too. Every route produces it: Kit's `roll_call.secret` (a pass reveals it and
+the player hears its `player_text`), the engine's own check, a truth told by someone who knows it,
+the narrator showing a perceivable clue, Kit's `decision.reveals` (found, told, or judged with a
+why), and the host's `record` with `secrets`. A hidden secret is never merely "found": it takes a
+roll, a teller, or a ruling. A reveal no route allows is refused with the routes open here.
+
+**Judgment stays the host's.** The host may rule a secret earned (`judged`, with why) for anything in
+scope, and when a secret an ending needs is still unearned after several turns here, the packet says
+so plainly (`secrets.stalled`). Python names the stall; the host decides. Every judged reveal is
+tagged in the ledger, and speedrun reports count them apart from what the engine earned, so a ruling
+never reads as engine progress. While Candy C does not exist, the agent running a test stands in for
+that judgment.
 
 ## 5. Who owns what
 
@@ -163,13 +174,14 @@ These are known. Each is a reason to change the code, not the model.
 - **Whole-adventure play is not yet accepted** (issue #28): a purchased starter now plays from the
   opening through its first lair entrance; deeper rooms, truthful endings, cross-room NPC movement
   beyond travellers, and saves that carry travellers remain open.
-- **Secrets are half unified** (SECRETS-DESIGN). The record, gate, status table and one reveal
-  exist for Map clues. Still separate: the leak checks are word guards over every hidden phrase,
-  not only sealed secrets; player-facing engine lines are not built from one player view; a
-  "perceivable" Map clue still counts as learned before it is delivered (`kit_claims.pc_band`); Kit
-  cannot yet reveal by declaring an id outside a roll, and `record` takes no ids; NPC knowers are
-  not updated when they overhear; load-time checks do not prove every gate can open. Rooms with no
-  Map keep the older claim path.
+- **Secrets are not yet one view.** The record, gate, reveal and status table cover Map clues. Still
+  separate: the leak checks are word guards over every hidden phrase, not only sealed secrets;
+  player-facing engine lines are not built from one player view; NPCs do not learn what they
+  overhear; load-time checks do not prove every gate can open. Rooms with no Map keep the older
+  claim path.
+- **Judgment written as code.** `kit_claims.wink_tier` decides by formula how loudly Kit may hint
+  (Brendon's Sep 29 ruling). How to nudge is judgment, Candy C's to own; nothing new should build on
+  it.
 - **Map prep from tutorial asides.** Read-aloud boxes that contain rules teaching can become known
   facts; this is a prep-time reading call for Kit, not a filter.
 
