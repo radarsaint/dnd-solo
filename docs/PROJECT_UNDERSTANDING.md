@@ -79,7 +79,8 @@ offered only when a save already chose it. New preparation work belongs in the M
    `KitChatBridge._layer`): on the first packet of a session or after a resume, on the first packet
    in another room or area, on the first packet after a fight ends, and every tenth packet of a
    long scene in one place (`long_scene`; a tavern conversation). The reminder comes on a clock,
-   never on a guess at whether the host slipped. In compact mode the host
+   never on a guess at whether the host slipped. Every refresh carries her North Star (it is part
+   of the core) and the note points her to it first. In compact mode the host
    read the core at load (the `persona` command), so the session start skips it, but scene changes
    still bring it. `rehydrate` gives it back whenever the host has lost it. Every other packet
    carries a short anchor of Kit's voice (`voice_anchor`, her Voice Spec). So Kit at turn 200 is the

@@ -76,6 +76,9 @@ class Packets(Layers):
         with patch.object(self.bridge, '_scene_now', lambda room, delta: (['elsewhere', 'hall'], False)):
             moved, again = self.turns(2)
         self.assertEqual(moved['persona_refresh']['why'], 'new_room')
+        # Her North Star rides every scene refresh (Brendon, 2026-12-12), named in the note.
+        self.assertIn('## North Star', moved['persona_refresh']['personality_core'])
+        self.assertIn('North Star', moved['persona_refresh']['note'])
         self.assertEqual(moved['persona_refresh']['personality_core'],
                          personality_core_text(source=self.runtime.source()))
         self.assertNotIn('persona_refresh', again)

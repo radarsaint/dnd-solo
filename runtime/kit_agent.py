@@ -8052,8 +8052,8 @@ def window_voice_core():
     return (found.group(0) if found else text[:1200]).strip()
 
 
-PERSONA_REFRESH_NOTE = ("A new scene. This is Kit's whole personality again, the same text as at load. "
-                        "Read it before you narrate, and play this scene as her.")
+PERSONA_REFRESH_NOTE = ("A new scene, or a long one. This is Kit's whole personality again, the same text as "
+                        "at load. Read it before you narrate, her North Star first, and play this scene as her.")
 
 
 PERSONA_REFRESH_EVERY = 10  # packets in one scene before her whole personality comes again
