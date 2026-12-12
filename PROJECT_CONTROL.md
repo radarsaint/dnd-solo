@@ -56,8 +56,12 @@ not in the recovered bundle. Reconcile any later export without overwriting
 unpublished work.
 
 Version 1.0 requires all three synthetic books and the private benchmark's first
-level played start to finish with zero nudges, plus a mountable build. A fast but
-unsatisfying run does not meet the project's purpose.
+level played start to finish with zero hangs and zero leaks, plus a mountable
+build. A hang is the game unable to go on by its own moves, a turn over 90 s, or
+the host leaving play to answer (rereading the module, reading files, touching the
+database). Nudges to Kit's judgment are expected until her judgment layer exists;
+they are counted, not failures (docs/SPEEDRUN.md). A fast but unsatisfying run does
+not meet the project's purpose.
 
 ## Evidence and useful development proposals
 
