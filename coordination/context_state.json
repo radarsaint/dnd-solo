@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 127,
+  "state_revision": 128,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "64eb63abadb543df836af81d7b2c0583c4376731",
+    "last_semantic_commit": "e52924331fa51cd2d9331dd14925d60606ffe117",
     "last_reviewed_on": "2026-12-12"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "64eb63abadb543df836af81d7b2c0583c4376731",
+      "radarsaint/dnd-solo": "e52924331fa51cd2d9331dd14925d60606ffe117",
       "radarsaint/bfdm-corpus": "667a8d21616abb156e0cc78f1f572ac2a22debaa"
     },
     "context_inbox": {
@@ -25,9 +25,9 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-12",
-    "scope": "Triggered by dnd-solo PR #301 merge (Kit reads ahead: a Map change reaches the rooms, including the one the PC is in, merge commit cfe7c671c77be5ccc88a17a3c06a9a3ff01b2600). Live main advanced to brain commit 64eb63abadb543df836af81d7b2c0583c4376731. No new #115 comments beyond 6598407850. BFDM main unchanged.",
-    "result": "Accept #301: after accepted map-submit, kit_map_prep.refresh_rooms recompiles every room from the new Map; a game in progress reloads its current room in place via Runtime.reload_room (preserving known facts, exits, visited areas and actors) unless a prepared turn is waiting (then reload_skipped). Consistent with Project Brain section 3 update. No unresolved semantic contradiction from this pass. Remaining next work: Kit announces she is reading ahead when the player heads to an unmapped place.",
-    "resulting_brain_commit": "64eb63abadb543df836af81d7b2c0583c4376731",
+    "scope": "Triggered by dnd-solo PR #302 merge (Kit reads ahead: a move into a place she hasn't read waits while she reads it, merge commit 23ca2eba56b326ea465e841fea62a13a1e828ab5). Live main advanced to brain commit e52924331fa51cd2d9331dd14925d60606ffe117. No new #115 comments beyond 6598407850. BFDM main unchanged.",
+    "result": "Accept #302: when a declared move enters an unread Module Map place, complete returns stage read_ahead (committed false, decision kept) with table_line and map_command; the packet lists unread neighboring places. After map-submit the same turn_id commits into the mapped room. Unresolved, no-batch, and legacy non-Map books go through as before. Consistent with Project Brain section 4 update. No unresolved semantic contradiction from this pass.",
+    "resulting_brain_commit": "e52924331fa51cd2d9331dd14925d60606ffe117",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
