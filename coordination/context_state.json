@@ -2,7 +2,7 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 124,
+  "state_revision": 125,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
@@ -11,7 +11,7 @@
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "203b7eb820e836ac8ca5f3a49304c55cb0b47ecf",
+      "radarsaint/dnd-solo": "2defbfa535e70040e45ecb3a53e1a1fd32fe3b9b",
       "radarsaint/bfdm-corpus": "667a8d21616abb156e0cc78f1f572ac2a22debaa"
     },
     "context_inbox": {
@@ -25,8 +25,8 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-12",
-    "scope": "Triggered by dnd-solo PR #297 merge (The 1.0 bar is zero hangs and zero leaks, not zero nudges, merge commit 203b7eb820e836ac8ca5f3a49304c55cb0b47ecf). Live main 203b7eb820e836ac8ca5f3a49304c55cb0b47ecf. No new #115 comments beyond 6598407850. BFDM main unchanged.",
-    "result": "Accept #297: 1.0 bar is zero hangs and zero leaks; judgment nudges expected and counted while Candy C is absent (agent stands in). Already recorded in PROJECT_CONTROL.md and docs/SPEEDRUN.md. Consistent with Project Brain: judgment stays the host's; no Candy C yet. No brain correction required. No unresolved semantic contradiction from this pass.",
+    "scope": "Triggered by dnd-solo PR #298 merge (Kit says she is reading the book; she speaks in plain English, not to a crowd, merge commit c400f876f748e45c42cf829abf345d87d437abb7). Live main 2defbfa535e70040e45ecb3a53e1a1fd32fe3b9b. No new #115 comments beyond 6598407850. BFDM main unchanged.",
+    "result": "Accept #298: Kit's cold-prepare landing now states she is reading the book (plain English to the player). Consistent with Project Brain: Kit reads the book for the Module Map; voice principles already require plain speech. No brain correction required. No unresolved semantic contradiction from this pass.",
     "resulting_brain_commit": "37d145215e48799d980ef1fa94a122a5a51731c7",
     "reconciled_comment_id": 6598407850
   },
