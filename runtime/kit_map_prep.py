@@ -2121,6 +2121,39 @@ def left_out(mp, lid):
     return any(whole.search(str(note)) for note in mp.get('unresolved') or ())
 
 
+def _place_name(index, text, lid):
+    """A place as Kit says it at the table: 'the Loft' from '4. The Loft'."""
+    loc = (index.get('locations') or {}).get(lid) or {}
+    name = str(loc.get('name') or '').strip() or \
+        (_heading_label(text, loc['offset']) if isinstance(loc.get('offset'), int) else '') or lid
+    name = re.sub(r'^\s*[\w]{1,4}[.:)]\s+', '', name).strip() or name
+    return 'the ' + name[4:] if name.lower().startswith('the ') else name
+
+
+def read_ahead(db, lids):
+    """Kit reads ahead (Brendon, 2026-12-12). Of the book places ``lids``, the ones play can reach
+    that the Map does not cover yet, each with the batch that holds it and the command that reads
+    it: [{location, name, batch, map_command}]. Empty for a book with no Map plan (the legacy
+    opening), and for a place the host named in unresolved (left out on purpose)."""
+    lids = [lid for lid in dict.fromkeys(lids or ()) if lid]
+    if not lids or not (kit_adventure.folder_for(db) / PLAN_FILE).is_file():
+        return []
+    try:
+        plan, index, text = load_plan(db)
+        mp, _notes = build_map(db, plan, index)
+    except (MapError, OSError, ValueError, KeyError):
+        return []
+    out = []
+    for lid in lids:
+        if lid in mp['locations'] or left_out(mp, lid):
+            continue
+        bid = _batch_of_location(plan, index, lid)
+        out.append({'location': lid, 'name': _place_name(index, text, lid), 'batch': bid,
+                    'map_command': ('python3 -m runtime.kit_agent adventure map-plan --db %s --batch %s'
+                                    % (db, bid)) if bid else None})
+    return out
+
+
 def next_batch(plan, index, mp, done):
     """The opening, then what play reaches first: the start's neighbours, then outward from the
     start, then the rest in book order. Kit reads ahead (Brendon, 2026-12-12): an unmapped place

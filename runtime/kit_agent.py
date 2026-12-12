@@ -5787,6 +5787,9 @@ def prepare_inputs(runtime, revision, state, action, resolution, use_memory, one
                   kit_module_map.judged_view(source, post_event_state))
         if module:
             planning_input['module'] = module
+        ahead = read_ahead_view(source, post_event_state)
+        if ahead:
+            planning_input['read_ahead'] = ahead
         if not table_talk:
             # Private: the book's secrets as the engine holds them: sealed, earnable or earned,
             # with the routes open from here (kit_secrets). The same gate decides a reveal.
@@ -6582,6 +6585,71 @@ def arrival_preview(runtime, revision, events):
                                 inside=any(e.get('type') == 'move' and e.get('into') is True for e in events))
     except kit_rooms.RoomMountError:
         return None  # _check_onward refused the move at prepare; the commit refuses it again
+
+
+READ_AHEAD_LINE = 'Hang on, let me read ahead to {name}.'
+READ_AHEAD_STEPS = ('Say table_line to the player now, in your own voice. Run map_command, read the batch, '
+                    'submit its fragment (map-submit), then complete this same turn_id again with the same '
+                    'file. The move goes through into the place you just read. Do not prepare again.')
+
+
+class ReadAhead(InvalidChange):
+    """The PC is heading somewhere Kit has not read yet (Brendon, 2026-12-12). At the table a DM
+    says "Hang on, let me read ahead to the loft", reads it, and the move goes through. Nothing
+    commits; the turn waits, decision kept, until the place is mapped."""
+
+    def __init__(self, place):
+        self.place = place
+        super().__init__(f"Read ahead first: {place['name']} ({place['location']}) is not in the Module Map yet.")
+
+    def view(self, turn_id):
+        return {'stage': 'read_ahead', 'committed': False, 'turn_id': turn_id,
+                'table_line': READ_AHEAD_LINE.format(name=self.place['name']),
+                'read_ahead': self.place, 'map_command': self.place['map_command'],
+                'next_step': READ_AHEAD_STEPS}
+
+
+def unread_place(source, area):
+    """The book place an area of this room leads to when the Module Map does not cover it yet and
+    a batch can read it (kit_map_prep.read_ahead), else None. A place no batch holds goes through
+    as the index has it: never a hold the host cannot clear."""
+    link = ((source.get('areas') or {}).get(area) or {}).get('room_link') or {}
+    meta = link.get('adventure') if isinstance(link, dict) else None
+    if not isinstance(meta, dict) or not meta.get('db') or not meta.get('location'):
+        return None
+    from . import kit_map_prep
+    place = next(iter(kit_map_prep.read_ahead(meta['db'], [meta['location']])), None)
+    return place if place and place.get('batch') else None
+
+
+def read_ahead_view(source, state):
+    """Private: the places next to the PC that Kit has not read yet, so the host reads ahead
+    between turns (Brendon, 2026-12-12), or None."""
+    linked = [key for key, area in (source.get('areas') or {}).items() if (area or {}).get('room_link')]
+    if not linked or not source.get('_module_map'):
+        return None
+    metas = [((source['areas'][key].get('room_link') or {}).get('adventure') or {}) for key in linked]
+    metas = [m for m in metas if isinstance(m, dict) and m.get('db') and m.get('location')]
+    if not metas:
+        return None
+    from . import kit_map_prep
+    places = [p for p in kit_map_prep.read_ahead(metas[0]['db'], [m['location'] for m in metas]) if p.get('batch')]
+    if not places:
+        return None
+    return {'unread': [{k: p[k] for k in ('location', 'name', 'batch')} for p in places],
+            'map_command': places[0]['map_command'],
+            'rule': 'Places next to the PC you have not read yet. Read ahead between turns (map_command, '
+                    'map-submit) so a move there goes straight through.'}
+
+
+def read_ahead_needed(runtime, revision, events):
+    """The unread place this turn's events move the PC into (another room file), else None."""
+    source = runtime.source()
+    _, before = runtime.load()
+    after = runtime.preview_state(revision, events)
+    if after.get('area') == before.get('area'):
+        return None
+    return unread_place(source, after.get('area'))
 
 
 def leak_guards(source, arrival_guards=None):
@@ -9090,6 +9158,10 @@ class KitChatBridge:
                 output = {key: value for key, value in output.items() if key != 'manifest'}
             with self._question_allowance(turn_id):
                 result = self._complete(turn_id, output, degraded)
+        except ReadAhead as exc:
+            # Not a mistake: the turn waits while she reads ahead, then completes as sent.
+            self._attempt(turn_id, output, host_stamps, clock, 'read_ahead', str(exc))
+            return exc.view(turn_id)
         except InvalidChange as exc:
             self._attempt(turn_id, output, host_stamps, clock, 'rejected', str(exc))
             raise
@@ -9174,6 +9246,9 @@ class KitChatBridge:
             plan = self._same_fixed_plan(pending['plan'], plan, state, body)
         self.runtime.save_kit_plan(turn_id, revision, plan, replace=True)
         body = self._declared(turn_id, body, plan)
+        unread = read_ahead_needed(self.runtime, revision, body.get('events') or [])
+        if unread:
+            raise ReadAhead(unread)
         # Turns staged before variants reached one-pass ran the `current` instructions.
         variant = body.get('performance_variant', 'current')
         record = self._checked_or_log(turn_id, body, plan, output['performance'], variant, degraded)
