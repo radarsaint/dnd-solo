@@ -111,7 +111,9 @@ class HostRetryNote(OpeningFriction):
         note = kit_agent.HOST_RETRY_NOTE
         self.assertIn('correcting the fields the message names', note)  # #129
         self.assertIn('lists every problem at once', note)
-        self.assertIn('the engine commits its own fallback line as the turn', note)  # #127
+        self.assertIn('names your words that failed', note)  # one voice: one retry, words named
+        self.assertIn('without the sentences that slipped (said_less)', note)
+        self.assertIn("the engine's own line (engine_line)", note)  # #127, now only the floor
         self.assertNotIn('--degraded', note)
 
 
