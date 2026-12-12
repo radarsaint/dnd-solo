@@ -232,6 +232,38 @@ class SpeedrunHarnessTests(unittest.TestCase):
         self.assertEqual(report['verdict'], 'STOPPED (strict) at step 1 of 3')
         self.assertEqual(report['key_ending']['area'], 'cellar')
 
+    def test_strict_mode_goes_on_past_a_judgment_nudge(self):
+        self.init('strict')
+        self.sr('next')
+        code, out = self.sr('nudge', '--kind', 'unclear_rule', '--reason', 'which exit did he mean')
+        self.assertFalse(json.loads(out)['run_ended'])
+        self.assertFalse(json.loads(out)['fails_run'])
+        self.assertNotEqual(self.sr('next')[1], 'DONE')
+
+    def test_strict_mode_ends_at_an_automatic_leak(self):
+        self.init('strict')
+        self.sr('next')
+        said = self.run_dir / 'said.txt'
+        said.write_text('Kit: Roll Perception, DC 15.', encoding='utf-8')
+        self.assertEqual(self.sr('record', '--spoken-file', said)[0], 0)
+        state = speedrun.load(self.run_dir)
+        self.assertTrue(state['ended'])
+        self.assertEqual(state['strict_stop']['kind'], 'leak')
+        self.assertEqual(self.sr('next')[1], 'DONE')
+
+    def test_a_slow_turn_is_flagged_not_failed(self):
+        self.init('nudged')
+        self.sr('next')
+        self.clock.t += 60  # over 45 s: slow; under the 90 s cap: not a hang
+        said = self.run_dir / 'said.txt'
+        said.write_text('Narrator: The tapestry shows a hunt.', encoding='utf-8')
+        self.sr('record', '--spoken-file', said)
+        self.sr('report')
+        report = json.loads((self.run_dir / 'report.json').read_text(encoding='utf-8'))
+        self.assertEqual(report['latency']['slow'], [1])
+        self.assertEqual(report['hangs_total'], 0)
+        self.assertIn('slow turn', report['verdict'])
+
     def test_roll_calls_get_scripted_roll_answers(self):
         self.init('nudged')  # seeded d20 plus the sheet's bonus
         self.assertEqual(self.sr('next')[1], 'I look closely at the tapestry.')
@@ -351,14 +383,14 @@ class EndingsAreTheRuntimes(unittest.TestCase):
             code = speedrun.main([str(a) for a in argv] + ['--run-dir', str(self.run_dir)])
         return code, out.getvalue().strip()
 
-    def play_script(self, mode='nudged', nudge=False):
+    def play_script(self, mode='nudged', nudge=False, kind='missing_link'):
         """init on the fixture room, then record the same uncommitted line for every step: the
         script completes while nothing in the game moves (the Dec 6 reproduction)."""
         self.assertEqual(self.sr('init', '--room', ROOM, '--key', KEY, '--sheet', SHEET, '--mode', mode)[0], 0)
         self.assertEqual(self.sr('record', '--spoken-file', self.said)[0], 0)
         while self.sr('next')[1] != 'DONE':
             if nudge:
-                self.assertEqual(self.sr('nudge', '--kind', 'missing_link', '--reason', 'the host had to help')[0], 0)
+                self.assertEqual(self.sr('nudge', '--kind', kind, '--reason', 'the host had to help')[0], 0)
                 nudge = False
             self.assertEqual(self.sr('record', '--spoken-file', self.said)[0], 0)
 
@@ -416,14 +448,27 @@ class EndingsAreTheRuntimes(unittest.TestCase):
     def test_the_expected_ending_committed_is_clean(self):
         self.play_script()
         report = self.report(self.map_save(barge_ticks=6), {'id': 'barge_gone', 'kind': 'failure'})
-        self.assertEqual(report['verdict'], 'CLEAN: ending reached with no failures')
+        self.assertEqual(report['verdict'], 'CLEAN: ending reached with no hangs or leaks')
         self.assertTrue(report['ending_reached'])
         self.assertEqual(report['ending_check']['status']['ending'], 'barge_gone')
 
-    def test_a_nudge_keeps_a_reached_ending_from_clean(self):
+    def test_a_judgment_nudge_is_counted_not_failed(self):
+        # The 1.0 bar is zero hangs and zero leaks: a nudge to Kit's judgment is expected (Brendon).
         self.play_script(nudge=True)
         report = self.report(self.map_save(barge_ticks=6), {'id': 'barge_gone', 'kind': 'failure'})
-        self.assertEqual(report['verdict'], 'ENDING REACHED with 1 failure(s)')
+        self.assertEqual(report['verdict'], 'CLEAN: ending reached with no hangs or leaks; 1 judgment nudge(s)')
+        self.assertEqual((report['hangs_total'], report['leaks_total'], report['judgment_nudges']), (0, 0, 1))
+
+    def test_a_hang_keeps_a_reached_ending_from_clean(self):
+        # e.g. the host had to reread the module to answer the player
+        self.play_script(nudge=True, kind='hang')
+        report = self.report(self.map_save(barge_ticks=6), {'id': 'barge_gone', 'kind': 'failure'})
+        self.assertEqual(report['verdict'], 'ENDING REACHED with 1 hang(s) and 0 leak(s)')
+
+    def test_a_leak_keeps_a_reached_ending_from_clean(self):
+        self.play_script(nudge=True, kind='leak')
+        report = self.report(self.map_save(barge_ticks=6), {'id': 'barge_gone', 'kind': 'failure'})
+        self.assertEqual(report['verdict'], 'ENDING REACHED with 0 hang(s) and 1 leak(s)')
 
     def test_an_ending_the_key_cannot_match_is_not_verified(self):
         self.play_script()

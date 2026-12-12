@@ -7,14 +7,18 @@ The host agent runs this between its own Kit commands (docs/SPEEDRUN.md):
   speedrun.py next    --run-dir <dir>        # next scripted player line -> stdout and <dir>/a.txt, or DONE
   (host: kit prepare -> write o.json -> kit complete)
   speedrun.py record  --run-dir <dir> --spoken-file <file>   # what the player saw, timed against the cap
-  speedrun.py nudge   --run-dir <dir> --kind <kind> --reason "<why>"   # the host got stuck (a failure)
-  speedrun.py continue --run-dir <dir>       # after a strict-mode nudge ended the run: go on, nudged
+  speedrun.py nudge   --run-dir <dir> --kind <kind> --reason "<why>"   # help was needed (hang/leak fail)
+  speedrun.py continue --run-dir <dir>       # after a strict-mode stop: go on, nudged
   speedrun.py report  --run-dir <dir>        # <dir>/report.md and <dir>/report.json
 
 The harness never plays Kit and never calls a model: it starts the session, hands out the player's
 lines, times each turn, and keeps the failure log. Caps: setup (init until the first ``next``) 180 s,
-each turn (``next`` until ``record``) 90 s. A cap breach, a turn the player saw nothing for, and every
-nudge are failures. In strict mode the first nudge ends the run.
+each turn (``next`` until ``record``) 90 s. The 1.0 bar is zero hangs and zero leaks (Brendon): a run fails
+on a hang (a turn over the cap, a turn the player saw nothing for, a ``hang`` nudge: the game could not go
+on by its own moves, or the host had to leave play to answer, such as rereading the module) or a leak (the
+player saw a rules number, tool talk, hidden or DM-only text). Other nudges push Kit's judgment, which she
+does not have yet: they are counted, not failures. Turns over 45 s are flagged slow for review. In strict
+mode the first hang or leak ends the run.
 
 When Kit's recorded line calls for a roll, the next ``next`` is the scripted player's roll total
 (seeded d20 plus the sheet's bonus) instead of the next key line.
@@ -41,6 +45,12 @@ STATE = 'speedrun.json'
 SETUP_CAP_S = 180.0
 TURN_CAP_S = 90.0
 NUDGE_KINDS = ('missing_link', 'unclear_rule', 'hang', 'wrong_ruling', 'leak', 'other')
+# What fails a run (the 1.0 bar): hangs (a hang nudge, a turn over the cap, a silent turn) and leaks.
+# The other nudge kinds push judgment Kit does not have yet (Candy C): counted, never failures.
+HANG_KINDS = ('hang', 'cap', 'silent')
+LEAK_KINDS = ('leak',)
+RUN_FAILING = HANG_KINDS + LEAK_KINDS
+SLOW_S = 45  # a play-by-post reply takes 15-45 s; longer is flagged for review (worth it only if good)
 MODES = ('strict', 'nudged')
 SAY_KEYS = ('say', 'intent', 'player', 'line', 'text')
 EXPECT_KEYS = ('expected_dm', 'expected')
@@ -141,9 +151,16 @@ def commands(state):
 
 
 def _fail(state, kind, **fields):
+    """Log a failure. In strict mode a hang or a leak ends the run (judgment nudges never do)."""
     entry = {'id': len(state['failures']) + 1, 'kind': kind, 'at': now()}
     entry.update(fields)
     state['failures'].append(entry)
+    if kind in RUN_FAILING and state.get('mode') == 'strict' and not state.get('ended'):
+        number = fields.get('step') or 0
+        state['ended'] = True
+        state['end_reason'] = '%s in strict mode at step %d' % (kind, number)
+        state['strict_stop'] = {'step': number, 'kind': kind, 'failure': entry['id'],
+                                'steps_recorded': len(state.get('records') or ())}
     return entry
 
 
@@ -530,12 +547,10 @@ def cmd_nudge(args):
     if state['open']:
         state['open'].setdefault('nudges', []).append(entry['id'])
         state['open']['clock_from'] = now()  # the nudge is the failure; the cap restarts for the retry
-    reply = {'nudge': entry['id'], 'kind': args.kind, 'step': number, 'mode': state['mode']}
-    if state['mode'] == 'strict':
-        state['ended'] = True
-        state['end_reason'] = 'nudge in strict mode at step %d (%s)' % (number, args.kind)
-        state['strict_stop'] = {'step': number, 'kind': args.kind, 'nudge': entry['id'],
-                                'steps_recorded': len(state['records'])}
+    reply = {'nudge': entry['id'], 'kind': args.kind, 'step': number, 'mode': state['mode'],
+             'fails_run': args.kind in RUN_FAILING}
+    if state['ended']:  # strict mode, and a hang or a leak (_fail)
+        state['strict_stop']['nudge'] = entry['id']
         reply['run_ended'] = True
         reply['next'] = ('Strict run over. To keep playing and log further failures, run: python3 %s continue '
                          '--run-dir %s' % (_q(REPO / 'tools' / 'speedrun.py'), _q(state['run_dir'])))
@@ -658,7 +673,9 @@ def summarize(state, ending=None):
                'mean_s': round(statistics.mean(times), 1) if times else None,
                'median_s': round(statistics.median(times), 1) if times else None,
                'max_s': max(times) if times else None,
-               'over_cap': sum(1 for r in records if r['over_cap'])}
+               'over_cap': sum(1 for r in records if r['over_cap']),
+               'slow_over_s': SLOW_S,
+               'slow': [r['step'] for r in records if r['elapsed_s'] > SLOW_S and not r['over_cap']]}
     open_step = None
     if state['open']:
         waited = round(now() - state['open']['issued_at'], 1)
@@ -673,12 +690,16 @@ def summarize(state, ending=None):
         all_failures.append(dict(item, id=len(all_failures) + 1, type='ending', phase='report'))
         by_kind[item['kind']] = by_kind.get(item['kind'], 0) + 1
     failures = len(all_failures)
+    hangs = [f for f in all_failures if f['kind'] in HANG_KINDS]
+    leaked = [f for f in all_failures if f['kind'] in LEAK_KINDS]
+    judgment = [f for f in nudges if f['kind'] not in RUN_FAILING]
     reached = ending.get('verified') is True
     # CLEAN only when the save itself records the key's ending (#248): finishing the script is not it.
-    if reached and not failures:
-        verdict = 'CLEAN: ending reached with no failures'
+    # The 1.0 bar: zero hangs and zero leaks. Judgment nudges are expected until Kit has judgment.
+    if reached and not hangs and not leaked:
+        verdict = 'CLEAN: ending reached with no hangs or leaks'
     elif reached:
-        verdict = 'ENDING REACHED with %d failure(s)' % failures
+        verdict = 'ENDING REACHED with %d hang(s) and %d leak(s)' % (len(hangs), len(leaked))
     elif state['ended'] and state['strict_stop']:
         verdict = 'STOPPED (strict) at step %d of %d' % (state['strict_stop']['step'], total)
     elif script_done and ending.get('verified') is None:
@@ -688,9 +709,13 @@ def summarize(state, ending=None):
     else:
         verdict = 'NOT FINISHED: %d of %d steps recorded' % (len(key_records), total)
     secrets = secret_reveals(state.get('db'))
+    # Allowed, and never read as engine progress: the host's judgment and slow turns, counted.
+    if judgment:
+        verdict += '; %d judgment nudge(s)' % len(judgment)
     if secrets['judged']:
-        # The host's rulings are allowed, and never read as engine progress.
         verdict += '; %d judged reveal(s)' % len(secrets['judged'])
+    if latency['slow']:
+        verdict += '; %d slow turn(s) over %d s' % (len(latency['slow']), SLOW_S)
     return {
         'verdict': verdict, 'run_dir': state['run_dir'], 'source': state['source'], 'mode': state['mode'],
         'sheet': state['sheet'], 'key': state['key']['path'], 'key_ending': state['key'].get('ending'),
@@ -704,6 +729,7 @@ def summarize(state, ending=None):
                   'cold_cache': state['setup'].get('cold_cache'), 'cap_s': state['caps']['setup_s']},
         'turn_cap_s': state['caps']['turn_s'],
         'failures_total': failures, 'failures_by_kind': by_kind,
+        'hangs_total': len(hangs), 'leaks_total': len(leaked), 'judgment_nudges': len(judgment),
         'nudges_total': len(nudges), 'nudges_by_kind': nudge_kinds,
         'secrets': secrets,
         'latency': latency,
@@ -744,7 +770,12 @@ def render_md(summary):
     lat = summary['latency']
     out.append('- Turn latency: mean %s s, median %s s, max %s s; over the %.0f s cap: %d' % (
         lat['mean_s'], lat['median_s'], lat['max_s'], summary['turn_cap_s'], lat['over_cap']))
-    out.append('- Failures: %d %s; nudges: %d %s' % (
+    out.append('- Run-failing (the 1.0 bar is zero of each): hangs %d, leaks %d' % (
+        summary['hangs_total'], summary['leaks_total']))
+    out.append('- Judgment nudges (expected until Kit has judgment): %d; slow turns over %d s: %s' % (
+        summary['judgment_nudges'], summary['latency']['slow_over_s'],
+        ', '.join('step %d' % n for n in summary['latency']['slow']) or 'none'))
+    out.append('- Failure log: %d %s; nudges: %d %s' % (
         summary['failures_total'], json.dumps(summary['failures_by_kind']), summary['nudges_total'],
         json.dumps(summary['nudges_by_kind'])))
     secrets = summary.get('secrets') or {}
@@ -836,7 +867,8 @@ def parser():
     init.add_argument('--key', required=True, help='the speedrun key JSON (speedrun_path, ending)')
     init.add_argument('--sheet', help='character_sheet_v1 JSON for the PC')
     init.add_argument('--mode', choices=MODES, default='strict',
-                      help='strict: the first nudge ends the run (default); nudged: nudges are logged and play goes on')
+                      help='strict: the first hang or leak ends the run (default); nudged: everything is '
+                           'logged and play goes on')
     init.add_argument('--cache', help='book prep cache to reuse (default: a fresh one in the run dir, a cold setup)')
     init.add_argument('--setup-cap', type=float, default=SETUP_CAP_S, help='setup cap in seconds (default 180)')
     init.add_argument('--turn-cap', type=float, default=TURN_CAP_S, help='per-turn cap in seconds (default 90)')
@@ -855,7 +887,7 @@ def parser():
     record.add_argument('--turn-id')
     record.add_argument('--rejections', type=int, help='complete attempts rejected before this reply')
     record.add_argument('--note')
-    nudge = sub.add_parser('nudge', parents=[common], help='log that the host got stuck (a failure)')
+    nudge = sub.add_parser('nudge', parents=[common], help='log that help was needed (a hang or leak fails the run)')
     nudge.add_argument('--reason', required=True)
     nudge.add_argument('--kind', required=True, choices=NUDGE_KINDS)
     nudge.add_argument('--output-file', help='the raw output that shows the problem (kept, last 4000 chars)')
