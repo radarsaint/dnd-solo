@@ -359,7 +359,9 @@ class FirstTryHeader(Stalls):
         self.assertIn('heard only, not here: Watch warden', lines)
         for gone in ('reply_to', 'story_anchor', 'appraisal', 'reacts_to'):
             self.assertNotIn(gone, lines)
-        self.assertLess(len(json.dumps(packet['first_try'])), 500)
+        # 500 before Kit's card joined these lines (runtime/kit_card.py); the opening budget rose
+        # to 50 KB for it (Brendon, 2026-12-13).
+        self.assertLess(len(json.dumps(packet['first_try'])), 2000)
 
     def test_who_may_speak_names_the_actor_here(self):
         self.go_in()

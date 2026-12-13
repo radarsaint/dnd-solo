@@ -7943,6 +7943,17 @@ def first_try_lines(runtime, body, planning_input):
     elif body['kind'] in STALL_KINDS and not body.get('story_due') and \
             not (runtime.load()[1].get('pending_check') or {}).get('held'):
         lines.append('An earned check (roll_call) may open this; the description waits for the roll.')
+    # Her card (runtime/kit_card.py): where things stand, what he must hear, what he can't know
+    # yet, and how a good DM plays this move, read before she rules.
+    try:
+        from . import kit_card
+        revision, _ = runtime.load()
+        after = runtime.preview_state(revision, list(body.get('events') or []))
+        spine = turn_spine(body.get('action'), after) or {}
+        lines += kit_card.lines(runtime.source(), after, body, planning_input,
+                                (spine.get('player_move') or {}).get('kind'))
+    except (InvalidChange, KeyError, TypeError, ValueError):
+        pass  # the card informs; a turn never fails for want of it
     return lines
 
 
