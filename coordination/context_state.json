@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 133,
+  "state_revision": 134,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
     "last_semantic_commit": "0cb3dcfff18df358bc65a1d8a8a461d837450cda",
-    "last_reviewed_on": "2026-12-12"
+    "last_reviewed_on": "2026-12-13"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "0cb3dcfff18df358bc65a1d8a8a461d837450cda",
+      "radarsaint/dnd-solo": "54829597a4beaf16e54d2af3b3ac8cdfc19cf114",
       "radarsaint/bfdm-corpus": "667a8d21616abb156e0cc78f1f572ac2a22debaa"
     },
     "context_inbox": {
@@ -24,9 +24,9 @@
   },
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
-    "completed_on": "2026-12-12",
-    "scope": "Triggered by dnd-solo PR #307 merge (An act Kit rules on is recorded as an act, not as speech, head commit fa20f5c7bb1c99e9b81b4e8fe7d508d003539827). Live main advanced to 4fc1c31f3aed67bbafdca940e479614f85284b7f then brain 0cb3dcfff18df358bc65a1d8a8a461d837450cda. No new #115 comments beyond 6598407850. BFDM main unchanged.",
-    "result": "Accept #307: feature acts, declared goes and combat acts use act_event (\"They act; what happens is Kit's call.\") instead of social_event so the engine's notes to Kit do not record an act as speech. Social bids keep their line. Smallest brain correction in §4 complete and §7. No unresolved semantic contradiction from this pass.",
+    "completed_on": "2026-12-13",
+    "scope": "Triggered by dnd-solo PR #309 merge (A lost reaction-window packet comes back on rehydrate, merge commit 54829597a4beaf16e54d2af3b3ac8cdfc19cf114). Live main at 54829597a4beaf16e54d2af3b3ac8cdfc19cf114. No new #115 comments beyond 6598407850. BFDM main unchanged at 667a8d21616abb156e0cc78f1f572ac2a22debaa.",
+    "result": "Accept #309: reaction-window stages (_window_voice, _window_answer) now save_kit_packet so rehydrate returns the pending packet whole, matching other staged turns and host rules (do not prepare again). Four-line implementation fix for a reliability gap; no change to the mental model of turns, rehydrate, or ownership. No brain edit required. No unresolved semantic contradiction from this pass.",
     "resulting_brain_commit": "0cb3dcfff18df358bc65a1d8a8a461d837450cda",
     "reconciled_comment_id": 6598407850
   },
