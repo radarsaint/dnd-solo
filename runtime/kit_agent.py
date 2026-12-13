@@ -4895,11 +4895,14 @@ _LEAD_FLAVOR = re.compile(
 
 
 def check_reveal_text(source, area):
-    """The current scene's Check or Find row, or nothing. Never the opening."""
+    """The current scene's Check or Find row, or nothing. Never the opening. Legacy skim openings
+    only: a Module Map roll reveals only what its named secret earns (prepared roll bands)."""
     rows = [fact.get('text') for fact in ((source or {}).get('facts') or {}).values()
             if isinstance(fact, dict) and fact.get('area') == area
             and str(fact.get('row') or '').startswith(('check', 'find')) and fact.get('text')]
     return _spoken_sentence(rows[0]) if rows else ''
+
+
 
 
 def assign_roll_call_policy(body, source):
@@ -5354,37 +5357,30 @@ def turn_events(runtime, body, plan, turn_id, record=None):
                        'evidence': f"The held {body['held_description']['kind']} description is delivered."})
     if pending and not any(event.get('type') == 'pending_check' for event in events):  # a held exit wins
         events.append(pending)
-    if pending and pending.get('check') and not pending['check'].get('held'):
-        # Settled now, beside the check, so the player's roll is one light commit.
+    told = (plan.get('roll_call') or {}).get('outcomes')
+    if pending and pending.get('check') and not pending['check'].get('held') and told:
+        # Kit prepared her lines with the call: the player's roll is answered at once, in her
+        # words. Without them nothing is prepared and the roll comes back to her as a turn. The
+        # engine never writes a stand-in result: its old one ("The perception check comes up."
+        # plus the room's first find row, for any skill and past the secrets gate) is how a long
+        # purchased-book run leaked hidden facts and DM guidance on passed rolls.
         skill = pending['check'].get('skill') or 'check'
         name = skill.replace('_', ' ')
-        area = runtime.load()[1].get('area')
         roll_source = runtime.source()
         arrival = arrival_preview(runtime, runtime.load()[0], body.get('events') or [])
         if arrival:
             # Called on the way into another room file: the outcome is of the room arrived in.
-            roll_source, area = arrival[0], arrival[1]['area']
-        cited = check_reveal_text(roll_source, area)
+            roll_source = arrival[0]
+        passed = told['pass'].strip()
         secret = pending['check'].get('secret')
         if secret:
-            # The secret this roll is for: its own player words, never the room's first find row.
+            # The secret this roll is for (gated when she named it): its own player words follow
+            # her pass line. A roll that names no secret reveals none.
             from . import kit_secrets
             cited = (kit_secrets.table(roll_source).get(secret) or {}).get('player_text') or ''
-        from . import kit_skim
-        told = (plan.get('roll_call') or {}).get('outcomes')
-        if told:
-            # Kit's own lines for the result (checked with her performance); the book's reveal,
-            # when this check has one, follows her pass line in its own words.
-            passed = told['pass'].strip()
             if cited and cited.casefold() not in passed.casefold():
                 passed = f'{passed} {cited}'
-            bands = {'fail': f"Kit: {told['fail'].strip()}", 'pass': f'Kit: {passed}', 'high': f'Kit: {passed}'}
-        else:
-            bands = {
-                'fail': "The %s check doesn't turn anything up." % name,
-                'pass': ("The %s check comes up. %s" % (name, cited)).strip(),
-                'high': kit_skim.success_line(roll_source, area, name, cited),
-            }
+        bands = {'fail': f"Kit: {told['fail'].strip()}", 'pass': f'Kit: {passed}', 'high': f'Kit: {passed}'}
         events.append({'type': 'prepared_roll', 'roll': {
             'skill': skill, 'dc': pending['check'].get('dc') or 12,
             'called_turn': pending['check'].get('called_turn'),

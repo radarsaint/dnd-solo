@@ -509,7 +509,8 @@ class ArrivingInALocation(Book):
         packet = bridge.prepare('I go to the mill yard and study the cart.', one_pass=True)
         bridge.complete(packet['turn_id'], {'decision': {'roll_call': {
             'skill': 'Perception', 'mode': 'normal', 'target': 'none',
-            'cause': {'kind': 'normal', 'ref': 'cart', 'roots': []}}},
+            'cause': {'kind': 'normal', 'ref': 'cart', 'roots': []},
+            'outcomes': {'pass': 'The cart has been moved recently.', 'fail': 'The cart tells you nothing.'}}},
             'performance': {'segments': [{'speaker': 'Kit', 'text': 'Roll me Perception.'}]}})
         self.assertEqual(self.runtime.source()['id'], self.room('2')['id'])
         _, state = self.runtime.load()
@@ -527,7 +528,8 @@ class ArrivingInALocation(Book):
         packet = bridge.prepare('I go to the mill yard and study the cart.', one_pass=True)
         bridge.complete(packet['turn_id'], {'decision': {'roll_call': {
             'skill': 'Perception', 'mode': 'normal', 'target': 'none',
-            'cause': {'kind': 'normal', 'ref': 'cart', 'roots': []}}},
+            'cause': {'kind': 'normal', 'ref': 'cart', 'roots': []},
+            'outcomes': {'pass': 'The cart has been moved recently.', 'fail': 'The cart tells you nothing.'}}},
             'performance': {'segments': [{'speaker': 'Kit', 'text': 'Roll me Perception.'}]}})
         self.assertEqual(bridge.prepare('17', one_pass=True).get('stage'), 'prepared_committed')
         for line in ('I go into the mill yard.', 'I go back to the toll bridge.'):  # doorstep model
@@ -578,7 +580,8 @@ class ArrivingInALocation(Book):
         # arrived in, so it is not aimed at room 1's fact.
         result = bridge.complete(packet['turn_id'], {'decision': {'roll_call': {
             'skill': 'Perception', 'mode': 'normal', 'target': 'dm_3',
-            'cause': {'kind': 'normal', 'ref': 'cart', 'roots': []}}},
+            'cause': {'kind': 'normal', 'ref': 'cart', 'roots': []},
+            'outcomes': {'pass': 'The cart has been moved recently.', 'fail': 'The cart tells you nothing.'}}},
             'performance': {'segments': [{'speaker': 'Kit', 'text': 'Roll me Perception.'}]}})
         self.assertTrue([n for n in result.get('notes') or () if 'roll_call.target' in n], result.get('notes'))
         self.assertEqual(self.runtime.load()[1]['pending_check']['target'], 'none')

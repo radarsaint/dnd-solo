@@ -424,7 +424,7 @@ HOST_SCHEMA = (
     'focus_actor: id of who carries the turn, or "none" (default: the first one here who speaks). '
     'roll_call: {"skill", "target"?: id or "none", "mode"?: normal|advantage|disadvantage, "cause"?: '
     '{"kind": item|spell|condition|feature|position, "ref"}, "dc"?: the book\'s DC, "secret"?: id, '
-    '"outcomes": {"pass", "fail"}: your line for each result}. '
+    '"outcomes": {"pass", "fail"}: your line for each result; without them the roll comes back to you as a turn}. '
     'ask_player: {"question"} (rare: the answer changes the outcome). '
     'reveals: see secrets. '
     'risk_confirm: {"fact", "action"} (before a risky act). '

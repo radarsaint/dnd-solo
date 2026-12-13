@@ -39,10 +39,22 @@ class KitTellsTheRoll(Stalls):
         self.assertEqual(answered['check_outcome'], {'result': 'pass'})
         self.assertTrue(answered['spoken'].startswith(f'Kit: {PASS}'), answered['spoken'])
 
-    def test_without_outcomes_the_engine_line_stands(self):
+    def test_a_pass_that_names_no_secret_is_only_her_line(self):
+        # A long purchased-book run: the engine tacked the room's first find row onto passed
+        # rolls, past the secrets gate; two different skills returned the same hidden fact.
+        self.call({'pass': PASS, 'fail': FAIL})
+        answered = self.bridge.prepare('18', one_pass=True)
+        self.assertEqual(answered['spoken'].split('\n')[0], f'Kit: {PASS}')
+
+    def test_without_outcomes_the_roll_comes_back_to_her(self):
+        # No stand-in: with no lines prepared, the roll is a turn Kit narrates, never an engine
+        # report ("The investigation check comes up." plus a room fact) in front of the screen.
         self.call(None)
+        self.assertIsNone(self.runtime.load()[1].get('prepared_roll'))
         answered = self.bridge.prepare('8', one_pass=True)
-        self.assertIn("doesn't turn anything up", answered['spoken'])
+        self.assertNotEqual(answered.get('stage'), 'prepared_committed')
+        self.assertNotIn("doesn't turn anything up", str(answered.get('spoken') or ''))
+        self.assertNotIn('check comes up', str(answered.get('spoken') or ''))
 
     def test_outcomes_need_both_lines(self):
         with self.assertRaises(InvalidChange):
