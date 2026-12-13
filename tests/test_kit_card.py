@@ -42,11 +42,11 @@ class TheCardSays(unittest.TestCase):
         self.assertTrue(any('The roll is in, a pass' in line and 'DC stays behind your screen' in line
                             for line in lines))
 
-    def test_who_is_hidden_is_named_for_her_eyes(self):
+    def test_a_hidden_creature_never_goes_on_the_card(self):
+        # The packet keeps the unseen out of her view (tests/test_kit_monster_initiative).
         source = {'actors': {'goblin_a': {'name': 'Goblin'}}}
         state = {'actors': {'goblin_a': {'conditions': ['hidden']}}}
-        lines = kit_card.lines(source, state, {'kind': 'observe'}, {})
-        self.assertIn("He can't know yet: Goblin (here, unseen). Say nothing that gives them away.", lines)
+        self.assertNotIn('Goblin', ' '.join(kit_card.lines(source, state, {'kind': 'observe'}, {})))
 
     def test_the_craft_has_its_reason(self):
         lines = kit_card.lines({}, {}, {'kind': 'social'}, {}, 'talk')

@@ -5,6 +5,9 @@ things stand, what the dice settled and what he must hear of it, what he can't k
 how a good DM plays this kind of moment, with the reason. She reads it first; her ruling and
 her words stay hers. These lines join the top of the packet (first_try).
 
+Hidden creatures never go on the card: the packet keeps them out of her view on purpose
+(kit_reveal.withhold; tests/test_kit_monster_initiative), so they cannot leak into her words.
+
 Only what the runtime already knows goes on the card. The craft lines restate guidance the
 repo already holds (kit_moves' eight moves, docs/voice/20-skills-working-model.md); nothing
 here is invented rules text. Standard library and runtime helpers only; nothing here speaks
@@ -67,17 +70,6 @@ def where_things_stand(state):
     return '%s: %s.' % (name, '; '.join(parts)) if parts else None
 
 
-def hidden_here(source, state):
-    """Who is here but unperceived: names only, for her eyes."""
-    from . import state_context
-    names = []
-    for key, actor in (state.get('actors') or {}).items():
-        spec = (source.get('actors') or {}).get(key) or {}
-        if state_context.unperceived({**spec, **actor}):
-            names.append(str(spec.get('name') or actor.get('name') or key.replace('_', ' ')))
-    return names
-
-
 def lines(source, state, body, planning_input, move_kind=None):
     """The card, as first_try lines. ``state`` is the state once this turn's events land."""
     out = []
@@ -101,9 +93,6 @@ def lines(source, state, body, planning_input, move_kind=None):
         told = _sentences_with_numbers(planning_input.get('accepted_public_event'))
         if told:
             out.append('He must hear, in your words: ' + ' '.join(told))
-    hidden = hidden_here(source or {}, state)
-    if hidden:
-        out.append("He can't know yet: " + ', '.join(hidden) + ' (here, unseen). Say nothing that gives them away.')
     craft = MOVE_CRAFT.get(move_kind or '')
     if craft:
         out.append('A good DM here: ' + craft + '.')
