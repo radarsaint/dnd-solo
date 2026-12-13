@@ -39,6 +39,30 @@ class GoInto(Book):
         self.assertTrue(self.room('2')['areas'][area].get('outside'))
 
 
+    def test_at_the_threshold_the_way_in_says_so_and_takes_him_in(self):
+        # Book A long run: at a landing's threshold the only exit read "The way back to <the
+        # landing>"; Kit took it for leaving and asked four turns running instead of going in.
+        area = self.go(into=False)
+        bridge = KitChatBridge(self.runtime, RoomAdjudicator(roll=lambda: 10, npc_roll=lambda: 10))
+        packet = bridge.prepare('I go in.', one_pass=True)
+        offer = packet['input']['private']['acts']['go']
+        start = self.room('2')['starting_area']
+        name = self.room('2')['areas'][start].get('name') or start
+        way_in = [key for key, label in offer['exits'].items() if label.startswith('Into ')]
+        self.assertEqual(len(way_in), 1, offer['exits'])
+        self.assertIn(name, offer['exits'][way_in[0]])
+        bridge.complete(packet['turn_id'], {'decision': {'go': {'exit': way_in[0], 'how': 'walk'}},
+                                            'performance': SAID})
+        state = self.runtime.load()[1]
+        self.assertNotEqual(area, start)
+        self.assertEqual(state['area'], start)
+
+    def test_the_rule_teaches_the_threshold(self):
+        from runtime import kit_acts
+        for words in ('what you declare', 'threshold', 'Into ...', 'into: true'):
+            self.assertIn(words, kit_acts.GO_RULE)
+
+
 class Inward(unittest.TestCase):
     ROOM = {'starting_area': 'here', 'areas': {'here': {}, 'door': {'outside': True}},
             'exits': {'w': {'areas': ['here', 'door']}}}

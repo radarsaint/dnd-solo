@@ -1395,13 +1395,23 @@ class RoomAdjudicator:
                           offers={'combat_acts': {**offer, 'required': True, 'fallback': fallback}})
 
     def _go_offer(self, state):
-        """The known exits from where the PC stands, {id: label}, or None."""
-        area, exits = state.get('area'), (self.source or {}).get('exits') or {}
+        """The known exits from where the PC stands, {id: label}, or None. Standing at a threshold
+        (an outside area), the way in is labelled as the way in: "Into <place> (he is outside it
+        now)". The room file's own label there can read "The way back to <place>", which Kit took
+        for leaving and asked about four turns running (Book A long run, the landing)."""
+        source = self.source or {}
+        area, exits = state.get('area'), source.get('exits') or {}
+        areas = source.get('areas') or {}
+        start = source.get('starting_area')
+        outside = bool((areas.get(area) or {}).get('outside')) and start in areas and start != area
         offer = {}
         for key in state.get('known_exits') or ():
             edge = exits.get(key) or {}
             if area in edge.get('areas', ()):
-                offer[key] = str((edge.get('labels') or {}).get(area) or edge.get('name') or key)
+                label = str((edge.get('labels') or {}).get(area) or edge.get('name') or key)
+                if outside and start in edge.get('areas', ()) and not edge.get('secret'):
+                    label = 'Into %s (he is outside it now)' % ((areas.get(start) or {}).get('name') or start)
+                offer[key] = label
         return offer or None
 
     def _offer_go(self, result, action, state):
