@@ -94,6 +94,9 @@ def lines(source, state, body, planning_input, move_kind=None):
     if kind == 'kit_ruling':
         out.append('Nothing is settled yet: you rule it. If the outcome is uncertain and it matters, call a roll '
                    '(roll_call, with your pass and fail lines); otherwise tell him what happens.')
+        hint = str(planning_input.get('accepted_public_event') or '').strip()
+        if hint:
+            out.append('Your tools\' read, a hint only: "%s" Use it, ask him something better, or rule.' % hint)
     elif kind not in ('opening', 'social') and not body.get('table_talk'):
         told = _sentences_with_numbers(planning_input.get('accepted_public_event'))
         if told:

@@ -34,6 +34,8 @@ class TheCardSays(unittest.TestCase):
         lines = kit_card.lines({}, {}, {'kind': 'kit_ruling'}, {'accepted_public_event': 'How are you doing that?'})
         self.assertTrue(any(line.startswith('Nothing is settled yet: you rule it.') for line in lines))
         self.assertFalse(any(line.startswith('He must hear') for line in lines))
+        self.assertIn('Your tools\' read, a hint only: "How are you doing that?" Use it, ask him something '
+                      'better, or rule.', lines)
 
     def test_a_roll_result_says_what_it_means_for_her(self):
         lines = kit_card.lines({}, {}, {'kind': 'called_check'}, {'check_outcome': {'result': 'pass'}})

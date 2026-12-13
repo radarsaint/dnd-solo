@@ -184,15 +184,17 @@ class RetainedPdfAndHostCycle(unittest.TestCase):
         self.assertEqual(rolled.get('stage'), 'called_roll', rolled)
         self.assertNotIn('DC', rolled.get('spoken') or '')
 
-    def test_burning_a_cart_is_a_spoken_ruling_with_a_turn_id(self):
+    def test_burning_a_cart_is_kits_ruling_with_the_engines_read_as_a_hint(self):
         runtime, bridge = self._accepted_ambush()
         burned = bridge.prepare('I burn the cart.', one_pass=True)
-        self.assertEqual(burned.get('stage'), 'engine_ruling', burned)
-        self.assertTrue(burned.get('committed'), burned)
+        self.assertEqual(burned.get('stage'), 'one_pass', burned)
         self.assertTrue(burned.get('turn_id'), burned)
-        self.assertIn('set it alight', burned.get('spoken') or '')
-        self.assertNotEqual(burned.get('stage'), 'pending_ruling')
-        self.assertNotIn('DC', burned.get('spoken') or '')
+        self.assertFalse(burned.get('committed'), burned)
+        self.assertNotIn('spoken', burned)
+        card = '\n'.join(burned['first_try'])
+        self.assertIn('Nothing is settled yet: you rule it.', card)
+        self.assertIn('set it alight', card)
+        self.assertNotIn('DC', card)
 
 
 class PresentNpcReplyCycle(unittest.TestCase):

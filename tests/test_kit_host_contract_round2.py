@@ -181,12 +181,17 @@ class NormalHostPath(unittest.TestCase):
         self.skim('before')
         self.start()
         packet = self.action('I burn the wagon.')
-        self.assertEqual(packet.get('stage'), 'engine_ruling', packet)
-        self.assertTrue(packet.get('committed'), packet)
+        # Kit rules the turn (docs/rebuild/KIT_RULES_THE_TURN.md): the engine's question is
+        # her hint, on her card; nothing is spoken or committed before she answers.
+        self.assertEqual(packet.get('stage'), 'one_pass', packet)
         self.assertTrue(packet.get('turn_id'), packet)
-        self.assertIn('set it alight', packet.get('spoken') or '')
-        self.assertNotIn('rules the act', packet.get('spoken') or '')
-        self.assertNotEqual(packet.get('stage'), 'pending_ruling')
+        self.assertFalse(packet.get('committed'), packet)
+        self.assertNotIn('spoken', packet)
+        card = '\n'.join(packet['first_try'])
+        self.assertIn('Nothing is settled yet: you rule it.', card)
+        self.assertIn('a hint only', card)
+        self.assertIn('set it alight', card)
+        self.assertNotIn('rules the act', card)
 
 
     def test_sneak_and_roll_use_real_complete_path_without_free_bypass(self):

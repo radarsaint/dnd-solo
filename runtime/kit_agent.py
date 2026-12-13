@@ -8250,46 +8250,10 @@ class KitChatBridge:
             return self._answered(turn_id, 'fork_check', forked)
         if knowledge_answer:
             body['knowledge_answer'] = knowledge_answer  # the engine line's answer if narration fails
-        spoken_now = self._speak_prepared_engine_line(turn_id, revision, body, action)
-        if spoken_now is not None:
-            return self._answered(turn_id, 'engine_spoken', self._with_book_ruling(spoken_now, action), kind=body.get('kind'))
         return self._answered(turn_id, 'kit', self._with_book_ruling(
             self._stage(turn_id, revision, body, planning_input, one_pass, performance_variant, started, clock,
                         stamps),
             action), kind=body.get('kind'))
-
-    def _speak_prepared_engine_line(self, turn_id, revision, body, action=None):
-        """Speak finished Perception/Stealth asks and off-script fire rulings at prepare.
-
-        Other checks and rulings still go through the staged prepare/complete
-        cycle so existing host paths keep their pending turn.
-        """
-        if not body or body.get('table_talk'):
-            return None
-        kind = body.get('kind')
-        public = (body.get('public_event') or '').strip()
-        if not public:
-            return None
-        ask = kind == 'check_called' and re.search(
-            r'^Roll (?:Perception|Stealth|History|Nature|Religion|Arcana|'
-            r'Investigation|Insight|Survival|Medicine|Athletics|Acrobatics|'
-            r'Sleight of Hand|Animal Handling|Persuasion|Deception|'
-            r'Intimidation)\b',
-            public)
-        lowered = asked_away(QUOTED_SPEECH.sub(
-            ' ', str(action or '').translate(_TYPOGRAPHIC)).lower())
-        ruling = kind == 'kit_ruling' and BURN_ACT.search(lowered)
-        if not ask and not ruling:
-            return None
-        events = list(body.get('events') or [])
-        spoken = 'Kit: %s' % public
-        committed = self.runtime.commit(turn_id, revision, events)
-        stage = 'called_roll' if kind == 'check_called' else 'engine_ruling'
-        return {
-            'stage': stage, 'committed': True, 'spoken': spoken,
-            'turn_id': turn_id, 'public_event': public, 'revision': committed,
-            'advanced': False,
-        }
 
     def _open_ask_pushback(self, action):
         """The player argues the skill of the roll Kit is waiting on ("shouldn't scanning the brush
