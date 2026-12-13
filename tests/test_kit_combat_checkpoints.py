@@ -452,6 +452,17 @@ class EngineInterstitials(unittest.TestCase):
         with self.assertRaisesRegex(InvalidChange, 'question'):
             self.voice(bridge, 'h1', 'Kit: The scimitar flashes in at your ribs. Shield, if you want it.')
 
+    def test_a_lost_window_packet_comes_back_on_rehydrate(self):
+        # A purchased-book long run, T022: the host lost the window packet mid-fight, rehydrate refused,
+        # and the host left the table to read code. Both window stages come back whole.
+        _, bridge = self.bridge()
+        voiced = bridge.prepare(OPEN, 'h1', one_pass=True)
+        self.assertEqual(bridge.rehydrate('h1')['packet'], voiced)
+        self.voice(bridge, 'h1')
+        answer = bridge.prepare('Nah, Shield', 'h2', one_pass=True)
+        self.assertEqual(answer['stage'], 'window_answer')
+        self.assertEqual(bridge.rehydrate('h2')['packet'], answer)
+
     def test_the_answer_is_read_by_kit_then_a_full_turn(self):
         camp, bridge = self.bridge()
         bridge.prepare(OPEN, 'h1', one_pass=True)

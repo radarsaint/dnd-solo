@@ -8772,6 +8772,9 @@ class KitChatBridge:
                             # stays tiny and in character.
                             'personality_core': window_voice_core(),
                             'scene': window_scene(self.runtime, state_after)}}
+        # Mid-fight the host can lose this packet like any other: rehydrate gives it back, so
+        # the host never has to leave the table to find the window (a purchased-book long run, T022).
+        self.runtime.save_kit_packet(turn_id, packet)
         speculative = speculative_branches(self.runtime, self.adjudicator, waiting, state_after, revision)
         timing = self.runtime.kit_timing(turn_id) or {}
         self.runtime.record_kit_timing(
@@ -8794,6 +8797,7 @@ class KitChatBridge:
         self.runtime.stage_kit_turn(turn_id, asked.revision, body)
         packet = {'stage': 'window_answer', 'turn_id': turn_id, 'instructions': WINDOW_ANSWER_RULE,
                   'schema': WINDOW_ANSWER_SCHEMA, 'input': {'window': window, 'player_reply': action}}
+        self.runtime.save_kit_packet(turn_id, packet)  # rehydrate returns it, as for the voice stage
         self.runtime.record_kit_timing(turn_id, mode='window_answer', prepare_started_at=started,
                                        prepared_at=time.time(), window_round_trips=1,
                                        runtime_prepare_ms=round((time.perf_counter() - clock) * 1000, 2),
