@@ -2,7 +2,7 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 134,
+  "state_revision": 135,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
@@ -11,7 +11,7 @@
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "54829597a4beaf16e54d2af3b3ac8cdfc19cf114",
+      "radarsaint/dnd-solo": "afcbe668921c885705ea22abd6e77f1256cdda94",
       "radarsaint/bfdm-corpus": "667a8d21616abb156e0cc78f1f572ac2a22debaa"
     },
     "context_inbox": {
@@ -25,8 +25,8 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2026-12-13",
-    "scope": "Triggered by dnd-solo PR #309 merge (A lost reaction-window packet comes back on rehydrate, merge commit 54829597a4beaf16e54d2af3b3ac8cdfc19cf114). Live main at 54829597a4beaf16e54d2af3b3ac8cdfc19cf114. No new #115 comments beyond 6598407850. BFDM main unchanged at 667a8d21616abb156e0cc78f1f572ac2a22debaa.",
-    "result": "Accept #309: reaction-window stages (_window_voice, _window_answer) now save_kit_packet so rehydrate returns the pending packet whole, matching other staged turns and host rules (do not prepare again). Four-line implementation fix for a reliability gap; no change to the mental model of turns, rehydrate, or ownership. No brain edit required. No unresolved semantic contradiction from this pass.",
+    "scope": "Triggered by dnd-solo PR #310 merge (At a threshold, the way in says so, and the go rule teaches thresholds, merge commit afcbe668921c885705ea22abd6e77f1256cdda94). Live main at afcbe668921c885705ea22abd6e77f1256cdda94. No new #115 comments beyond 6598407850. BFDM main unchanged at 667a8d21616abb156e0cc78f1f572ac2a22debaa.",
+    "result": "Accept #310: standing at a threshold (outside area), the exit into the room start is labelled Into <place> (he is outside it now), built from areas not words. The go rule explains thresholds as a DM habit: doors and guarded ways put him at the threshold, open places do not; into: true carries him through in the same move; already at a threshold, Into ... is the way in. Where he ends up is what you declare. Reinforces the existing contextual-arrival principle (section 2) and that tools must teach Kit how they work. No change to the mental model of arrival, ownership, or turns requiring a brain rewrite. No brain edit required. No unresolved semantic contradiction from this pass.",
     "resulting_brain_commit": "0cb3dcfff18df358bc65a1d8a8a461d837450cda",
     "reconciled_comment_id": 6598407850
   },
