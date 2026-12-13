@@ -43,7 +43,8 @@ class CheckRhythm(Stalls):
         packet = self.bridge.prepare('Can I make a check?', 'ask', one_pass=True)
         plan = self.plan_for(packet, move='ruling', table_presence='brief', roll_call={
             'skill': 'perception', 'mode': 'normal', 'target': 'none',
-            'cause': {'kind': 'position', 'ref': 'none', 'roots': []}})
+            'cause': {'kind': 'position', 'ref': 'none', 'roots': []},
+            'outcomes': {'pass': 'Scuffs lead to the door.', 'fail': 'The floor tells you nothing.'}})
         plan['public_brief'].update(reply_to='Can I make a check', scope='call')
         return self.bridge.complete('ask', {'decision': plan, 'performance': {'segments': [
             {'speaker': 'Kit', 'text': 'Feet or the door? Either way, roll me Perception.',
@@ -67,7 +68,7 @@ class CheckRhythm(Stalls):
         self.assertTrue(done.get('committed'))
         self.assertEqual(done.get('calls'), 1)
         self.assertNotIn('input', done)
-        self.assertIn('comes up', done['spoken'].lower())
+        self.assertIn('scuffs lead to the door', done['spoken'].lower())  # her prepared pass line
         self.assertNotIn('DC', done['spoken'])
         self.assertLess(after_ms, before)
         self.assertLess(after_ms, 50)
