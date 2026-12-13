@@ -1,0 +1,135 @@
+# Kit rules the turn
+
+Design, 2026-12-13. Status: **agreed with Brendon, not built.** Steps 1–3 are the fix; step 4 is the refactor that follows.
+
+**At the table:** the player hears the Python instead of Kit. Rolls she didn't prepare came back as engine
+lines that leaked hidden facts, pushback came out as canned text, some rulings came out as silence, and the
+engine's outcome was spliced into her lines as "Narrator:". Python-written "Kit:" lines in `runtime/` went from
+4 (Nov 3) to 47 (Dec 13). Every "one voice" fix was a patch, and the count never went down.
+
+**What a good DM does:** reads the player, decides what happens, calls the roll or doesn't, and tells it. The
+rulebook, the module, the notes and the dice sit behind the screen and serve that judgment. A master DM
+training a protégé hands over all of that *and the reasons*, so the protégé plays each moment the way an expert
+would.
+
+**Who owns it:** Kit judges and rules every turn. The Python is her mentor's screen and tools. It informs her
+before she decides, does the bookkeeping she asks for, and checks her math. It never decides for her and never
+speaks for her. (Brendon: "This is not a video game where Kit just does the speaking part. It's a bespoke
+protégé mantle where we are making her an expert.")
+
+## What the code does today (verified at main `6463316`)
+
+- **Her first instruction is the video-game split.** `kit_decision.HOST_INSTRUCTIONS`, sent on every live
+  one-pass turn, opens with *"The engine owns rules, dice, state and hidden information; you own the words."*
+  It refuses *"resolving what the engine did not (a hit, damage, a success, …)"*. The staged path's
+  `PRIVATE_INSTRUCTIONS` says *"The event has already been adjudicated; do not change its result."*
+- **Even her ordinary turn starts from the engine's decision.** `prepare_turn` runs the adjudicator first. Her
+  packet carries `accepted_public_event` (Book A: *"You go through the way to Mill Yard into the square."*)
+  before she has read the player. The `go` act lets her overrule a move (`kit_acts`, the engine's read is a
+  `hint`); nothing else works that way.
+- **Early routes in `prepare` decide, commit and speak before she sees the turn.** Each is tagged in
+  telemetry by `_answered` (counts are commits / places that set `spoken`):
+
+  | Route | Today | What it knows (its value as a tool) |
+  |---|---|---|
+  | `roll_pushback` (`_open_ask_pushback`) | Python rules on skill fit (`kit_moves.rule_pushback`), speaks "I hear you, but…" (2/4) | which skill the stored act calls for, and why |
+  | `roll_answer` (`_verified_roll_answer`) | resolves a bare roll, speaks the engine's result (3/5); legacy skim only | which open check a number answers |
+  | `prepared_roll` (`_prepared_answer`) | speaks the band (2/2) | **her own** pass/fail lines from her roll call (#311) |
+  | `knowledge_ask` (`_knowledge_lookup_ask`) | calls a knowledge check, speaks "Roll History." (1/1) | whether the question is beyond the character's baseline, which skill |
+  | `engine_spoken` (`_speak_prepared_engine_line`) | speaks the engine's check call or fire ruling (1/2) | that the action is a check, or what fire does here |
+  | `skim_release`, `skim_lookup`, `rescue_roll`, `fork_check`, `named_start` | read book text / crumbs aloud, commit (1–2 / 2–5); legacy skim only | the next read-aloud chunk, a page lookup, a crumb, a fork |
+  | opening "Yes" (`_commit_pending_opening`) | commits the engine's read-aloud instead of her pending opening (1/3) | that the player is ready |
+  | raised `PendingRuling` (CLI / `try_prepare`) | returns only `message`: hosts told to show `spoken` show nothing | the engine has no ruling: Kit must make one |
+  | `sourced_play` | always returns None | nothing: dead code |
+
+  In the long purchased-book run (103 lines, three saves) the live routes were: Kit's own turn 83,
+  `prepared_roll` 14, combat windows 2 + 2, `engine_spoken` 2. The skim routes run only on legacy skim openings.
+- **Splices.** `checked_record` added the engine's untold outcome to her lines as `Narrator:` (`untold_sentences`,
+  `floor_before_call`); a bare roll echo got `Kit: What do you do?` appended; after repeated rejections
+  `engine_line_record` speaks the engine's line in her place (0 times in that run).
+- **She is never told what finishes the turn.** Nothing in the packet says, in plain words, what the player has
+  to hear for the turn to be complete (the numbers, the hit, his HP). She finds out by being refused, or the
+  engine adds it behind her.
+
+## The turn, as designed
+
+1. **The player acts.**
+2. **Her tools lay it out, in plain English, read first.** One short block at the top of the packet:
+   - *The rules here:* what the rules say about this kind of act (the relevant rule text, not a verdict).
+   - *The book here:* what the module says about this place, person or thing (in scope, gated).
+   - *Where things stand:* the state that bears on it (positions, HP, conditions, what's waiting).
+   - *He can't know yet:* the hidden things in reach of this act.
+   - *A good DM here:* the craft note for this kind of moment, with its reason (BFDM is the source).
+   - *To finish this turn:* what the turn needs from her: if a roll is open, which roll and what it answers;
+     if a result is settled, the numbers he must hear.
+   The engine's reading of the act, where it has one, appears here as a **hint**, the way `go` already offers one.
+3. **Kit judges and rules.** She decides what happens: whether a roll is needed and for what, what a result
+   means here, what people do, what the place reveals. She declares it through her acts (`go`, `combat_acts`,
+   `handles`, `roll_call`, `reveal`), and says it in her voice.
+4. **Her tools do the bookkeeping she asked for and check her math.** Dice are rolled honestly, damage applied,
+   the sheet updated, secrets gated. If her words and the ledger disagree, or a line would give away something
+   hidden, the tool **offers** the correction in plain words. It is a safety net that rarely fires, because step 2
+   already put it in front of her.
+5. **Her ruling, her words and the state commit together** (`commit_kit_turn`, as today).
+6. **The player's sheet** (HP, slots, conditions) shows beside her words, kept current by the tools. The sheet is
+   the player's own record, not narration.
+
+The dice are honest: Kit decides what is attempted and what a result means, and the roll is what it is. That is
+the floor the Python owns.
+
+## What changes
+
+- **Her instructions** (`HOST_INSTRUCTIONS`, `PRIVATE_INSTRUCTIONS`, `play_card`): the first line becomes "You are
+  the DM: you rule each turn; your tools inform you and keep the books." Refusal (3) becomes the tools'
+  offer: a result she states must match the dice and the ledger.
+- **The cue card** (step 2) is built from what the packet already holds (`dm_context`, `secrets`, `acts`,
+  `open_ask`, `player_move`, the resolution's events) and the rules text the screen has, put into plain
+  sentences at the top. It fits the opening budget, raised from 30 KB to 50 KB for it.
+- **Early routes become tools.** None decides or speaks:
+  - `prepared_roll` stays instant: the line is hers, written when she called the roll (`authored: 'kit'`).
+  - `roll_pushback`: the skill-fit reasoning goes on her card ("the stored act is X; the rules tie it to Y
+    because …"); she makes the call.
+  - `knowledge_ask`: "beyond the baseline: a History check fits" goes on her card; she calls it or answers.
+  - `engine_spoken`: the engine's read becomes the hint; she calls the roll or rules on the fire.
+  - Raised `PendingRuling`: becomes her turn with the engine's question on her card (the `kit_ruling` pattern,
+    which already does this for unresolved attempts).
+  - Opening "Yes": sends the host to complete her pending opening, which already exists as her turn.
+  - `sourced_play`: removed (dead).
+  - Legacy skim routes: retired with the legacy skim path, or converted the same way (**Brendon decides**).
+- **The engine's read becomes a hint on ordinary turns** (`accepted_public_event` → a hint she confirms or
+  overrules), extending what `go` already does. This is the largest change. It comes last and is measured.
+- **Splices are gone** (her untold numbers are on her card instead). The repeated-rejection fallback commits the
+  events with her clean lines, never an engine line, and logs the turn so the cause gets fixed.
+- **A backstop at the exits** (`try_prepare`, `prepare`, `complete`, `finish`, the CLI print): a line that did
+  not come from her performance never leaves. In tests it fails loudly. In play it becomes her turn by the same
+  `kit_ruling` path, never a second mechanism.
+
+## Order of work (each step measured before the next)
+
+1. Instructions and the cue card on the ordinary turn: the biggest lever with the smallest change.
+2. The Map-live routes: `engine_spoken`, `roll_pushback`, `knowledge_ask`, raised rulings, opening "Yes".
+   Delete the splices. Add the sheet line.
+3. The backstop at the exits.
+4. The engine's read as a hint on ordinary turns.
+5. Retire the legacy skim routes (separate decluttering PR; can run alongside).
+
+Tests change with each step. A test that pinned engine text asserts what her tools put in front of her, or
+writes out an explicit Kit performance. No stand-ins that read engine text back as hers.
+
+## Not proven by tests
+
+What a real Kit does with the card, and the time it costs. Each step ends with a fresh host (not the agent who
+wrote the step) playing Book A and the purchased book: whose words reached the player, how often the net fired,
+and turns over 45 s.
+
+## Decided (Brendon, 2026-12-13)
+
+1. **Legacy skim routes are retired**, not converted, in their own decluttering PR, after confirming nothing
+   current depends on them. That also retires skim's separate reveal notebook.
+2. **The opening packet budget goes to 50 KB** to make room for the card. Each fresh-host run reports
+   opening packet size and turn times, since the host reads the whole packet every turn.
+3. **Steps 1–3 are the fix now. Step 4 (the engine's read as a hint everywhere) is the refactor that follows,**
+   measured against steps 1–3 in play. The card has to be in front of her before she is handed every decision.
+
+Superseded: the local WIP commit `fedf50b` on `root/only-kit-speaks` (a parallel "voice" stage with its own
+checks). It put the engine's decision first and is not the design.

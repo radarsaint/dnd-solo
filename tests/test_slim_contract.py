@@ -137,12 +137,14 @@ class SealedFalsePositive(unittest.TestCase):
 
 
 class PacketBudget(unittest.TestCase):
-    def test_the_opening_packet_is_under_30_kb(self):
+    def test_the_opening_packet_is_under_50_kb(self):
+        # Raised from 30 KB (Brendon, 2026-12-13) to make room for Kit's card
+        # (docs/rebuild/KIT_RULES_THE_TURN.md); later turns keep their own, tighter budget.
         for name in ('carcass.json', 'roadcamp.json', 'watchroom.json'):
             with self.subTest(room=name):
                 packet = Room(self, name).started['prepared']
                 size = len(json.dumps(packet, ensure_ascii=False, separators=(',', ':')).encode())
-                self.assertLess(size, 30000)
+                self.assertLess(size, 50000)
 
 
 if __name__ == '__main__':

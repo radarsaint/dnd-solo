@@ -104,7 +104,7 @@ class OpeningPacket(unittest.TestCase):
         for absent in ('DETAIL:', 'CLAIMS.', 'AGENDA.', 'PC STATE:', 'PLAN:'):
             self.assertNotIn(absent, text, absent)
         compact = len(json.dumps(packet, ensure_ascii=False, separators=(',', ':')).encode())
-        self.assertLess(compact, 30000, 'opening packet budget (as the CLI prints it)')
+        self.assertLess(compact, 50000, 'opening packet budget (as the CLI prints it; 50 KB since Kit\'s card)')
         self.assertIn('personality_core', packet['session_manifest']['body'])
         self.assertIn('story_brief', json.dumps(packet['input']))
         # The first turn still has the obvious scene, not a trimmed room.
