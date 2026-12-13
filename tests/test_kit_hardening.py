@@ -702,20 +702,17 @@ class NumericFactTests(unittest.TestCase):
 class RefusedAttemptTests(BridgeCase):
     """(g16) A refused attempt leaves a public trace the next turn can pick up."""
 
-    @no_go_offer  # the subject is main's recorded refusal
-    def test_refused_spell_is_recorded_and_reaches_the_next_turn(self, _):
-        with self.assertRaisesRegex(PendingRuling, 'noted in the public history'):
-            self.bridge.prepare('I wish for infinite gold.', 'spell')
-        self.assertEqual(self.runtime.load()[0], 1)
-        attempts = self.runtime.load()[1]['refused_attempts']
-        self.assertEqual(attempts[0]['action'], 'I wish for infinite gold.')
-        self.assertIn(kit_agent.UNSUPPORTED_RULING, attempts[0]['ruling'])
-        self.assertNotIn('Combat', attempts[0]['ruling'])
-        prepared = self.bridge.prepare('Fine. What are you all playing?', 'after', one_pass=True)
-        self.assertEqual(prepared['input']['private']['refused_attempts'], attempts)
-        self.assertEqual(prepared['input']['public']['refused_attempts'], attempts)
-        staged = self.bridge.prepare('And the stakes?', 'after-staged')
-        self.assertEqual(staged['input']['refused_attempts'], attempts)
+    @no_go_offer
+    def test_an_unsupported_spell_is_kits_to_rule(self, _):
+        # Before: refused and recorded with a canned line. Now the DM rules it: her turn,
+        # the tools' line a hint on her card, nothing committed before she answers.
+        prepared = self.bridge.prepare('I wish for infinite gold.', 'spell', one_pass=True)
+        self.assertEqual(prepared['stage'], 'one_pass')
+        self.assertEqual(self.runtime.load()[0], 0)
+        self.assertFalse(self.runtime.load()[1].get('refused_attempts'))
+        card = '\n'.join(prepared['first_try'])
+        self.assertIn('Nothing is decided yet: you decide what happens.', card)
+        self.assertIn('This is only a suggestion.', card)
 
     def test_host_input_problems_are_not_recorded(self):
         bridge = KitChatBridge(self.runtime, RoomAdjudicator())
@@ -723,15 +720,16 @@ class RefusedAttemptTests(BridgeCase):
             bridge.prepare('I inspect the fresco.', 'nomod')
         self.assertEqual(self.runtime.load()[0], 0)
 
-    @no_go_offer  # the subject is main's recorded refusal
-    def test_cli_marks_the_attempt_recorded(self, _):
+    @no_go_offer
+    def test_cli_gives_her_the_unsupported_attempt(self, _):
         self.runtime.close()
         out = io.StringIO()
-        with patch('sys.argv', ['kit_agent', 'prepare', '--db', str(self.path),
+        with patch('sys.argv', ['kit_agent', 'prepare', '--one-pass', '--db', str(self.path),
                                 '--action', 'I wish for infinite gold.']), contextlib.redirect_stdout(out):
             self.assertEqual(kit_agent.main(), 0)
         result = json.loads(out.getvalue())
-        self.assertEqual((result['stage'], result['attempt_recorded']), ('pending_ruling', True))
+        self.assertEqual(result['stage'], 'one_pass')
+        self.assertNotIn('spoken', result)
         self.runtime = Runtime(self.path)
 
 

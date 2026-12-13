@@ -5964,6 +5964,9 @@ def prepare_turn(runtime, adjudicator, action, use_memory=True, one_pass=False, 
         # The host decided this is not a game turn: nothing is adjudicated.
         return prepare_inputs(runtime, revision, state, action, resolution or table_talk_resolution(action),
                               use_memory, one_pass, table_talk=True)
+    if resolution is not None:
+        # Already read (an attempt the tools could not settle, given to Kit to rule).
+        return prepare_inputs(runtime, revision, state, action, resolution, use_memory, one_pass)
     if isinstance(adjudicator, RoomAdjudicator):
         # Every turn, not once: a commit may have mounted another room since the last one.
         adjudicator.mount(runtime.source())
@@ -8244,7 +8247,11 @@ class KitChatBridge:
                 rescued = kit_skim.rescue_roll(self.runtime, action)
                 if rescued is not None:
                     return self._answered(turn_id, 'rescue_roll', rescued)
-                self._held(action, exc)
+                ruled = self._hers_to_rule(action, exc)
+                if ruled is None:
+                    self._held(action, exc)
+                revision, body, planning_input = prepare_turn(
+                    self.runtime, self.adjudicator, action, use_memory, one_pass=one_pass, resolution=ruled)
         forked = kit_skim.fork_check(self.runtime, body)
         if forked is not None:
             return self._answered(turn_id, 'fork_check', forked)
@@ -8469,6 +8476,22 @@ class KitChatBridge:
         return {'stage': 'opening_committed', 'committed': True, 'turn_id': turn_id,
                 'pending_kind': 'opening', 'confirmation': True, 'spoken': spoken,
                 'public_event': public, 'revision': revision, 'input_recorded': False}
+
+    def _hers_to_rule(self, action, exc):
+        """An in-fiction attempt the tools could not settle (exc.attempt), out of a fight: the DM
+        rules it (docs/rebuild/KIT_RULES_THE_TURN.md). Her turn, with the tools' line as a hint on
+        her card; never a canned refusal. None leaves it a pending ruling: a question about the
+        player's input, or a fight, where combat_acts already brings the act to her."""
+        if not getattr(exc, 'attempt', False) or getattr(exc, 'host_error', None):
+            return None
+        state = self.runtime.load()[1]
+        if state_context.in_combat(state):
+            return None
+        event = {'type': 'beat', 'tags': ['attempt', 'kit_ruling'],
+                 'evidence': f'Player attempts: {str(action)[:300]}. Nothing rolled yet; Kit rules the outcome '
+                             'as an ordinary turn and may call a check (roll_call). Nothing hidden is learned '
+                             'unless a called check succeeds.'}
+        return Resolution('kit_ruling', player_message(str(exc)), [event])
 
     def _held(self, action, exc):
         """Main's pending ruling for a held input: logged, a refused attempt recorded in the public

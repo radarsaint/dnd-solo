@@ -60,13 +60,19 @@ class LooksAreNotPhysicalRulings(unittest.TestCase):
 
 class TryPrepareNeverRaises(unittest.TestCase):
     @no_go_offer  # the subject is try_prepare's conversion of main's refusal
-    def test_a_real_pending_ruling_becomes_a_result(self, _):
+    def test_an_attempt_the_tools_cannot_settle_is_hers_to_rule(self, _):
+        # Before: a canned refusal, recorded as a refused attempt. Now the DM rules it
+        # (docs/rebuild/KIT_RULES_THE_TURN.md); the tools' line is a hint on her card.
         runtime, bridge = crypt_bridge(self)
+        before = runtime.load()[0]
         out = bridge.try_prepare('I steal everything in the crypt.', 'j', one_pass=True)
-        self.assertEqual(out['stage'], 'pending_ruling')
-        self.assertFalse(out['committed'])
-        self.assertTrue(out['message'])
-        self.assertTrue(out.get('attempt_recorded'))
+        self.assertEqual(out['stage'], 'one_pass')
+        self.assertEqual(out['turn_id'], 'j')
+        self.assertNotIn('spoken', out)
+        self.assertEqual(runtime.load()[0], before, 'nothing commits before she answers')
+        card = '\n'.join(out['first_try'])
+        self.assertIn('Nothing is decided yet: you decide what happens.', card)
+        self.assertIn('This is only a suggestion.', card)
 
     def test_a_clarifying_ruling_becomes_a_result(self):
         runtime, bridge = crypt_bridge(self)

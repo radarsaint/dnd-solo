@@ -20,16 +20,21 @@ import re
 # Sources: kit_moves' module docstring (Brendon, 2026-11-13) and the social-check rule in
 # docs/voice/20-skills-working-model.md.
 MOVE_CRAFT = {
-    'look': 'what anyone would notice lands without a roll (passive first); call a check only for what is '
-            'truly uncertain, so a roll means something',
-    'talk': 'the person answers in their own voice from what they want and know; call a social check only when '
-            'their answer is truly uncertain, his approach could move them, and the result matters',
-    'recall': 'what his background would know, he knows; a knowledge check only goes past that',
-    'move': 'he goes where he said; if more than one way fits, name the ways on and let him choose',
-    'use': 'go by his sheet and the thing itself: what it does here, and what it costs him',
-    'fight': 'tell each hit, miss and number plainly so he can track his sheet; then hand him the floor',
-    'rest': 'say what the rest restores and what the time costs here',
-    'ask_dm': 'answer him as Kit, plainly; nothing in the scene hears it and a waiting roll still waits',
+    'look': 'If anyone would notice it just by being here, tell the player without a roll. Ask for a roll only '
+            'when it is truly uncertain whether the character finds it, so the roll means something.',
+    'talk': 'The person answers in their own voice, from what they want and what they know. Ask for a social '
+            'roll only when their answer is truly uncertain, the player\'s approach could change their mind, '
+            'and the result matters.',
+    'recall': 'Whatever the character\'s background would teach them, they already know. Ask for a knowledge '
+              'roll only for what goes beyond that.',
+    'move': 'The character goes where the player said. If more than one way fits, name the ways and let the '
+            'player choose.',
+    'use': 'Go by the character sheet and the thing itself: say what it does here and what it costs.',
+    'fight': 'Say each hit, miss and number plainly so the player can keep their sheet up to date, then let '
+             'them act.',
+    'rest': 'Say what the rest restores and how much time passes.',
+    'ask_dm': 'The player is asking you, the DM, not anyone in the scene. Answer plainly as Kit. Nobody in the '
+              'scene hears it, and any roll you asked for is still waiting.',
 }
 
 _NUMBER = re.compile(r'\d')
@@ -75,25 +80,29 @@ def lines(source, state, body, planning_input, move_kind=None):
     out = []
     stand = where_things_stand(state)
     if stand:
-        out.append('Where things stand: ' + stand)
+        out.append('The player\'s character right now: ' + stand)
     kind = body.get('kind')
     outcome = planning_input.get('check_outcome') or {}
     if outcome.get('result') in ('pass', 'fail'):
-        out.append('The roll is in, a %s: tell him what that means here. A pass gives what this check can find, '
-                   'a fail the plain view; the DC stays behind your screen.' % outcome['result'])
+        out.append('The player rolled and the roll %s. Tell them what that means here: on a pass they get what '
+                   'this roll could find; on a fail they get only what anyone would see. Never say the target '
+                   'number (DC).' % ('passed' if outcome['result'] == 'pass' else 'failed'))
     elif outcome.get('result') == 'kit_rules':
-        out.append('The roll is in and the book gives no number for it: you rule what it finds.')
+        out.append('The player rolled, and the book gives no target number for this. You decide what the roll '
+                   'finds.')
     if kind == 'kit_ruling':
-        out.append('Nothing is settled yet: you rule it. If the outcome is uncertain and it matters, call a roll '
-                   '(roll_call, with your pass and fail lines); otherwise tell him what happens.')
+        out.append('Nothing is decided yet: you decide what happens. If the outcome is uncertain and it matters, '
+                   'ask for a roll (roll_call, with a line for a pass and a line for a fail). Otherwise tell the '
+                   'player what happens.')
         hint = str(planning_input.get('accepted_public_event') or '').strip()
         if hint:
-            out.append('Your tools\' read, a hint only: "%s" Use it, ask him something better, or rule.' % hint)
+            out.append('Your notes suggest saying: "%s" This is only a suggestion. Use it, ask the player '
+                       'something better, or just decide.' % hint)
     elif kind not in ('opening', 'social') and not body.get('table_talk'):
         told = _sentences_with_numbers(planning_input.get('accepted_public_event'))
         if told:
-            out.append('He must hear, in your words: ' + ' '.join(told))
+            out.append('Tell the player these results in your own words, numbers included: ' + ' '.join(told))
     craft = MOVE_CRAFT.get(move_kind or '')
     if craft:
-        out.append('A good DM here: ' + craft + '.')
+        out.append('How a good DM handles this: ' + craft)
     return out

@@ -192,7 +192,7 @@ class RetainedPdfAndHostCycle(unittest.TestCase):
         self.assertFalse(burned.get('committed'), burned)
         self.assertNotIn('spoken', burned)
         card = '\n'.join(burned['first_try'])
-        self.assertIn('Nothing is settled yet: you rule it.', card)
+        self.assertIn('Nothing is decided yet: you decide what happens.', card)
         self.assertIn('set it alight', card)
         self.assertNotIn('DC', card)
 

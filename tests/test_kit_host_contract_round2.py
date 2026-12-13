@@ -188,8 +188,8 @@ class NormalHostPath(unittest.TestCase):
         self.assertFalse(packet.get('committed'), packet)
         self.assertNotIn('spoken', packet)
         card = '\n'.join(packet['first_try'])
-        self.assertIn('Nothing is settled yet: you rule it.', card)
-        self.assertIn('a hint only', card)
+        self.assertIn('Nothing is decided yet: you decide what happens.', card)
+        self.assertIn('This is only a suggestion.', card)
         self.assertIn('set it alight', card)
         self.assertNotIn('rules the act', card)
 
