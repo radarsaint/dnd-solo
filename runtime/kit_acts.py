@@ -95,8 +95,13 @@ GO_RULE = ('{exit, how} when the PC leaves here this turn by one of acts.go.exit
            'the trail to a place it leads, heads for it, climbs, swims, flies or teleports there); how is '
            + ', '.join(GO_WAYS) + '. hint is the engine\'s guess: confirm it, correct it, or say {"exit": "none"} '
            'when he stays (a step toward something, a look down the trail, following a person here). Not sure '
-           'which way he means, and it matters? Ask (ask_player) and leave go out. into: true when your '
-           'words put him inside the place he reaches, not at its threshold.')
+           'which way he means, and it matters? Ask (ask_player) and leave go out. '
+           'Where he ends up is what you declare, not only what you narrate: if your words move him, declare '
+           'go; with go left out he has not moved, so narrate him where he still is. Arrival works like the '
+           'table: an open place (a yard, a road) he walks straight into; a building, door or guarded way he '
+           'reaches at its threshold, outside, seeing only what the doorway shows. into: true when your words '
+           'carry him through that threshold in the same move ("he walks up to the mill and goes in"). Already '
+           'at a threshold, the exit labelled "Into ..." is the way in: when he goes in, declare it.')
 RULES = {'handles': HANDLES_RULE, 'downed': DOWNED_RULE, 'combat_acts': _combat_acts_rule(), 'go': GO_RULE}
 
 
