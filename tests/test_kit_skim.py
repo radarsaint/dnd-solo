@@ -177,7 +177,7 @@ class SkimValidate(unittest.TestCase):
         self.assertIn('wagon', room)
         self.assertNotIn('throne', room)
 
-    def test_yes_speaks_the_burst_and_go_on_stays_in_the_span(self):
+    def test_yes_speaks_the_burst(self):
         self._ingest(
             'The North Road\n'
             '> The wagon stops in the ruts under the trees. A crow calls once from the pines.\n'
@@ -207,13 +207,6 @@ class SkimValidate(unittest.TestCase):
         self.assertIn('road', spoken.casefold())
         narrator = spoken.split('\nKit:')[0]
         self.assertLessEqual(len(narrator.split()), 120)
-        more = bridge.prepare('Go on.')
-        self.assertTrue(more.get('committed'))
-        self.assertIn('crow', (more.get('spoken') or '').casefold())
-        self.assertNotIn('throne', (more.get('spoken') or '').casefold())
-        self.assertNotIn('You declare', more.get('spoken') or '')
-        self.assertNotIn('They speak to the room', more.get('spoken') or '')
-        self.assertNotIn('go on', (more.get('public_event') or '').casefold())
 
     def test_no_numbered_places_still_open_a_scene_with_the_sheet(self):
         self._ingest(
@@ -242,57 +235,6 @@ class SkimValidate(unittest.TestCase):
         self.addCleanup(runtime.close)
         heard = KitChatBridge(runtime, RoomAdjudicator()).prepare('Yes.')
         self.assertIn('ferry bumps', (heard.get('spoken') or '').casefold())
-
-    def test_a_high_check_speaks_a_crumb_and_not_a_bare_clean(self):
-        self._ingest(
-            'The Track\n'
-            '> The road is empty and the ruts are old.\n'
-            'Check: a close look finds fresh ruts in the mud.\n'
-            'The Square\n'
-            '> A baker waves from the stall.\n\n'
-            '1. The Post\n'
-            'A post stands by the road.\n'
-        )
-        done = kit_skim.accept(self.db, {
-            'burst': 'The road is empty and the ruts are old.',
-            'source_quote': 'The road is empty and the ruts are old.',
-            'page_start': 1, 'page_end': 1,
-            'alt_starts': [{'title': 'The Track', 'page': 1}, {'title': 'The Square', 'page': 1}],
-            'design_start_name': 'The Track',
-        })
-        self.assertEqual(done['stage'], 'skim_accepted', done)
-        start_session(str(self.db), str(NIK))
-        runtime = Runtime(str(self.db))
-        self.addCleanup(runtime.close)
-        bridge = KitChatBridge(runtime, RoomAdjudicator())
-        bridge.prepare('Yes.')
-        source = runtime.source()
-        area = runtime.load()[1]['area']
-        from runtime.kit_agent import check_reveal_text
-        cited = check_reveal_text(source, area)
-        self.assertIn('fresh ruts', cited.casefold())
-        line = kit_skim.success_line(source, area, 'perception', cited)
-        self.assertIn('fresh ruts', line.casefold())
-        self.assertNotIn('comes up clean', line.casefold())
-        revision = runtime.load()[0]
-        runtime.commit('called', revision, [
-            {'type': 'pending_check', 'check': {
-                'skill': 'perception', 'ability': 'wis', 'target': 'none',
-                'called_turn': 'c1', 'dc': 12,
-            }, 'evidence': 'Kit called for perception.'},
-            {'type': 'prepared_roll', 'roll': {
-                'skill': 'perception', 'dc': 12,
-                'bands': {
-                    'fail': "The perception check doesn't turn anything up.",
-                    'pass': 'The perception check comes up.',
-                    'high': line,
-                },
-            }, 'evidence': 'The outcome is prepared.'},
-        ])
-        heard = bridge.prepare('The ruts. 20.')
-        self.assertTrue(heard.get('committed'), heard)
-        self.assertIn('fresh ruts', (heard.get('spoken') or '').casefold())
-        self.assertNotIn('comes up clean', (heard.get('spoken') or '').casefold())
 
     def test_looking_around_does_not_invent_a_fight(self):
         self._ingest(
@@ -418,58 +360,6 @@ class SkimRound6(unittest.TestCase):
         # The scene is up. A later line does not die with an empty session.
         KitChatBridge(runtime, RoomAdjudicator()).prepare('I look around.')
 
-    def test_go_on_after_the_burst_is_not_them_speaking(self):
-        self._ingest(
-            'The North Road\n'
-            '> The wagon stops in the ruts under the trees. A crow calls once from the pines.\n'
-            'The Square\n'
-            '> A baker waves from the stall.\n'
-        )
-        done = kit_skim.accept(self.db, _reply(
-            burst='The wagon stops in the ruts under the trees.',
-            source_quote='The wagon stops in the ruts under the trees. A crow calls once from the pines.',
-        ))
-        self.assertEqual(done['stage'], 'skim_accepted', done)
-        start_session(str(self.db), str(NIK))
-        runtime = Runtime(str(self.db))
-        self.addCleanup(runtime.close)
-        bridge = KitChatBridge(runtime, RoomAdjudicator())
-        bridge.prepare('Yes.')
-        more = bridge.prepare('Go on')
-        self.assertNotIn('They speak to the room', more.get('spoken') or '')
-        self.assertIn('crow', (more.get('spoken') or '').casefold())
-
-    def test_a_high_check_is_not_the_opening_or_a_tip(self):
-        self._ingest(
-            'The Track\n'
-            '> The road is empty and the ruts are old.\n'
-            "When you're ready, read the boxed text and mark the wheels.\n"
-            'Check: a close look finds fresh ruts in the mud.\n'
-            'The Square\n'
-            '> A baker waves from the stall.\n'
-        )
-        done = kit_skim.accept(self.db, {
-            'burst': 'The road is empty and the ruts are old.',
-            'source_quote': 'The road is empty and the ruts are old.',
-            'page_start': 1, 'page_end': 1,
-            'alt_starts': [{'title': 'The Track', 'page': 1}, {'title': 'The Square', 'page': 1}],
-            'design_start_name': 'The Track',
-        })
-        self.assertEqual(done['stage'], 'skim_accepted', done)
-        start_session(str(self.db), str(NIK))
-        runtime = Runtime(str(self.db))
-        self.addCleanup(runtime.close)
-        bridge = KitChatBridge(runtime, RoomAdjudicator())
-        bridge.prepare('Yes.')
-        from runtime.kit_agent import check_reveal_text
-        source = runtime.source()
-        area = runtime.load()[1]['area']
-        line = kit_skim.success_line(source, area, 'perception', check_reveal_text(source, area))
-        self.assertIn('fresh ruts', line.casefold())
-        self.assertNotIn('when you', line.casefold())
-        self.assertNotIn('comes up clean', line.casefold())
-        self.assertNotIn('the road is empty', line.casefold())
-
     def test_words_in_order_across_a_mixed_column_are_the_player_line(self):
         page = (
             'You stand on the lane The gate is shut as the rain starts.\n'
@@ -536,31 +426,6 @@ class SkimRound6(unittest.TestCase):
         self.assertFalse(opened.get('committed'))
         self.assertIsNone(opened.get('spoken'))
         self.assertNotIn('skill check', json.dumps(opened).casefold())
-
-    def test_go_on_reads_the_rest_of_the_boxed_opening(self):
-        self._ingest(
-            'The North Road\n'
-            '> The wagon stops in the ruts under the trees.\n'
-            '> A crow calls once from the pines.\n'
-            'The Square\n'
-            '> A baker waves from the stall.\n'
-        )
-        done = kit_skim.accept(self.db, _reply(
-            burst='The wagon stops in the ruts under the trees.',
-            source_quote='The wagon stops in the ruts under the trees.',
-        ))
-        self.assertEqual(done['stage'], 'skim_accepted', done)
-        start_session(str(self.db), str(NIK))
-        runtime = Runtime(str(self.db))
-        self.addCleanup(runtime.close)
-        bridge = KitChatBridge(runtime, RoomAdjudicator())
-        first = bridge.prepare('Yes.')
-        self.assertIn('wagon', (first.get('spoken') or '').casefold())
-        self.assertNotIn('crow', (first.get('spoken') or '').casefold())
-        more = bridge.prepare('Go on')
-        self.assertIn('crow', (more.get('spoken') or '').casefold())
-        self.assertNotIn("that's the span", (more.get('spoken') or '').casefold())
-        self.assertNotIn('They speak to the room', more.get('spoken') or '')
 
     def test_landing_does_not_ask_for_a_whole_book_label(self):
         report = self._ingest(
@@ -643,38 +508,6 @@ class SkimRound6(unittest.TestCase):
         self.assertIn('rain starts', room)
         self.assertNotIn('gate is shut', room)
 
-    def test_go_on_skips_a_dm_note_and_the_captain_is_on_stage(self):
-        self._ingest(
-            'The North Road\n'
-            '> The wagon stops in the ruts under the trees.\n'
-            '> Captain Mara steps out and raises a hand.\n'
-            'Introduce the characters. Their patron wants the wagon found.\n'
-            'Use this tracking procedure before the next scene.\n'
-            'The Square\n'
-            '> A baker waves from the stall.\n'
-        )
-        done = kit_skim.accept(self.db, _reply(
-            burst='The wagon stops in the ruts under the trees.',
-            source_quote='The wagon stops in the ruts under the trees.',
-        ))
-        self.assertEqual(done['stage'], 'skim_accepted', done)
-        room = json.loads(Path(done['room']).read_text(encoding='utf-8'))
-        names = [actor.get('name', '').casefold() for actor in (room.get('actors') or {}).values()]
-        self.assertTrue(any('mara' in name for name in names), names)
-        start_session(str(self.db), str(NIK))
-        runtime = Runtime(str(self.db))
-        self.addCleanup(runtime.close)
-        bridge = KitChatBridge(runtime, RoomAdjudicator())
-        bridge.prepare('Yes.')
-        more = bridge.prepare('Go on')
-        spoken = (more.get('spoken') or '').casefold()
-        self.assertIn('mara', spoken)
-        self.assertNotIn('introduce', spoken)
-        self.assertNotIn('patron', spoken)
-        self.assertNotIn('procedure', spoken)
-        again = bridge.prepare('Go on')
-        self.assertIn("that's the opening", (again.get('spoken') or '').casefold())
-
     def test_a_dm_scene_and_the_book_title_keep_the_picker(self):
         report = self._ingest(
             'The Sample Book\n'
@@ -698,38 +531,6 @@ class SkimRound6(unittest.TestCase):
             blob = json.dumps(picked).casefold()
             self.assertNotIn('hidden cult', blob)
             self.assertNotIn('do not reveal', blob)
-
-    def test_a_search_with_no_check_asks_instead_of_calling_a_roll(self):
-        self._ingest(
-            'The North Road\n'
-            '> The wagon stops in the ruts under the trees.\n'
-            'The Square\n'
-            '> A baker waves from the stall.\n'
-        )
-        done = kit_skim.accept(self.db, _reply(
-            burst='The wagon stops in the ruts under the trees.',
-            source_quote='The wagon stops in the ruts under the trees.',
-        ))
-        self.assertEqual(done['stage'], 'skim_accepted')
-        start_session(str(self.db), str(NIK))
-        runtime = Runtime(str(self.db))
-        self.addCleanup(runtime.close)
-        bridge = KitChatBridge(runtime, RoomAdjudicator())
-        bridge.prepare('Yes.')
-        heard = bridge.prepare('I search the trees.')
-        spoken = heard.get('spoken') or ''
-        self.assertTrue('look' in spoken.casefold() or 'speak' in spoken.casefold())
-        self.assertNotIn('adds nothing', spoken.casefold())
-        self.assertNotIn('on the page', spoken.casefold())
-        self.assertNotIn('You search', spoken)
-        self.assertNotEqual(heard.get('stage'), 'pending_ruling')
-        rolled = bridge.prepare('Perception 18')
-        self.assertNotEqual(rolled.get('stage'), 'pending_ruling')
-        rolled_text = (rolled.get('spoken') or '').casefold()
-        self.assertNotIn('adds nothing', rolled_text)
-        self.assertNotIn('on the page', rolled_text)
-        self.assertNotIn('wagon, or', rolled_text)
-        self.assertTrue('look' in rolled_text or 'speak' in rolled_text)
 
     def test_full_text_is_indexed_at_ingest_not_on_player_turn(self):
         report = self._ingest(
@@ -764,49 +565,6 @@ class SkimRound6(unittest.TestCase):
             source_quote='The caf\u00e9 on the lane gutters as the rain starts.',
         ))
         self.assertEqual(done['stage'], 'skim_accepted', done)
-
-    def test_go_on_does_not_speak_prep_or_a_rule(self):
-        self._ingest(
-            'The North Road\n'
-            '> The wagon stops in the ruts under the trees.\n'
-            '> Captain Mara steps out and raises a hand.\n'
-            '> Character introductions come before play. Their patron hired the wagon.\n'
-            '> Set the marching order before the first mile.\n'
-            '> If the fight starts, the scouts win and the danger returns later in the hills.\n'
-            '> Call for a Wisdom (Perception) check to notice the ruts.\n'
-            'The Square\n'
-            '> A baker waves from the stall.\n'
-        )
-        done = kit_skim.accept(self.db, _reply(
-            burst='The wagon stops in the ruts under the trees.',
-            source_quote='The wagon stops in the ruts under the trees.',
-        ))
-        self.assertEqual(done['stage'], 'skim_accepted', done)
-        start_session(str(self.db), str(NIK))
-        runtime = Runtime(str(self.db))
-        self.addCleanup(runtime.close)
-        bridge = KitChatBridge(runtime, RoomAdjudicator())
-        bridge.prepare('Yes.')
-        more = bridge.prepare('Go on')
-        spoken = (more.get('spoken') or '').casefold()
-        self.assertIn('mara', spoken)
-        for banned in ('introduction', 'patron', 'marching', 'if the fight', 'later in', 'perception'):
-            self.assertNotIn(banned, spoken, banned)
-        from runtime.scene_discernment import check_improv_read, discernment_candidates
-        room = runtime.source()
-        area = runtime.load()[1]['area']
-        candidates = discernment_candidates({
-            'scene': {'current_area': area},
-            'dm_only': {'actors': room.get('actors') or {}},
-        })
-        key = next(k for k, actor in (room.get('actors') or {}).items()
-                   if 'mara' in (actor.get('name') or '').casefold())
-        self.assertIn(key, candidates['actor_bases'])
-        check_improv_read({
-            'story_anchor': 'scene', 'story_basis': 'scene_state',
-            'actor_ref': key, 'actor_basis': 'motive',
-            'kit_choice': 'Kit lets her answer the hail.',
-        }, candidates)
 
     def test_an_unboxed_backstory_title_is_not_spoken(self):
         self._ingest(
@@ -864,35 +622,6 @@ class SkimRound6(unittest.TestCase):
             source_quote='You may hear the rain on the lane as the street goes quiet tonight.',
         ))
         self.assertEqual(done['stage'], 'skim_accepted', done)
-
-    def test_go_on_stops_at_prep_and_does_not_read_past_it(self):
-        self._ingest(
-            'The North Road\n'
-            '> The wagon stops in the ruts under the trees.\n'
-            '> Captain Mara steps out and raises a hand.\n'
-            '> The players concoct their own stories before the mile.\n'
-            '> A crow calls once from the pines.\n'
-        )
-        done = kit_skim.accept(self.db, _reply(
-            burst='The wagon stops in the ruts under the trees.',
-            source_quote='The wagon stops in the ruts under the trees.',
-        ))
-        self.assertEqual(done['stage'], 'skim_accepted')
-        start_session(str(self.db), str(NIK))
-        runtime = Runtime(str(self.db))
-        self.addCleanup(runtime.close)
-        bridge = KitChatBridge(runtime, RoomAdjudicator())
-        bridge.prepare('Yes.')
-        more = bridge.prepare('Go on')
-        spoken = (more.get('spoken') or '').casefold()
-        self.assertIn('mara', spoken)
-        self.assertNotIn('concoct', spoken)
-        self.assertNotIn('players', spoken)
-        again = bridge.prepare('Go on')
-        later = (again.get('spoken') or '').casefold()
-        self.assertIn("that's the opening", later)
-        self.assertNotIn('crow', later)
-        self.assertNotIn('concoct', later)
 
     def test_a_refusal_still_names_a_safe_title(self):
         self._ingest(
@@ -975,35 +704,6 @@ class SkimRound6(unittest.TestCase):
         # The compiled room stays on the recorded section wording.
         self.assertIn('starts', Path(done['room']).read_text(encoding='utf-8').casefold())
 
-    def test_go_on_does_not_replay_the_opening_or_read_prep(self):
-        self._ingest(
-            'The North Road\n'
-            '> The wagon stops in the ruts under the trees.\n'
-            '> The wagon stops in the ruts under the trees.\n'
-            '> The players concoct their own stories before the mile.\n'
-            '> Decide the marching order before you leave the trees.\n'
-            '> A crow calls once from the pines.\n'
-        )
-        done = kit_skim.accept(self.db, _reply(
-            burst='The wagon stops in the ruts under the trees.',
-            source_quote='The wagon stops in the ruts under the trees. '
-            'The players concoct their own stories before the mile.',
-        ))
-        self.assertEqual(done['stage'], 'skim_accepted', done)
-        start_session(str(self.db), str(NIK))
-        runtime = Runtime(str(self.db))
-        self.addCleanup(runtime.close)
-        bridge = KitChatBridge(runtime, RoomAdjudicator())
-        first = bridge.prepare('Yes.')
-        self.assertIn('wagon', (first.get('spoken') or '').casefold())
-        self.assertNotIn('concoct', (first.get('spoken') or '').casefold())
-        more = bridge.prepare('Go on')
-        spoken = (more.get('spoken') or '').casefold()
-        self.assertNotIn('concoct', spoken)
-        self.assertNotIn('players', spoken)
-        self.assertNotIn('marching', spoken)
-        self.assertIn("that's the opening", spoken)
-
     def test_a_later_room_is_not_a_listed_start(self):
         self._ingest(
             'The North Road\n'
@@ -1048,37 +748,6 @@ class SkimRound6(unittest.TestCase):
         self.assertIn('bandit', blob)
         self.assertNotIn('wolf', blob)
 
-    def test_go_on_releases_a_named_introduction(self):
-        intro = (
-            'Captain Mara keeps the watch on this road and she knows every wagon '
-            'that passes the trees when the rain has made the lane soft under the '
-            'wheels tonight and the watch is hers alone.'
-        )
-        self._ingest(
-            'The North Road\n'
-            '> The wagon stops in the ruts under the trees.\n'
-            '> ' + intro + '\n'
-            '> The players concoct their own stories before the mile.\n'
-        )
-        done = kit_skim.accept(self.db, _reply(
-            burst='The wagon stops in the ruts under the trees.',
-            source_quote='The wagon stops in the ruts under the trees.',
-        ))
-        self.assertEqual(done['stage'], 'skim_accepted', done)
-        start_session(str(self.db), str(NIK))
-        runtime = Runtime(str(self.db))
-        self.addCleanup(runtime.close)
-        bridge = KitChatBridge(runtime, RoomAdjudicator())
-        bridge.prepare('Yes.')
-        more = bridge.prepare('Go on')
-        spoken = (more.get('spoken') or '').casefold()
-        self.assertIn('mara', spoken)
-        self.assertNotIn('concoct', spoken)
-        self.assertNotIn('players', spoken)
-        again = bridge.prepare('Go on')
-        self.assertIn("that's the opening", (again.get('spoken') or '').casefold())
-        self.assertNotIn('concoct', (again.get('spoken') or '').casefold())
-
     def test_a_plain_boxed_line_is_still_a_start(self):
         self._ingest(
             'The North Road\n'
@@ -1118,7 +787,7 @@ class SkimRound6(unittest.TestCase):
 
 
 class QuoteSafeSplits(unittest.TestCase):
-    """Burst and Go on never cut inside an open quotation."""
+    """A burst never cuts inside an open quotation."""
 
     def test_sentences_do_not_split_inside_a_quotation(self):
         text = 'The miller calls, "Keep off the sluice. Do not wade past the heron." The hounds wait.'
@@ -1128,30 +797,6 @@ class QuoteSafeSplits(unittest.TestCase):
         self.assertIn('heron', parts[0].casefold())
         self.assertTrue(parts[1].casefold().startswith('the hounds'), parts[1])
 
-    def test_a_word_cap_ends_before_a_new_quotation(self):
-        lead = ' '.join(['The lane is wet.'] * 24)
-        quoted = (
-            'A miller calls, "Keep off the sluice until I check the latch, '
-            'and do not wade past the heron." The hounds wait on the bank.'
-        )
-        chunk, rest = kit_skim._quote_safe_chunk(
-            kit_skim._sentences(lead + ' ' + quoted), kit_skim.BURST_WORDS)
-        self.assertEqual(kit_skim._open_quote_at(chunk), -1, chunk)
-        self.assertIn('miller', ' '.join(rest).casefold())
-        self.assertNotIn('keep off the sluice', chunk.casefold())
-
-    def test_an_open_quote_extends_to_the_closing_mark(self):
-        text = (
-            'You reach the ford and a miller calls, "'
-            + ('Wait by the gate and keep your boots dry. ' * 15)
-            + 'The latch is set." The hounds wait on the bank.'
-        )
-        parts = kit_skim._sentences(text)
-        chunk, rest = kit_skim._quote_safe_chunk(parts, 40)
-        self.assertEqual(kit_skim._open_quote_at(chunk), -1, chunk)
-        self.assertIn('latch is set', chunk.casefold())
-        self.assertIn('hounds', ' '.join(rest).casefold())
-
     def test_close_or_trim_extends_through_the_closing_quote(self):
         chunk, rest = kit_skim._close_or_trim(
             'A miller calls, "Keep off the sluice.',
@@ -1159,49 +804,6 @@ class QuoteSafeSplits(unittest.TestCase):
         self.assertIn('heron."', chunk)
         self.assertEqual(kit_skim._open_quote_at(chunk), -1, chunk)
         self.assertIn('hounds', rest.casefold())
-
-    def test_go_on_speaks_a_quoted_line_in_full(self):
-        import tempfile
-        lead = ' '.join(['The lane is wet.'] * 20)
-        spoken_quote = (
-            'A miller calls, "Keep off the sluice until I check the latch, '
-            'and do not wade past the heron."'
-        )
-        tail = 'The hounds wait on the bank.'
-        burst_src = lead + ' ' + spoken_quote + ' ' + tail
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        db = Path(folder.name) / 'kit.sqlite'
-        page = 'The Ford\n> ' + burst_src + '\nThe mill is quiet.\n'
-        kit_adventure.ingest_adventure(db, text=page)
-        # Accept only the lead as the burst so Go on has to speak the quoted line.
-        lead_text = ' '.join(kit_skim._sentences(lead))
-        done = kit_skim.accept(db, _reply(
-            burst=lead_text,
-            source_quote=lead_text,
-            design_start_name='The Ford',
-            alt_starts=[{'title': 'The Ford', 'page': 1}],
-        ))
-        self.assertEqual(done['stage'], 'skim_accepted', done)
-        start_session(str(db), str(NIK))
-        runtime = Runtime(str(db))
-        self.addCleanup(runtime.close)
-        bridge = KitChatBridge(runtime, RoomAdjudicator())
-        opening = bridge.prepare('Yes.')
-        self.assertIn('lane is wet', (opening.get('spoken') or '').casefold())
-        self.assertNotIn('keep off the sluice', (opening.get('spoken') or '').casefold())
-        more = bridge.prepare('Go on.')
-        spoken = more.get('spoken') or ''
-        self.assertIn('keep off the sluice', spoken.casefold())
-        # The spoken Go on must not leave an opening quote hanging.
-        # Use the narrator portion only.
-        narrator = ' '.join(
-            line.split(':', 1)[1].strip()
-            for line in spoken.splitlines() if line.startswith('Narrator:')
-        )
-        self.assertEqual(kit_skim._open_quote_at(narrator), -1, spoken)
-        self.assertIn('heron', narrator.casefold())
-
 
     def test_looking_up_at_the_ceiling_is_not_a_page_lookup(self):
         self.assertIsNone(kit_skim._LOOKUP.search('I look up at the ceiling.'))

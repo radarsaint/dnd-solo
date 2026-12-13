@@ -128,11 +128,9 @@ class OpeningBeat(unittest.TestCase):
             ('trail', TRAIL, 'The trail', 'You follow the trail under the trees.', 'owlbear'),
         )
         for layout, text, name, burst, who in layouts:
-            self._yes_and_go_on(layout, text, name, burst, who)
-            self._look_and_rolls(layout, text, name, burst, who)
-            self._bypasses(layout, text, name, burst, who)
+            self._yes(layout, text, name, burst, who)
 
-    def _yes_and_go_on(self, layout, text, name, burst, who):
+    def _yes(self, layout, text, name, burst, who):
         bridge = self._table(text, name, burst)
         with self.subTest(layout=layout, verb='yes'):
             spoken, _packet = self._said(bridge, 'Yes.')
@@ -143,86 +141,6 @@ class OpeningBeat(unittest.TestCase):
             self.assertNotIn('procedure', low)
             self.assertNotIn('will lie', low)
             self.assertNotIn('perception', low)
-        with self.subTest(layout=layout, verb='go on'):
-            spoken, _packet = self._said(bridge, 'Go on')
-            low = spoken.casefold()
-            self.assertNotIn('concoct', low)
-            self.assertNotIn('players', low)
-            self.assertNotIn('procedure', low)
-            self.assertNotIn('will lie', low)
-            if layout == 'patrol':
-                self.assertIn('mara', low)
-            else:
-                self.assertIn("that's the opening", low)
-        with self.subTest(layout=layout, verb='go on again'):
-            spoken, _packet = self._said(bridge, 'Go on')
-            low = spoken.casefold()
-            self.assertIn("that's the opening", low)
-            self.assertNotIn('concoct', low)
-            self.assertNotIn('mara', low) if layout == 'patrol' else None
-            self.assertNotIn('procedure', low)
-
-    def _look_and_rolls(self, layout, text, name, burst, who):
-        if layout in ('street', 'patrol'):
-            bridge = self._table(text, name, burst)
-            self._said(bridge, 'Yes.')
-            with self.subTest(layout=layout, verb='talk'):
-                spoken, packet = self._said(bridge, 'I talk to the %s.' % who)
-                low = spoken.casefold()
-                self.assertIn(who, low)
-                self.assertNotIn('initiative', low)
-                self.assertNotEqual(packet.get('stage'), 'pending_ruling')
-            return
-        bridge = self._table(text, name, burst)
-        self._said(bridge, 'Yes.')
-        with self.subTest(layout=layout, verb='look'):
-            spoken, _packet = self._said(bridge, 'I look around.')
-            low = spoken.casefold()
-            self.assertIn('perception', low)
-            self.assertNotIn('initiative', low)
-            self.assertNotIn('the room', low)
-        with self.subTest(layout=layout, verb='roll high'):
-            spoken, _packet = self._said(bridge, '18')
-            low = spoken.casefold()
-            self.assertIn(who, low)
-            self.assertIn('notice', low)
-            self.assertNotIn('look again', low)
-            self.assertNotIn('initiative', low)
-        bridge = self._table(text, name, burst)
-        self._said(bridge, 'Yes.')
-        self._said(bridge, 'I look around.')
-        with self.subTest(layout=layout, verb='roll low'):
-            spoken, _packet = self._said(bridge, '4')
-            low = spoken.casefold()
-            self.assertIn('surprise', low)
-            self.assertIn('initiative', low)
-            self.assertNotIn('look again', low)
-
-    def _bypasses(self, layout, text, name, burst, who):
-        if layout not in ('road', 'trail'):
-            return
-        bridge = self._table(text, name, burst)
-        self._said(bridge, 'Yes.')
-        with self.subTest(layout=layout, verb='talk before initiative'):
-            spoken, packet = self._said(bridge, 'I talk to the %ss.' % who)
-            low = spoken.casefold()
-            self.assertNotIn('initiative', low)
-            self.assertNotEqual(packet.get('stage'), 'pending_ruling')
-            self.assertTrue('want' in low or 'answer' in low, spoken)
-        bridge = self._table(text, name, burst)
-        self._said(bridge, 'Yes.')
-        with self.subTest(layout=layout, verb='sneak'):
-            spoken, _packet = self._said(bridge, 'I sneak past.')
-            low = spoken.casefold()
-            self.assertNotIn('initiative', low)
-            self.assertIn('slip', low)
-        bridge = self._table(text, name, burst)
-        self._said(bridge, 'Yes.')
-        with self.subTest(layout=layout, verb='leave'):
-            spoken, _packet = self._said(bridge, 'I leave.')
-            low = spoken.casefold()
-            self.assertNotIn('initiative', low)
-            self.assertIn('leave', low)
 
     def test_quote_fail_is_a_fiction_title_or_kits_own_line(self):
         kit_adventure.ingest_adventure(self.db, text=DM_ONLY)

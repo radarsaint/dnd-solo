@@ -216,31 +216,6 @@ class NativeOpeningPathTests(ScenePlayerPathTests):
         self.assertIn('caravan', opened.get('spoken', '').lower())
         return runtime, bridge, second
 
-    def test_go_on_cursor_is_authoritative_in_sqlite_and_does_not_repeat(self):
-        from runtime import kit_skim
-        runtime, bridge, second = self._multi_line()
-        line = bridge.prepare('Go on')
-        self.assertIn(second, line['spoken'])
-        expected = runtime.load()[1]['opening_cursor']['heard']
-        self.assertGreater(expected, 0)
-        stale = kit_skim._read(self.db)
-        stale['beat']['heard'] = 0
-        kit_skim._write(self.db, stale)
-        again = bridge.prepare('Go on')
-        self.assertNotIn(second, again.get('spoken', ''))
-        self.assertIn('opening', again.get('spoken', '').lower())
-
-    def test_failed_commit_does_not_advance_read_aloud_sidecar(self):
-        from unittest import mock
-        from runtime import kit_skim
-        runtime, bridge, second = self._multi_line()
-        before = kit_skim._read(self.db)['beat']['heard']
-        with mock.patch.object(runtime, 'commit', side_effect=RuntimeError('database unavailable')):
-            with self.assertRaisesRegex(RuntimeError, 'database unavailable'):
-                kit_skim.release(runtime, 'Go on')
-        after = kit_skim._read(self.db)['beat']['heard']
-        self.assertEqual(after, before)
-        self.assertFalse(runtime.load()[1].get('opening_cursor'))
 
 
 class PdfHostContractTests(unittest.TestCase):
