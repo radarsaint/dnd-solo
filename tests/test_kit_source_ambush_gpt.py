@@ -123,10 +123,11 @@ class SourceAuthoredAmbush(unittest.TestCase):
         self.assertNotIn('initiative', card.casefold())
         self.assertNotIn('initiative', public.casefold())
         spoken = self._kit_tells(result, '18', [
-            {'speaker': 'Narrator', 'text': 'Eighteen. Two figures crouch in the brush beside the road, '
+            {'speaker': 'Narrator', 'text': 'Eighteen. Two bandits crouch in the brush beside the road, '
                                             'and neither has seen that you spotted them.'},
             {'speaker': 'Kit', 'text': 'What do you do?'}])
-        self.assertIn('Two figures crouch', spoken)
+        # The pass revealed them: she names what was spotted (the save decides, not the opening notes).
+        self.assertIn('Two bandits crouch', spoken)
         self.assertNotIn('initiative', spoken.casefold())
         state = self.runtime.load()[1]
         self.assertFalse(state.get('combat'))

@@ -10410,6 +10410,23 @@ def _validate_sourced_performance(runtime, body, plan, performance):
         return performance
     if not beat or not beat.get('source_verified'):
         return performance
+    # The save decides who is still hidden, not the opening notebook: a person this turn reveals
+    # (a passed Perception roll) is hers to name (tests/test_kit_source_ambush_gpt).
+    try:
+        revision, _ = runtime.load()
+        after = runtime.preview_state(revision, list((body or {}).get('events') or []))
+        actors, specs = after.get('actors') or {}, runtime.source().get('actors') or {}
+
+        def seen(person):
+            # A group in the notes ("bandit") is its numbered actors in the save (bandit_1, bandit_2).
+            pid = str(person.get('id') or '')
+            keys = [k for k in actors if k == pid or re.fullmatch(re.escape(pid) + r'_\d+', k)]
+            return bool(keys) and not any(
+                state_context.unperceived({**(specs.get(k) or {}), **actors[k]}) for k in keys)
+        beat = {**beat, 'people': [{**person, 'revealed': True} if person.get('hidden') and seen(person)
+                                   else person for person in beat.get('people') or ()]}
+    except (InvalidChange, KeyError, TypeError):
+        pass
     action = (body or {}).get('action') or ''
     try:
         facts = kit_perform.host_facts_for(runtime, action)
