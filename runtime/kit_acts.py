@@ -79,30 +79,35 @@ SCHEMAS = {'handles': HANDLES_SCHEMA, 'downed': DOWNED_SCHEMA, 'combat_acts': _c
 # Offered fields Kit may leave out: the engine's own read stands (combat_acts, #122; go).
 OPTIONAL_FIELDS = ('combat_acts', 'go')
 
-HANDLES_RULE = ('{target, act} only when the PC physically works a listed thing this turn (pries, lifts, '
-                'pushes, takes, climbs, opens, stabs it; "it" counts). Looking, examining, a step toward it or a '
-                'question is not handling: leave handles out (it is none). With none, never narrate a listed '
-                'thing moving or opening, or a hidden creature.')
-DOWNED_RULE = ('The PC is down at 0 hit points and acts.downed.foes act before his next turn. Your call, by '
-               'what they want: {"act": "attack"} (a hit on him is a critical hit: two failed death saves) or '
-               '{"act": "turn_away"} (they leave him be).')
+HANDLES_RULE = ('When the player physically works a listed feature, the handling decision records which '
+                'thing and what the player does. A pronoun can be enough to identify the feature. Looking, '
+                'examining, approaching, or asking a question leaves the feature alone. If a hands-on '
+                'attempt never reaches a listed feature, the tools expect a reason. Until the feature is '
+                'handled, the tools leave it as it was and keep anything it hides under wraps.')
+DOWNED_RULE = ('The player character is at zero hit points and the listed foes act before his next turn. '
+               'What the foes want is a good guide to whether they attack or turn away. A critical hit on '
+               'the downed character marks two failed death saves.')
+
+
 def _combat_acts_rule():
     from . import kit_combat_acts
     return kit_combat_acts.RULE
 
 
-GO_RULE = ('{exit, how} when the PC leaves here this turn by one of acts.go.exits, however he says it (follows '
-           'the trail to a place it leads, heads for it, climbs, swims, flies or teleports there); how is '
-           + ', '.join(GO_WAYS) + '. hint is the engine\'s guess: confirm it, correct it, or say {"exit": "none"} '
-           'when he stays (a step toward something, a look down the trail, following a person here). Not sure '
-           'which way he means, and it matters? Ask (ask_player) and leave go out. '
-           'Where he ends up is what you declare, not only what you narrate: if your words move him, declare '
-           'go; with go left out he has not moved, so narrate him where he still is. Arrival works like the '
-           'table: an open place (a yard, a road) he walks straight into; a building, door or guarded way he '
-           'reaches at its threshold, outside, seeing only what the doorway shows. into: true when your words '
-           'carry him through that threshold in the same move ("he walks up to the mill and goes in"). Already '
-           'at a threshold, the exit labelled "Into ..." is the way in: when he goes in, declare it.')
+GO_RULE = ('A travel decision records the offered exit and how the player travels. The suggested exit is '
+           'the tools\' reading. You can confirm it, choose a different offered exit, or record that he '
+           'stays. If the destination matters and the player is unclear, a question usually saves a '
+           'wrong turn. Without a travel decision his location stays where it was. An open yard or road '
+           'can be entered directly. A building or guarded way normally brings him to the threshold. '
+           'If he also goes through in the same move, setting `into` to true records that he goes inside. '
+           'From the threshold, the exit labelled "Into ..." is the way inside.')
 RULES = {'handles': HANDLES_RULE, 'downed': DOWNED_RULE, 'combat_acts': _combat_acts_rule(), 'go': GO_RULE}
+REMINDERS = {
+    'handles': 'You can record how the player handles a listed feature.',
+    'downed': 'You can decide how the listed foes act while the player character is down.',
+    'combat_acts': "You can record the player's combat actions in order.",
+    'go': 'You can record travel through a listed exit.',
+}
 
 
 def _is_none(value):
@@ -290,7 +295,7 @@ def check(plan, body):
 
 
 def model_view(offers):
-    """The packet's private ``acts`` block (each field's one-line rule is a first_try line)."""
+    """The turn's private act offers, with their procedures in the session briefing."""
     view = {}
     for field, offer in (offers or {}).items():
         if field == 'handles' and offer:

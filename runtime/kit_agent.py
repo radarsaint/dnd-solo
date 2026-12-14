@@ -7948,8 +7948,8 @@ def first_try_lines(runtime, body, planning_input):
         lines.append('A look or listen through a threshold: describe only threshold_view; the PC has not moved.')
     if planning_input.get('open_threads'):
         lines.append('Open threads are listed in open_threads: pay off or drop them before the scene ends.')
-    for field in planning_input.get('acts') or {}:
-        lines.append(f'acts.{field}: ' + kit_acts.RULES[field])
+    if planning_input.get('acts'):
+        lines.append(' '.join(kit_acts.REMINDERS[field] for field in planning_input['acts']))
     held = planning_input.get('held_description')
     if held:
         lines.append(f"The roll is in ({held['roll']}): deliver the held {held['kind']} description now, "
@@ -8708,6 +8708,7 @@ class KitChatBridge:
             packet = {'first_try': first_try, 'turn_id': turn_id, 'stage': 'one_pass', **notice,
                       'performance_variant': performance_variant,
                       'instructions': kit_decision.HOST_INSTRUCTIONS,
+                      'act_rules': kit_acts.RULES,
                       'schema': kit_decision.HOST_SCHEMA,
                       'host_retry': kit_decision.HOST_RETRY,
                       'input': {'private': planning_input,
@@ -8718,6 +8719,7 @@ class KitChatBridge:
         else:
             packet = {'first_try': first_try, 'turn_id': turn_id, 'stage': 'private_decision', **notice,
                       'instructions': PRIVATE_INSTRUCTIONS, 'schema': PLAN_SCHEMA,
+                      'act_rules': kit_acts.RULES,
                       'performance_limits': performance_limits(), 'host_retry': HOST_RETRY_NOTE,
                       'input': planning_input}
         if spine:
@@ -8989,7 +8991,7 @@ class KitChatBridge:
         variant = timing.get('performance_variant') or DEFAULT_BRIDGE_VARIANT
         # The same session body the one-pass packet sends (_stage): the host contract.
         session = {'performance_variant': variant, 'instructions': kit_decision.HOST_INSTRUCTIONS,
-                   'schema': kit_decision.HOST_SCHEMA, 'host_retry': kit_decision.HOST_RETRY,
+                   'act_rules': kit_acts.RULES, 'schema': kit_decision.HOST_SCHEMA, 'host_retry': kit_decision.HOST_RETRY,
                    'personality_core': personality_core_text(source=self.runtime.source())}
         _, state = self.runtime.load()
         if state.get('player_sheet'):

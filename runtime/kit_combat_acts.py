@@ -41,12 +41,11 @@ ENTRY_SCHEMA = {'type': 'object', 'additionalProperties': False,
                                'says': {'type': ['string', 'null']}},
                 'required': ['kind', 'order']}
 SCHEMA = {'type': 'array', 'items': ENTRY_SCHEMA, 'maxItems': 8}
-RULE = ('combat_acts: one entry per thing the player does this turn, in his order (order 1, 2, ...): '
-        'kind (' + ', '.join(KINDS) + '), target (an offered actor id), weapon (on his sheet) or spell '
-        '(on his sheet) or reaction (an offered reaction id), roll (his stated roll or Avrae paste, '
-        'verbatim; null if none), thrown (true only when he throws the weapon), distance_ft and way (away|toward) for a move, says (his words for it). '
-        'Declare what he said, not what would be wise; the engine refuses what the rules do not allow, '
-        'and asks for a missing roll.')
+RULE = ('A combat decision records one entry per act the player described, numbered from one in the '
+        'order he gave them. Each entry names the type of action and can refer to an offered target or '
+        'reaction, a weapon or spell from his sheet, and the distance and direction of movement. It can '
+        'also keep his wording and note that he threw a weapon. His roll or dice paste goes in as stated. '
+        'The tools ask for a missing roll and return acts the rules disallow.')
 
 
 def sheet_names(state):

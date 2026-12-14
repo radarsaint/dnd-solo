@@ -14,11 +14,12 @@ SAID = {'segments': [{'speaker': 'Kit', 'text': 'You walk on.'}]}
 
 
 class GoInto(Book):
-    def bridge(self):
+    def bridge(self, manifests=False):
         session = str(Path(self.tmp) / 'go.sqlite')
         self.assertTrue(start_session(session, str(SHEET), room=str(self.rooms['1'])).get('committed'))
         self.runtime = Runtime(session)
-        return KitChatBridge(self.runtime, RoomAdjudicator(roll=lambda: 10, npc_roll=lambda: 10))
+        return KitChatBridge(self.runtime, RoomAdjudicator(roll=lambda: 10, npc_roll=lambda: 10),
+                             manifests=manifests)
 
     def go(self, into):
         bridge = self.bridge()
@@ -58,9 +59,20 @@ class GoInto(Book):
         self.assertEqual(state['area'], start)
 
     def test_the_rule_teaches_the_threshold(self):
-        from runtime import kit_acts
-        for words in ('what you declare', 'threshold', 'Into ...', 'into: true'):
-            self.assertIn(words, kit_acts.GO_RULE)
+        bridge = self.bridge(manifests=True)
+        first = bridge.prepare('I head for the mill yard.', 'travel', one_pass=True)
+        session = first['session_manifest']
+        rule = session['body']['act_rules']['go']
+        for words in ('travel decision', 'threshold', 'Into ...', '`into` to true'):
+            self.assertIn(words, rule)
+        exit_id = first['input']['private']['acts']['go']['hint']
+        bridge.complete('travel', {'decision': {'go': {'exit': exit_id}}, 'performance': SAID})
+        next_packet = bridge.prepare('I go in.', 'inside', one_pass=True)
+        self.assertEqual(next_packet['session_manifest'], {'hash': session['hash'], 'cached': True})
+        card = '\n'.join(next_packet['first_try'])
+        self.assertIn('You can record travel through a listed exit.', card)
+        self.assertNotIn(rule, card)
+        self.assertEqual(bridge.rehydrate('inside')['session_manifest'], session)
 
 
 class Inward(unittest.TestCase):
