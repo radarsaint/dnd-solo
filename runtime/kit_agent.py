@@ -1183,11 +1183,12 @@ INITIATIVE_PENDING_LINE = ('The fight is on and initiative is pending. Kit takes
 
 class RoomAdjudicator:
     def __init__(self, perception=None, insight=None, roll=None, sleight_of_hand=None, source=None,
-                 npc_roll=None):
+                 npc_roll=None, kit_dice=None):
         self.perception = perception
         self.insight = insight
         self.roll = roll
         self.npc_roll = npc_roll  # the NPC's behind-the-screen d20 (tests); else seeded
+        self.kit_dice = kit_dice  # die(sides) for the dice Kit rolls herself (tests seed it); else honest
         self.sleight_of_hand = sleight_of_hand
         self.source = source  # the mounted room's source; prepare_turn refreshes it every turn
         self.last_said = ''   # Kit's last public line, for the exit in view (one resolve)
@@ -9323,8 +9324,9 @@ class KitChatBridge:
                                      '(run rehydrate if you lost a manifest body).')
                 output = {key: value for key, value in output.items() if key != 'manifest'}
             looked = self._look_up(turn_id, output)
-            if looked is not None:
-                return looked
+            rolled = self._roll(turn_id, output)
+            if looked is not None or rolled is not None:
+                return self._for_her_eyes(turn_id, looked, rolled)
             with self._question_allowance(turn_id):
                 result = self._complete(turn_id, output, degraded)
         except ReadAhead as exc:
@@ -9362,6 +9364,36 @@ class KitChatBridge:
         return {'stage': 'looked_up', 'committed': False, 'turn_id': turn_id, 'for_kit_only': told,
                 'next_step': 'This is for you, not the player. Now send your turn again (complete, same turn id) '
                              'without look_up.'}
+
+    def _roll(self, turn_id, output):
+        """Kit rolls dice herself (decision.roll, her toolset row 3): a DM rolling behind the screen
+        when a roll matters. The tools roll honestly and log it; nothing commits, the game does not
+        change, and what the result means stays hers to decide."""
+        decision = output.get('decision') if isinstance(output, dict) else None
+        if not isinstance(decision, dict) or 'roll' not in decision:
+            return None
+        from . import kit_dice
+        require(self.runtime.pending_kit_turn(turn_id) is not None, 'No turn is waiting under that turn id')
+        told = kit_dice.roll(decision['roll'], getattr(self.adjudicator, 'kit_dice', None))
+        # Her log, beside the turn's timing (kit_telemetry): never the ledger, never game state.
+        prior = self.runtime.kit_timing(turn_id) or {}
+        self.runtime.record_kit_timing(turn_id, her_rolls=list(prior.get('her_rolls') or []) + [
+            {key: entry[key] for key in ('for', 'dice', 'rolled', 'kept', 'modifier', 'total') if key in entry}
+            for entry in told])
+        return told
+
+    @staticmethod
+    def _for_her_eyes(turn_id, looked, rolled):
+        """What she asked for, privately; her turn still waits for her to send it again."""
+        if rolled is None:
+            return looked
+        asked = 'look_up and roll' if looked is not None else 'roll'
+        return {'stage': 'looked_up_and_rolled' if looked is not None else 'rolled', 'committed': False,
+                'turn_id': turn_id,
+                'for_kit_only': {**((looked or {}).get('for_kit_only') or {}), 'rolls': rolled},
+                'next_step': 'These rolls are for you, not the player, and they are logged. What they mean is your '
+                             'call. Now send your turn again (complete, same turn id) without %s; if a roll '
+                             'matters to the player, say what happens in your own words.' % asked}
 
     def _same_fixed_plan(self, stored, plan, state, body):
         """The stored decision when ``plan`` is the same decision the host first sent. The
