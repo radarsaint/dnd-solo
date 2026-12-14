@@ -9307,6 +9307,9 @@ class KitChatBridge:
                     manifest_note = ('manifest is optional; the one sent did not match this turn and was ignored '
                                      '(run rehydrate if you lost a manifest body).')
                 output = {key: value for key, value in output.items() if key != 'manifest'}
+            looked = self._look_up(turn_id, output)
+            if looked is not None:
+                return looked
             with self._question_allowance(turn_id):
                 result = self._complete(turn_id, output, degraded)
         except ReadAhead as exc:
@@ -9326,6 +9329,24 @@ class KitChatBridge:
         if manifest_note:
             result['notes'] = list(result.get('notes') or []) + [manifest_note]
         return result
+
+    def _look_up(self, turn_id, output):
+        """Kit asked what a hidden thing on her card is (decision.look_up, Brendon 2026-12-13): a DM
+        checking her notes. Nothing commits; she is told, privately, and sends her turn again."""
+        decision = output.get('decision') if isinstance(output, dict) else None
+        if not isinstance(decision, dict) or 'look_up' not in decision:
+            return None
+        from . import kit_card
+        handles = decision['look_up']
+        handles = [handles] if isinstance(handles, str) else handles
+        require(isinstance(handles, list) and handles and all(isinstance(h, str) for h in handles),
+                'look_up is a list of handles from your card, like ["hidden 1"]')
+        require(self.runtime.pending_kit_turn(turn_id) is not None, 'No turn is waiting under that turn id')
+        told = kit_card.look_up(self.runtime.source(), self.runtime.load()[1],
+                                [h.strip().casefold() for h in handles])
+        return {'stage': 'looked_up', 'committed': False, 'turn_id': turn_id, 'for_kit_only': told,
+                'next_step': 'This is for you, not the player. Now send your turn again (complete, same turn id) '
+                             'without look_up.'}
 
     def _same_fixed_plan(self, stored, plan, state, body):
         """The stored decision when ``plan`` is the same decision the host first sent. The

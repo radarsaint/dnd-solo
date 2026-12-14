@@ -42,17 +42,25 @@ class TheCardSays(unittest.TestCase):
         self.assertTrue(any('the roll passed' in line and 'Never say the target number (DC).' in line
                             for line in lines))
 
-    def test_she_is_told_that_something_is_hidden_never_what(self):
-        # Brendon, 2026-12-13: she sees THAT there are hidden things; WHAT waits for the roll.
-        source = {'actors': {'goblin_a': {'name': 'Goblin'}},
-                  'facts': {'loose_stone': {'area': 'hall', 'text': 'A loose stone hides a key.'},
-                            'mural': {'area': 'hall', 'text': 'A mural.', 'visible': True}}}
+    def test_she_is_told_what_would_reveal_each_hidden_thing_never_what_it_is(self):
+        # Brendon, 2026-12-13: told THAT there are hidden things and, clearly, what would
+        # reveal each one; WHAT waits for the roll or for her to ask.
+        source = {'actors': {'goblin_a': {'name': 'Goblin', 'stat_block': {'stealth': 6}}},
+                  'areas': {'hall': {'name': 'Great hall'}},
+                  'facts': {'bed': {'area': 'hall', 'visible': True, 'text': 'A bed.',
+                                    'handling': {'nouns': ['bed'], 'holds': 'loose_key'}},
+                            'loose_key': {'area': 'hall', 'text': 'A brass key under the mattress.'}},
+                  'triggers': [{'id': 't', 'on': {'disturb': 'bed'}, 'actors': ['goblin_a']}]}
         state = {'area': 'hall', 'actors': {'goblin_a': {'conditions': ['hidden']}}}
-        card = ' '.join(kit_card.lines(source, state, {'kind': 'observe'}, {}))
-        self.assertIn('Something here is hidden: one creature the player has not noticed and one thing the '
-                      'player has not found. You are not told what yet.', card)
-        for name in ('Goblin', 'goblin', 'stone', 'key'):
+        card = '\n'.join(kit_card.lines(source, state, {'kind': 'observe'}, {}))
+        self.assertIn('There are hidden things here. You are not told what they are.', card)
+        self.assertIn('Hidden 1 (a creature): It stays hidden until the player disturbs the bed; then it '
+                      'attacks. The player can notice it first with a Perception roll that beats its Stealth '
+                      '(+6); a passive Perception of 16 or more notices it without a roll.', card)
+        self.assertIn('Hidden 2 (a thing): It is in the bed: searching or opening the bed finds it.', card)
+        for name in ('Goblin', 'goblin', 'brass', 'key', 'mattress'):
             self.assertNotIn(name, card)
+        self.assertEqual(kit_card.look_up(source, state, ['hidden 2']), {'hidden 2': 'A brass key under the mattress.'})
 
     def test_nothing_hidden_says_nothing(self):
         state = {'area': 'hall', 'actors': {'goblin_a': {}}}
@@ -73,6 +81,34 @@ class OnThePacket(Stalls):
         self.assertIn('How a good DM handles this: If anyone would notice it just by being here', card)
         # Her eyes only: the card is never the public half of the packet.
         self.assertNotIn('Where things stand', json.dumps(packet['input'].get('public') or {}))
+
+
+class SheAsks(unittest.TestCase):
+    """look_up: a DM checking her notes. Nothing commits; she is told; she sends her turn again."""
+
+    def test_she_asks_what_the_hidden_thing_is_and_nothing_commits(self):
+        from test_kit_pending_rulings import crypt_bridge
+        runtime, bridge = crypt_bridge(self, start='nave')
+        packet = bridge.prepare('I look around the nave.', 'q', one_pass=True)
+        card = '\n'.join(packet['first_try'])
+        self.assertIn('the player disturbs the sarcophagus; then it attacks', card)
+        self.assertNotIn('ghoul', card.casefold())
+        before = runtime.load()[0]
+        told = bridge.complete('q', {'decision': {'look_up': ['hidden 1']},
+                                     'performance': {'segments': [{'speaker': 'Narrator', 'text': 'x'}]}})
+        self.assertEqual(told['stage'], 'looked_up')
+        self.assertFalse(told['committed'])
+        self.assertIn('ghoul', told['for_kit_only']['hidden 1'].casefold())
+        self.assertEqual(runtime.load()[0], before)
+        self.assertIsNotNone(runtime.pending_kit_turn('q'), 'her turn still waits')
+
+    def test_a_handle_not_on_her_card_is_refused_plainly(self):
+        from runtime.state_context import InvalidChange
+        from test_kit_pending_rulings import crypt_bridge
+        runtime, bridge = crypt_bridge(self, start='nave')
+        bridge.prepare('I look around the nave.', 'r', one_pass=True)
+        with self.assertRaisesRegex(InvalidChange, 'not one of the hidden things on your card'):
+            bridge.complete('r', {'decision': {'look_up': ['hidden 9']}, 'performance': {'segments': []}})
 
 
 if __name__ == '__main__':

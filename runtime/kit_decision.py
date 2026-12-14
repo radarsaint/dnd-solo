@@ -433,6 +433,8 @@ HOST_SCHEMA = (
     '"outcomes": {"pass", "fail"}: your line for each result; without them the roll comes back to you as a turn}. '
     'ask_player: {"question"} (rare: the answer changes the outcome). '
     'reveals: see secrets. '
+    'look_up: ["hidden 1"] (asks what a hidden thing on your card is; nothing commits; you are told, then send '
+    'your turn again without it). '
     'risk_confirm: {"fact", "action"} (before a risky act). '
     'player_move: {"kind": look|talk|recall|move|use|fight|rest|ask_dm, "target"?, "stance"?: '
     'hold|advance|withdraw}. '

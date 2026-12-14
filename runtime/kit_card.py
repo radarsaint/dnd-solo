@@ -5,10 +5,11 @@ things stand, what the dice settled and what he must hear of it, what he can't k
 how a good DM plays this kind of moment, with the reason. She reads it first; her ruling and
 her words stay hers. These lines join the top of the packet (first_try).
 
-Hidden things: she is told THAT something here is hidden (how many creatures, how many unfound
-things), never WHAT (Brendon, 2026-12-13). Names stay out of her view (kit_reveal.withhold;
-tests/test_kit_monster_initiative); she learns what one is when the player passes the roll that
-finds it. Letting her look one up herself is a later experiment.
+Hidden things (Brendon, 2026-12-13): she is told THAT something here is hidden and, plainly,
+what would reveal each one (the roll and DC, what to disturb or search), never WHAT it is.
+She can ask (look_up in her decision): nothing commits and she is told, then sends her turn. Names stay out of her view (kit_reveal.withhold;
+tests/test_kit_monster_initiative); otherwise she learns what one is when the player passes
+the roll that finds it.
 
 Only what the runtime already knows goes on the card. The craft lines restate guidance the
 repo already holds (kit_moves' eight moves, docs/voice/20-skills-working-model.md); nothing
@@ -77,20 +78,115 @@ def where_things_stand(state):
     return '%s: %s.' % (name, '; '.join(parts)) if parts else None
 
 
-def hidden_counts(source, state):
-    """(creatures, things) here the player has not perceived or found. Counts only, no names."""
-    from . import state_context
-    creatures = sum(1 for key, actor in (state.get('actors') or {}).items()
-                    if state_context.unperceived({**((source.get('actors') or {}).get(key) or {}), **actor}))
+def _noun(source, key):
+    """A visible feature's plain name for her (its first handling noun), never a hidden one."""
+    fact = (source.get('facts') or {}).get(key) or {}
+    if not fact.get('visible'):
+        return None
+    nouns = (fact.get('handling') or {}).get('nouns') or []
+    return nouns[0] if nouns else str(key).replace('_', ' ')
+
+
+def _when(source, trigger, handles=None):
+    """What sets a trigger off, in words, without naming anything hidden: a hidden spot is
+    named by its handle on her card."""
+    kind, target = next(iter((trigger.get('on') or {'': ''}).items()))
+    if kind == 'disturb':
+        noun = _noun(source, target)
+        said = ('the player disturbs the %s' % noun if noun else
+                'the player disturbs %s' % (handles or {}).get(target, 'a certain spot here'))
+    elif kind == 'enter':
+        area = (source.get('areas') or {}).get(target) or {}
+        said = 'the player enters %s' % (area.get('name') or str(target).replace('_', ' '))
+    else:
+        return None
+    check = trigger.get('check')
+    if check:
+        said += ' (the book first asks for a %s roll, DC %d)' % (check['skill'].replace('_', ' ').title(), check['dc'])
+    return said
+
+
+def hidden_things(source, state):
+    """Everything here the player has not perceived or found, as (handle, kind, key, how it comes
+    out) for her card. No names: only what would reveal each one, and how the hidden things
+    lead to each other (by handle)."""
+    from . import kit_moves, state_context
+    fired = set(state.get('triggers_fired') or ())
+    triggers = [t for t in source.get('triggers') or () if isinstance(t, dict) and t.get('id') not in fired]
+    creatures = [key for key, actor in (state.get('actors') or {}).items()
+                 if state_context.unperceived({**((source.get('actors') or {}).get(key) or {}), **actor})]
     known = set(state.get('known_facts') or ())
-    things = sum(1 for key, fact in (source.get('facts') or {}).items()
-                 if isinstance(fact, dict) and not fact.get('visible') and key not in known
-                 and fact.get('area') == state.get('area'))
-    return creatures, things
+    facts = source.get('facts') or {}
+    things = [key for key, fact in facts.items()
+              if isinstance(fact, dict) and not fact.get('visible') and key not in known
+              and fact.get('area') == state.get('area')]
+    handle = {key: 'hidden %d' % (n + 1) for n, key in enumerate(creatures + things)}
+    found = []
+    for key in creatures:
+        spec = (source.get('actors') or {}).get(key) or {}
+        how = []
+        for trigger in triggers:
+            if key in (trigger.get('actors') or ()):
+                when = _when(source, trigger, handle)
+                if when:
+                    how.append('It stays hidden until %s; then it %s.' % (
+                        when, 'attacks' if trigger.get('starts_combat', True) else 'shows itself'))
+                surprise = trigger.get('surprise') or {}
+                if type(surprise.get('stealth')) is int:
+                    spec = {**spec, 'stat_block': {**(spec.get('stat_block') or {}), 'stealth': surprise['stealth']}}
+        stealth = kit_moves.known_stealth(spec.get('stat_block'))
+        if stealth is not None:
+            how.append('The player can notice it first with a Perception roll that beats its Stealth (%+d); a '
+                       'passive Perception of %d or more notices it without a roll.' % (stealth, 10 + stealth))
+        else:
+            how.append('A Perception roll you call decides whether the player notices it first.')
+        found.append(('creature', key, ' '.join(how)))
+    for key in things:
+        fact = facts[key]
+        how = []
+        for other, held in facts.items():
+            holds = (held.get('handling') or {}).get('holds') if isinstance(held, dict) else None
+            if key == holds or (isinstance(holds, list) and key in holds):
+                noun = _noun(source, other)
+                if noun:
+                    how.append('It is in the %s: searching or opening the %s finds it.' % (noun, noun))
+                elif other in handle:
+                    how.append('It is inside %s.' % handle[other])
+        for trigger in triggers:
+            if key in (trigger.get('reveals') or ()):
+                when = _when(source, trigger, handle)
+                if when:
+                    how.append('It comes out when %s.' % when)
+            if (trigger.get('on') or {}).get('disturb') == key:
+                woken = [handle[a] for a in trigger.get('actors') or () if a in handle]
+                if woken:
+                    how.append('Disturbing it wakes %s.' % ' and '.join(woken))
+        if fact.get('magic'):
+            how.append('Detect Magic would sense it.')
+        if not any(line.startswith(('It is in', 'It is inside', 'It comes out')) for line in how):
+            how.append('The book does not say how it is found; a careful search of the right spot, with an '
+                       'Investigation or Perception roll you call, is fair.')
+        found.append(('thing', key, ' '.join(how)))
+    return [(handle[key], kind, key, how) for kind, key, how in found]
 
 
-def _how_many(n, one, many):
-    return '%s %s' % ({1: 'one', 2: 'two', 3: 'three'}.get(n, str(n)), one if n == 1 else many)
+def look_up(source, state, handles):
+    """What the hidden things she asked about are, for her eyes only."""
+    from .state_context import InvalidChange
+    things = {handle: (kind, key) for handle, kind, key, _ in hidden_things(source, state)}
+    told = {}
+    for handle in handles:
+        if handle not in things:
+            raise InvalidChange('look_up: "%s" is not one of the hidden things on your card this turn (%s).'
+                                % (handle, ', '.join(things) or 'there are none'))
+        kind, key = things[handle]
+        if kind == 'creature':
+            spec = (source.get('actors') or {}).get(key) or {}
+            told[handle] = ' '.join(filter(None, (str(spec.get('name') or key.replace('_', ' ')) + '.',
+                                                   'It wants: %s' % spec['motive'] if spec.get('motive') else '')))
+        else:
+            told[handle] = str(((source.get('facts') or {}).get(key) or {}).get('text') or key.replace('_', ' '))
+    return told
 
 
 def lines(source, state, body, planning_input, move_kind=None):
@@ -120,15 +216,15 @@ def lines(source, state, body, planning_input, move_kind=None):
         told = _sentences_with_numbers(planning_input.get('accepted_public_event'))
         if told:
             out.append('Tell the player these results in your own words, numbers included: ' + ' '.join(told))
-    creatures, things = hidden_counts(source or {}, state)
-    if creatures or things:
-        found = ' and '.join(filter(None, (
-            _how_many(creatures, 'creature the player has not noticed', 'creatures the player has not noticed')
-            if creatures else '',
-            _how_many(things, 'thing the player has not found', 'things the player has not found') if things else '')))
-        out.append('Something here is hidden: %s. You are not told what yet. You may let the player sense that '
-                   'something is there, but do not make up what it is; when the player passes the roll that '
-                   'would find it, you will be told.' % found)
+    hidden = hidden_things(source or {}, state)
+    if hidden:
+        out.append('There are hidden things here. You are not told what they are. If the player passes the roll '
+                   'that finds one, you will be told then. If you need to know one now, put look_up: ["hidden 1"] '
+                   'in your decision and send it; nothing is committed, I tell you what it is, and you send your '
+                   'turn again without look_up. You may let the player sense that something is there, but do not '
+                   'make up what it is.')
+        for handle, kind, _, how in hidden:
+            out.append('%s (a %s): %s' % (handle.capitalize(), kind, how))
     craft = MOVE_CRAFT.get(move_kind or '')
     if craft:
         out.append('How a good DM handles this: ' + craft)

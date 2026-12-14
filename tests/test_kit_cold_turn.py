@@ -205,7 +205,9 @@ class AreaChangePacket(unittest.TestCase):
         # the packet is only the new area and stays small.
         self.assertEqual(packet.pop('persona_refresh')['why'], 'new_room')
         raw = json.dumps(packet, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
-        self.assertLess(len(raw), 6000, len(raw))
+        # 6000 before Kit's card; her briefing on the hidden things here (runtime/kit_card.py,
+        # Brendon 2026-12-13) adds about 1 KB.
+        self.assertLess(len(raw), 8000, len(raw))
         self.assertNotIn('body', packet['session_manifest'])
         self.assertNotIn('body', packet['room_manifest'])
         self.assertTrue(packet['session_manifest'].get('cached'))
