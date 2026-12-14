@@ -82,6 +82,54 @@ class OnThePacket(Stalls):
         # Her eyes only: the card is never the public half of the packet.
         self.assertNotIn('Where things stand', json.dumps(packet['input'].get('public') or {}))
 
+    def test_kit_can_recall_and_close_a_promise_she_made(self):
+        self.go_in()
+        self.bridge.prepare('I wait and listen.', 'promise', one_pass=True)
+        self.bridge.complete('promise', {
+            'decision': {'open_threads': {'plant': [{'id': 'ribbon', 'hint': 'You promised to find the blue ribbon.'}]}},
+            'performance': {'segments': [{'speaker': 'Kit', 'text': 'I will find the blue ribbon for you.'}]},
+        })
+        packet = self.bridge.prepare('I look around the room.', 'recall', one_pass=True)
+        self.assertIn('You promised to find the blue ribbon.', '\n'.join(packet['first_try']))
+        self.assertNotIn('blue ribbon', json.dumps(packet['input']['public']))
+        saved = self.runtime.load()
+        queried = self.bridge.complete('recall', {'decision': {'look_up': ['notebook: blue ribbon']}})
+        self.assertEqual(queried['stage'], 'looked_up')
+        self.assertFalse(queried['committed'])
+        self.assertIn('You promised to find the blue ribbon.', queried['for_kit_only']['notebook: blue ribbon'])
+        self.assertEqual(self.runtime.load(), saved)
+        self.bridge.complete('recall', {
+            'decision': {'open_threads': {'pay': ['ribbon']}},
+            'performance': {'segments': [{'speaker': 'Kit', 'text': 'Here is the ribbon I promised you.'}]},
+        })
+        later = self.bridge.prepare('I look around the room again.', 'later', one_pass=True)
+        self.assertNotIn('You promised to find the blue ribbon.', '\n'.join(later['first_try']))
+
+
+class Notebook(unittest.TestCase):
+    def test_notes_show_saved_attitudes_and_reveals_without_hidden_names(self):
+        from runtime import kit_notebook
+
+        source = {
+            'actors': {'lin': {'name': 'Lin'}, 'shade': {'name': 'River Shade', 'visible': False}},
+            'attitudes': {'start': {'lin': 'friendly', 'shade': 'hostile'}},
+            'facts': {'bell': {'text': 'The bell is hollow.', 'visible': False},
+                      'rope': {'text': 'A silver rope is under the bridge.', 'visible': False}},
+        }
+        state = {
+            'area': 'bridge', 'known_facts': ['bell'],
+            'actors': {'lin': {'location': 'bridge'}, 'shade': {'location': 'bridge'}},
+            'open_threads': {'shade': {'hint': 'Bring a lantern to the River Shade.'}},
+        }
+        card = '\n'.join(kit_notebook.card_lines(source, state))
+        self.assertIn('Lin is friendly toward the player character.', card)
+        self.assertIn('The player learned this. The bell is hollow.', card)
+        for hidden in ('River Shade', 'silver rope'):
+            self.assertNotIn(hidden, card)
+            self.assertNotIn(hidden, kit_notebook.look_up(source, state))
+        self.assertIn('The bell is hollow.', kit_notebook.look_up(source, state, 'revealed hollow'))
+        self.assertNotIn('Lin', kit_notebook.look_up(source, state, 'revealed hollow'))
+
 
 class SheAsks(unittest.TestCase):
     """look_up: a DM checking her notes. Nothing commits; she is told; she sends her turn again."""

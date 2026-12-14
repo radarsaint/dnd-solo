@@ -19,6 +19,8 @@ to the player.
 
 import re
 
+from . import kit_notebook
+
 # How a good DM plays each of the player's eight moves (kit_moves), with the reason.
 # Sources: kit_moves' module docstring (Brendon, 2026-11-13) and the social-check rule in
 # docs/voice/20-skills-working-model.md.
@@ -174,11 +176,15 @@ def hidden_things(source, state):
 
 
 def look_up(source, state, handles):
-    """What the hidden things she asked about are, for her eyes only."""
+    """Hidden things and notebook searches she asked for, for her eyes only."""
     from .state_context import InvalidChange
     things = {handle: (kind, key) for handle, kind, key, _ in hidden_things(source, state)}
     told = {}
     for handle in handles:
+        topic, _, query = handle.partition(':')
+        if topic.strip() == 'notebook':
+            told[handle] = kit_notebook.look_up(source, state, query)
+            continue
         if handle not in things:
             raise InvalidChange('look_up: "%s" is not one of the hidden things on your card this turn (%s).'
                                 % (handle, ', '.join(things) or 'there are none'))
@@ -192,7 +198,7 @@ def look_up(source, state, handles):
     return told
 
 
-def lines(source, state, body, planning_input, move_kind=None):
+def lines(source, state, body, planning_input, move_kind=None, notebook_state=None):
     """The card, as first_try lines. ``state`` is the state once this turn's events land."""
     out = []
     stand = where_things_stand(state)
@@ -241,4 +247,5 @@ def lines(source, state, body, planning_input, move_kind=None):
     craft = MOVE_CRAFT.get(move_kind or '')
     if craft:
         out.append('What usually works well here: ' + craft)
+    out.extend(kit_notebook.card_lines(source, state if notebook_state is None else notebook_state))
     return out
