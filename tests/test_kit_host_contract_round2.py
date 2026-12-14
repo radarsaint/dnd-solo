@@ -117,14 +117,59 @@ class NormalHostPath(unittest.TestCase):
         self.assertIn(FICTION, opening.get('spoken') or '')
         return opening
 
-    def complete_check(self, packet):
-        # The called Perception ask is spoken at prepare time so the player
-        # does not wait on a host complete for the roll call.
-        self.assertEqual(packet.get('stage'), 'called_roll', packet)
-        self.assertTrue(packet.get('committed'), packet)
-        self.assertTrue(packet.get('turn_id'), packet)
-        self.assertIn('Roll Perception', packet.get('spoken') or '')
-        return packet
+    def kit_turn(self, packet, reply_to, segments, move='world_description', scope='feature',
+                 roll_call=None):
+        """Kit's own decision and words for a turn that came to her, through the real complete."""
+        plan = RecordingModel().plan(packet['input']['private'])
+        plan.update(move=move, table_presence='brief', focus_actor='none')
+        if roll_call:
+            plan['roll_call'] = roll_call
+        plan['improv_read'].update(actor_ref='none', actor_basis='none')
+        plan['public_brief'].update(reply_to=reply_to, scope=scope)
+        path = self.dir / 'decision.json'
+        path.write_text(json.dumps({'decision': plan, 'performance': {'segments': segments}}))
+        return call('complete', '--db', self.db, '--turn-id', packet['turn_id'], '--input-file', path)
+
+    def comes_to_kit(self, packet):
+        """The turn is Kit's: nothing spoken by Python, nothing committed before she answers."""
+        self.assertEqual(packet.get('stage'), 'one_pass', packet)
+        self.assertFalse(packet.get('spoken'), packet)
+        self.assertFalse(packet.get('committed'), packet)
+        if 'first_try' in packet:
+            self.assertIsInstance(packet['first_try'], list)
+        return packet['input']['private']
+
+    def complete_check(self, packet, action, skill='perception'):
+        """The look (or sneak) that needs a roll. Kit calls it herself when the turn comes to her;
+        while the engine_spoken route exists the call is already spoken and committed."""
+        name = skill.title()
+        if packet.get('stage') == 'one_pass':
+            self.comes_to_kit(packet)
+            # No outcomes: the roll comes back to Kit as a turn.
+            done = self.kit_turn(packet, action, [
+                {'speaker': 'Kit', 'text': 'Something about this stretch feels wrong. Roll %s.' % name}],
+                move='ruling', scope='call', roll_call={
+                    'skill': skill, 'mode': 'normal', 'target': 'none',
+                    'cause': {'kind': 'position', 'ref': 'none', 'roots': []}})
+            self.assertIn('Roll %s' % name, done.get('spoken') or '')
+        else:
+            self.assertEqual(packet.get('stage'), 'called_roll', packet)
+            self.assertTrue(packet.get('committed'), packet)
+            self.assertIn('Roll %s' % name, packet.get('spoken') or '')
+        from runtime.state_context import Runtime
+        runtime = Runtime(str(self.db))
+        try:
+            self.assertEqual((runtime.load()[1].get('pending_check') or {}).get('skill'), skill)
+        finally:
+            runtime.close()
+
+    def state(self):
+        from runtime.state_context import Runtime
+        runtime = Runtime(str(self.db))
+        try:
+            return runtime.load()[1]
+        finally:
+            runtime.close()
 
     def test_normal_host_path_handles_missing_form_repair_roll_and_restart(self):
         for order in ('before', 'after', 'middle'):
@@ -134,20 +179,33 @@ class NormalHostPath(unittest.TestCase):
                 self.skim(order)
                 self.start()
                 called = self.action('I look around.')
-                self.complete_check(called)
+                self.complete_check(called, 'I look around.')
                 found = self.action('18')
-                self.assertEqual(found['stage'], 'called_roll', found)
-                self.assertIn('Bandit', found.get('spoken') or '')
-                self.assertNotIn('DC', found.get('spoken') or '')
-                self.assertNotIn('surprised', found.get('spoken') or '')
+                read = self.comes_to_kit(found)  # the roll result is Kit's to tell
+                self.assertNotIn('DC', read.get('accepted_public_event') or '')
+                told = self.kit_turn(found, '18', [
+                    {'speaker': 'Narrator', 'text': 'Two figures crouch low in the ditch, watching the wagons.'},
+                    {'speaker': 'Kit', 'text': 'What do you do?'}])
+                self.assertIn('crouch low in the ditch', told.get('spoken') or '')
+                self.assertNotIn('DC', told.get('spoken') or '')
+                self.assertNotIn('surprised', told.get('spoken') or '')
+                state = self.state()
+                self.assertFalse(state.get('pending_check'))
+                bandits = [actor for actor in state['actors'].values() if 'Bandit' in (actor.get('name') or '')]
+                self.assertTrue(bandits)
+                self.assertTrue(all(actor.get('status') == 'alive' for actor in bandits), bandits)  # the pass revealed them
+                self.assertFalse(state.get('combat'))
                 self.pdf.unlink()
                 # The PDF retained with the save survives removal of the upload.
                 indexed = call('adventure', 'index', '--db', self.db)
                 self.assertEqual(indexed.get('stage'), 'index_deep', indexed)
                 # Recovery uses a fresh process for every CLI call.
                 again = self.action('18')
-                self.assertEqual(again['stage'], 'roll_clarify', again)
-                self.assertIn('What is the 18 for?', again['spoken'])
+                # Nothing is waiting: the bare number resolves no phantom check and commits nothing.
+                self.assertEqual(again['stage'], 'pending_ruling', again)
+                self.assertFalse(again.get('committed'), again)
+                self.assertFalse(self.state().get('pending_check'))
+                self.assertFalse(self.state().get('combat'))
                 status = call('status', '--db', self.db)
                 self.assertEqual(status.get('state'), 'playing', status)
                 self.assertIn('kit_agent prepare', status.get('next_command') or '')
@@ -162,20 +220,21 @@ class NormalHostPath(unittest.TestCase):
             quote=COND_ATTACK, status='conditional', activation='failed_notice')
         self.skim('before')
         self.start()
-        self.complete_check(self.action('I look around.'))
+        self.complete_check(self.action('I look around.'), 'I look around.')
         outcome = self.action('4')
-        self.assertEqual(outcome.get('stage'), 'called_roll', outcome)
-        self.assertIn('Roll initiative', outcome.get('spoken') or '')
-        self.assertNotIn('DC', outcome.get('spoken') or '')
-        from runtime.state_context import Runtime
-        runtime = Runtime(str(self.db))
-        try:
-            state = runtime.load()[1]
-            self.assertEqual(state['combat']['status'], 'awaiting_initiative')
-            self.assertEqual(state['combat']['surprised'], ['pc'])
-            self.assertEqual(len(state.get('triggers_fired') or []), 1)
-        finally:
-            runtime.close()
+        read = self.comes_to_kit(outcome)  # the failed notice is Kit's to tell
+        self.assertNotIn('DC', read.get('accepted_public_event') or '')
+        # Nothing has happened yet: the fight starts only when Kit's turn commits.
+        self.assertFalse(self.state().get('combat'))
+        told = self.kit_turn(outcome, '4', [
+            {'speaker': 'Narrator', 'text': 'The ditch erupts: blades flash as the ambush springs on you.'},
+            {'speaker': 'Kit', 'text': 'You are caught flat-footed. Roll initiative.'}])
+        self.assertIn('Roll initiative', told.get('spoken') or '')
+        self.assertNotIn('DC', told.get('spoken') or '')
+        state = self.state()
+        self.assertEqual(state['combat']['status'], 'awaiting_initiative')
+        self.assertEqual(state['combat']['surprised'], ['pc'])
+        self.assertEqual(len(state.get('triggers_fired') or []), 1)
 
     def test_unwritten_action_reaches_a_committed_table_ready_clarification(self):
         self.skim('before')
@@ -197,24 +256,31 @@ class NormalHostPath(unittest.TestCase):
     def test_sneak_and_roll_use_real_complete_path_without_free_bypass(self):
         self.skim('middle')
         self.start()
-        packet = self.action('I sneak past the bandits.')
-        self.assertEqual(packet.get('stage'), 'called_roll', packet)
-        self.assertTrue(packet.get('committed'), packet)
-        self.assertTrue(packet.get('turn_id'), packet)
-        self.assertIn('Roll Stealth', packet.get('spoken') or '')
+        self.complete_check(self.action('I sneak past the bandits.'), 'I sneak past the bandits.', 'stealth')
         rolled = self.action('18')
-        self.assertEqual(rolled['stage'], 'called_roll', rolled)
-        self.assertNotIn('You slip past.', rolled.get('spoken') or '')
-        self.assertNotIn('Roll initiative', rolled.get('spoken') or '')
+        read = self.comes_to_kit(rolled)  # no free bypass: the result waits on Kit's turn
+        self.assertNotIn('DC', read.get('accepted_public_event') or '')
+        told = self.kit_turn(rolled, '18', [
+            {'speaker': 'Narrator', 'text': 'You keep low and ease along the verge without a sound.'},
+            {'speaker': 'Kit', 'text': 'What do you do?'}])
+        self.assertIn('ease along the verge', told.get('spoken') or '')
+        self.assertNotIn('You slip past.', told.get('spoken') or '')
+        self.assertNotIn('Roll initiative', told.get('spoken') or '')
+        state = self.state()
+        self.assertFalse(state.get('combat'))
+        self.assertFalse(state.get('pending_check'))
 
 
 class StagedSceneTests(unittest.TestCase):
-    """A read-aloud character reaches the actual persistent social bridge on Go on."""
+    """A staged read-aloud character does not enter before the book's reveal is committed.
 
-    def test_mentioned_later_character_enters_on_go_on_not_before(self):
+    The Go on release that used to read her entrance aloud is retired; "Go on" is now a turn
+    for Kit, and nothing in it may bring her on stage early."""
+
+    def test_mentioned_later_character_does_not_enter_before_the_book_says(self):
         from runtime import kit_adventure, kit_skim
         from runtime.kit_agent import KitChatBridge, RoomAdjudicator, start_session
-        from runtime.state_context import Runtime
+        from runtime.state_context import InvalidChange, Runtime
         with tempfile.TemporaryDirectory() as temporary, ExitStack() as cleanup:
             db = Path(temporary) / 'stage.sqlite'
             intro = 'The caravan halts on the road beneath a leaning pine.'
@@ -245,44 +311,31 @@ class StagedSceneTests(unittest.TestCase):
             self.assertIn(intro, first.get('spoken') or '')
             self.assertNotIn('Captain Mara', first.get('spoken') or '')
             self.assertEqual(runtime.load()[1]['actors']['captain_mara']['status'], 'hidden')
-            second = bridge.prepare('Go on')
-            self.assertIn(next_line, second.get('spoken') or '')
-            self.assertNotIn('Decide marching order', second.get('spoken') or '')
-            self.assertEqual(runtime.load()[1]['actors']['captain_mara']['status'], 'alive')
+            revision = runtime.load()[0]
+            second = bridge.prepare('Go on', one_pass=True)
+            # The turn is Kit's: nothing spoken by Python, nothing committed before she answers.
+            self.assertEqual(second.get('stage'), 'one_pass', second)
+            self.assertFalse(second.get('spoken'), second)
+            self.assertFalse(second.get('committed'), second)
+            self.assertEqual(runtime.load()[0], revision)
+            self.assertNotIn('Captain Mara', second['input']['private']['accepted_public_event'])
+            plan = RecordingModel().plan(second['input']['private'])
+            plan.update(move='world_description', table_presence='brief', focus_actor='none')
+            plan['improv_read'].update(actor_ref='none', actor_basis='none')
+            plan['public_brief'].update(reply_to='Go on', scope='feature')
+            # Naming her before the book has revealed her is refused, not committed.
+            with self.assertRaises(InvalidChange):
+                bridge.complete(second['turn_id'], {'decision': plan, 'performance': {'segments': [
+                    {'speaker': 'Narrator', 'text': 'Captain Mara strides out from the pines and hails you.'},
+                    {'speaker': 'Kit', 'text': 'What do you do?'}]}})
+            self.assertEqual(runtime.load()[1]['actors']['captain_mara']['status'], 'hidden')
+            told = bridge.complete(second['turn_id'], {'decision': plan, 'performance': {'segments': [
+                {'speaker': 'Narrator', 'text': 'The pine creaks over the stopped wagons.'},
+                {'speaker': 'Kit', 'text': 'What do you do?'}]}})
+            self.assertIn('pine creaks', told.get('spoken') or '')
+            self.assertEqual(runtime.load()[1]['actors']['captain_mara']['status'], 'hidden')
+            # Calling out does not address someone the book has not brought on stage.
             third = bridge.prepare('I talk to Captain Mara.', one_pass=True)
             self.assertEqual(third.get('stage'), 'one_pass', third)
-            event = third['input']['private']['accepted_public_event']
-            self.assertIn('Captain Mara', event)
-            self.assertNotIn('the room', event)
-            self.assertNotIn('call out across', event)
-            # Complete the NPC exchange through the actual one-pass contract,
-            # not merely the adjudicator's prepared event.
-            def reply(prepared, action, words):
-                plan = RecordingModel().plan(prepared['input']['private'])
-                plan.update(move='npc_reply', focus_actor='captain_mara',
-                            table_presence='brief')
-                plan['improv_read'].update(actor_ref='captain_mara',
-                                           actor_basis='immediate_goal')
-                plan['public_brief'].update(reply_to=action, scope='exchange')
-                return bridge.complete(prepared['turn_id'], {
-                    'decision': plan,
-                    'performance': {'segments': [{'speaker': 'Captain Mara',
-                                                  'text': words}]},
-                })
-            greeted = reply(third, 'I talk to Captain Mara.',
-                            'What can I do for you?')
-            self.assertIn('Captain Mara: What can I do for you?', greeted['spoken'])
-            question = '"Why are you holding the road?" I ask Captain Mara.'
-            fourth = bridge.prepare(question, one_pass=True)
-            self.assertEqual(fourth.get('stage'), 'one_pass', fourth)
-            self.assertNotIn('What do you say?',
-                             fourth['input']['private']['accepted_public_event'])
-            answered = reply(fourth, question,
-                             'I have orders to hold the road until the wagons pass.')
-            self.assertIn('Captain Mara:', answered['spoken'])
-            self.assertIn('orders to hold the road', answered['spoken'])
-            self.assertNotIn('the room', answered['spoken'])
-            self.assertEqual(runtime.load()[1]['actors']['captain_mara']['status'], 'alive')
-            again = bridge.prepare('Go on')
-            self.assertNotIn(next_line, again.get('spoken') or '')
+            self.assertNotIn('Captain Mara', third['input']['private']['accepted_public_event'])
 

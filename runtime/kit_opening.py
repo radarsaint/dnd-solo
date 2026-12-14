@@ -2,16 +2,13 @@
 
 The host still skims and quotes. This module does not choose an opening from the
 whole book. It records, from the validated pages, what the player can hear, what
-stays behind the screen, and what the people in the beat want. A failed notice
-lets their default means act. Talk, stealth, or leaving changes the situation:
-the goal stays, the means adapt, and a prepared fight is not dragged forward.
+stays behind the screen, and what the people in the beat want. Player acts go to
+the general adjudicator and Kit; this module does not answer them.
 
 What the player has heard or seen is ``observed``. Kit's reading of tactics stays
 in ``private`` and is never spoken as fact.
 """
 import re
-
-from .kit_plan import plan_event
 
 _PLACE = (
     'road', 'street', 'lane', 'trail', 'path', 'clearing', 'hall', 'room',
@@ -22,12 +19,7 @@ _SCREENISH = re.compile(
     re.I)
 _LOOK = re.compile(r'\b(?:look|looking|glance|scan|survey|peer)\b', re.I)
 _TALK = re.compile(r'\b(?:talk|speak|say|call out|hail|ask|greet)\b', re.I)
-_SNEAK = re.compile(r'\b(?:sneak|hide|avoid|slip past|go around)\b', re.I)
-_LEAVE = re.compile(r'\b(?:leave|turn back|go back|walk away|flee|retreat)\b', re.I)
 _INITIATIVE = re.compile(r'\b(?:roll initiative|initiative)\b', re.I)
-_SUCCESS_AT = 10
-
-
 def _skim():
     from . import kit_skim
     return kit_skim
@@ -433,14 +425,6 @@ def build_beat(page_text, burst, place_name):
     }
 
 
-def _scrub_place(beat, text):
-    """An open road is not called a room."""
-    noun = (beat or {}).get('place_noun') or ''
-    if noun and noun != 'room':
-        return re.sub(r'\bthe room\b', 'the %s' % noun, text or '', flags=re.I)
-    return text or ''
-
-
 def look_line(beat):
     noun = (beat or {}).get('place_noun') or ''
     name = (beat or {}).get('place_name') or ''
@@ -665,30 +649,6 @@ def _mark_heard(beat, sentences):
     beat['heard'] = max(int(beat.get('heard') or 0), len(heard))
 
 
-def _commit(runtime, tag, events, spoken, public):
-    revision, _state = runtime.load()
-    committed = runtime.commit('%s-%s' % (tag, revision), revision, events)
-    return {
-        'stage': tag, 'committed': True, 'calls': 1, 'spoken': spoken,
-        'public_event': public, 'revision': committed,
-    }
-
-
-def _plan(beat, why):
-    who = 'kit'
-    people = beat.get('people') or []
-    if people and people[0].get('id'):
-        who = people[0]['id']
-    toward = (beat.get('pressure') or {}).get('goal') or 'They keep their aim.'
-    return plan_event({
-        'beats': [{
-            'id': 'pressure', 'who': who, 'toward': toward[:160], 'when': 'later',
-            'why': why[:160], 'roots': ['kit'], 'change': 'revise', 'reason': why[:120],
-        }],
-        'dropped': [],
-    }, 'opening')
-
-
 def _reveal(beat, person_ids):
     observed = beat.setdefault('observed', {'heard': [], 'seen': [], 'find': ''})
     seen = observed.setdefault('seen', [])
@@ -705,154 +665,6 @@ def _reveal(beat, person_ids):
             seen.append(person['id'])
 
 
-def _status_events(runtime, beat, ids):
-    try:
-        _revision, state = runtime.load()
-    except Exception:
-        return []
-    events = []
-    area = state.get('area')
-    for key in ids:
-        live = (state.get('actors') or {}).get(key) or {}
-        if not live or live.get('location') != area:
-            continue
-        if live.get('status') == 'hidden':
-            events.append({
-                'type': 'actor_status', 'actor': key, 'status': 'alive',
-                'reveal': True,
-                'evidence': 'The player has met them. This is observed, not inferred.',
-            })
-    return events
-
-
-def _clear_check():
-    return {'type': 'pending_check', 'check': None,
-            'evidence': 'The notice is no longer waiting.'}
-
-
-def _bypass(runtime, data, beat, why, spoken):
-    """The player changed the situation. The goal stands. The fight does not start."""
-    pressure = beat.setdefault('pressure', {})
-    pressure['bypassed'] = True
-    pressure['acted'] = False
-    notice = beat.setdefault('notice', {})
-    notice['pending'] = False
-    notice['resolved'] = True
-    _reveal(beat, [person['id'] for person in beat.get('people') or []])
-    data['beat'] = beat
-    _save(runtime, data)
-    public = spoken
-    events = [
-        {'type': 'beat', 'tags': ['bypass'],
-         'evidence': 'Bypass is a resolution. ' + why},
-        _clear_check(),
-    ]
-    try:
-        events.append(_plan(beat, why))
-    except Exception:
-        pass
-    events.extend(_status_events(runtime, beat, [person['id'] for person in beat.get('people') or []]))
-    return _commit(runtime, 'bypass', events, 'Kit: %s' % spoken, public)
-
-
-def _answer_roll(runtime, data, beat, total):
-    notice = beat.setdefault('notice', {})
-    notice['pending'] = False
-    notice['resolved'] = True
-    pressure = beat.setdefault('pressure', {})
-    people = beat.get('people') or []
-    ids = [person['id'] for person in people]
-    if total >= _SUCCESS_AT:
-        find = notice.get('find') or ''
-        if find:
-            beat.setdefault('observed', {}).setdefault('find', find)
-            beat['observed']['find'] = find
-        _reveal(beat, ids)
-        names = [person['name'] for person in people]
-        bits = []
-        if find:
-            bits.append(find)
-        if names:
-            bits.append('%s %s here.' % (
-                ', '.join(names), 'are' if len(names) > 1 else 'is'))
-        if not bits:
-            bits.append('You notice what this place was holding.')
-        bits.append('What do you do?')
-        spoken = ' '.join(bits)
-        data['beat'] = beat
-        _save(runtime, data)
-        events = [
-            {'type': 'beat', 'tags': ['notice', 'success'],
-             'evidence': 'A successful notice. The Find and the people are now observed.'},
-            _clear_check(),
-        ]
-        events.extend(_status_events(runtime, beat, ids))
-        return _commit(runtime, 'notice', events, 'Kit: %s' % spoken, spoken)
-    # Failure: the default means acts, unless the player already changed the situation.
-    if pressure.get('bypassed'):
-        data['beat'] = beat
-        _save(runtime, data)
-        spoken = 'That moment has passed. What do you do?'
-        return _commit(runtime, 'notice', [_clear_check()], 'Kit: %s' % spoken, spoken)
-    pressure['acted'] = True
-    if pressure.get('means') == 'ambush':
-        _reveal(beat, ids)
-        names = [person['name'] for person in people]
-        arrival = ''
-        if names:
-            arrival = '%s %s here. ' % (', '.join(names), 'are' if len(names) != 1 else 'is')
-        spoken = _scrub_place(
-            beat, 'They spring from cover. %sYou are surprised. Roll initiative. What do you do?' % arrival)
-        data['beat'] = beat
-        _save(runtime, data)
-        events = [
-            {'type': 'beat', 'tags': ['pressure', 'ambush'],
-             'evidence': 'The notice failed. The default means acts: surprise, then initiative.'},
-            _clear_check(),
-        ]
-        events.extend(_status_events(runtime, beat, ids))
-        fight = _maybe_fight(runtime, total)
-        fight_events = []
-        if fight is not None:
-            fight_events = [event for event in fight.events if event.get('type') != 'pending_check']
-        try:
-            return _commit(runtime, 'pressure', fight_events + events, 'Kit: %s' % spoken, spoken)
-        except Exception:
-            return _commit(runtime, 'pressure', events, 'Kit: %s' % spoken, spoken)
-    data['beat'] = beat
-    _save(runtime, data)
-    spoken = 'Nothing shows itself. What do you do?'
-    return _commit(runtime, 'notice', [_clear_check()], 'Kit: %s' % spoken, spoken)
-
-
-def _maybe_fight(runtime, total):
-    try:
-        from .kit_agent import RoomAdjudicator
-        adjudicator = RoomAdjudicator()
-        adjudicator.mount(runtime.source())
-        revision, state = runtime.load()
-        return adjudicator.resolve('I look around.\nperception %s' % total, revision, state)
-    except Exception:
-        return None
-
-
-def _ask_notice(runtime, data, beat):
-    beat.setdefault('notice', {})['pending'] = True
-    data['beat'] = beat
-    _save(runtime, data)
-    line = look_line(beat)
-    spoken = '%s You might not be alone. Roll Perception.' % line
-    events = [
-        {'type': 'beat', 'tags': ['check_called', 'notice'],
-         'evidence': 'The beat holds something to perceive. Initiative waits on the roll.'},
-        {'type': 'pending_check', 'check': {
-            'skill': 'perception', 'ability': 'wis', 'target': 'none',
-            'called_turn': 'opening', 'action': 'I look around.',
-        }, 'evidence': 'Perception, before anything shows itself. The DC stays back here.'},
-    ]
-    return _commit(runtime, 'notice', events, 'Kit: %s' % spoken, spoken)
-
-
 def _named(beat, action):
     folded = (action or '').casefold()
     found = []
@@ -861,93 +673,6 @@ def _named(beat, action):
         if name and name in folded:
             found.append(person)
     return found
-
-
-def opening_turn(runtime, action):
-    """Look, roll, talk, sneak, or leave, answered from the beat. None if this is not one."""
-    if not action or not str(action).strip():
-        return None
-    data, beat = _load(runtime)
-    if not beat or data.get('status') != 'accepted':
-        return None
-    if beat.get('source_verified'):
-        # All player deeds enter the general adjudicator, never the opening's
-        # old fixed notice threshold, auto-bypass, or forced-initiative path.
-        return None
-    try:
-        runtime.load()
-    except Exception:
-        return None
-    text = str(action)
-    notice = beat.get('notice') or {}
-    pressure = beat.get('pressure') or {}
-    number = re.search(r'\b(\d{1,2})\b', text)
-    if notice.get('pending') and number and not _LOOK.search(text):
-        return _answer_roll(runtime, data, beat, int(number.group(1)))
-    if pressure.get('bypassed') or pressure.get('acted'):
-        if _LOOK.search(text) and not notice.get('pending'):
-            line = _visible_look_line(beat, data)
-            return _commit(runtime, 'look', [{
-                'type': 'beat', 'tags': ['observe'],
-                'evidence': 'The pressure is already resolved. A look does not restart it.',
-            }], 'Kit: %s' % line, line)
-    if notice.get('holds') and not notice.get('resolved') and not pressure.get('bypassed'):
-        if _TALK.search(text) or _named(beat, text):
-            goal = pressure.get('goal') or 'They keep their aim.'
-            return _bypass(
-                runtime, data, beat,
-                'The player spoke to them before the notice. The goal stands and the means change.',
-                'You call out. %s They answer instead of springing. What do you say?' % goal)
-        if _SNEAK.search(text):
-            goal = pressure.get('goal') or 'They keep their aim.'
-            return _bypass(
-                runtime, data, beat,
-                'The player slipped past. The goal stands. The ambush does not spring.',
-                'You slip past. %s They do not spring. What do you do?' % goal)
-        if _LEAVE.search(text):
-            goal = pressure.get('goal') or 'They keep their aim.'
-            where = beat.get('place_noun') or 'place'
-            return _bypass(
-                runtime, data, beat,
-                'The player left the beat. That is a resolution. The fight is not dragged forward.',
-                'You leave the %s. %s The beat is behind you.' % (where, goal))
-        if _LOOK.search(text):
-            return _ask_notice(runtime, data, beat)
-    elif not pressure.get('bypassed') and not pressure.get('acted'):
-        # Visible people are already on stage. Look, sneak, and leave still use the beat.
-        goal = pressure.get('goal') or 'They keep their aim.'
-        where = beat.get('place_noun') or 'place'
-        if _SNEAK.search(text):
-            return _bypass(
-                runtime, data, beat,
-                'The player slipped past. The goal stands. The means change.',
-                'You slip past. %s They do not spring. What do you do?' % goal)
-        if _LEAVE.search(text):
-            return _bypass(
-                runtime, data, beat,
-                'The player left the beat. That is a resolution. The fight is not dragged forward.',
-                'You leave the %s. %s The beat is behind you.' % (where, goal))
-        if _LOOK.search(text):
-            line = _visible_look_line(beat, data)
-            return _commit(runtime, 'look', [{
-                'type': 'beat', 'tags': ['observe'],
-                'evidence': 'A look at a beat whose people are already on stage. No notice roll is owed.',
-            }], 'Kit: %s' % line, line)
-    if _TALK.search(text):
-        named = _named(beat, text)
-        if not named:
-            named = [person for person in beat.get('people') or [] if person.get('addressable')][:1]
-        if named:
-            person = named[0]
-            if not person.get('addressable') and not person.get('revealed'):
-                return None
-            goal = person.get('goal') or pressure.get('goal') or 'They are here.'
-            spoken = 'You speak to %s. %s What do you say?' % (person['name'], goal)
-            return _commit(runtime, 'talk', [{
-                'type': 'beat', 'tags': ['talk'],
-                'evidence': 'Talk to someone the beat has already shown. No scope floor.',
-            }], 'Kit: %s' % spoken, spoken)
-    return None
 
 
 def _overlap(sentence, other):
@@ -1071,16 +796,6 @@ def guard_runtime(runtime, text):
     return guard_spoken(beat, text)
 
 
-def _visible_look_line(beat, data=None):
-    """The visible scene, then a hand-back. Not a generic 'you look around' stub."""
-    from . import kit_perform
-    burst = (data or {}).get('burst') if isinstance(data, dict) else None
-    description = kit_perform.visible_description(beat, burst)
-    if not description.endswith(('.', '!', '?')):
-        description = description + '.'
-    return '%s What do you do?' % description
-
-
 def _repair_npc_body(beat, speaker, body):
     """Do not rewrite NPC speech. Instruction vocabulary is rejected later."""
     return body
@@ -1098,13 +813,3 @@ def _person_named(beat, speaker):
         if want == name or want == ident or want in name or name in want:
             return person
     return None
-
-
-def sourced_play(runtime, action):
-    """Source-verified Look and Talk are host-performed from host_facts.
-
-    Python does not commit a Look description or recast book sentences
-    into speech. Returning None leaves the turn on the host complete path.
-    """
-    return None
-

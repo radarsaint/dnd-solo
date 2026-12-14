@@ -152,37 +152,89 @@ class RetainedPdfAndHostCycle(unittest.TestCase):
         self.assertIn(self.burst, opening.get('spoken') or '')
         return runtime, bridge
 
+    def _comes_to_kit(self, packet):
+        """The turn is Kit's: nothing spoken by Python, nothing committed before she answers."""
+        self.assertEqual(packet.get('stage'), 'one_pass', packet)
+        self.assertFalse(packet.get('spoken'), packet)
+        self.assertFalse(packet.get('committed'), packet)
+        if 'first_try' in packet:
+            self.assertIsInstance(packet['first_try'], list)
+        return packet['input']['private']
+
+    def _kit_turn(self, bridge, packet, reply_to, segments, move='world_description', scope='feature',
+                  roll_call=None):
+        """Kit's own decision and words through the real complete."""
+        plan = RecordingModel().plan(packet['input']['private'])
+        plan.update(move=move, table_presence='brief', focus_actor='none')
+        if roll_call:
+            plan['roll_call'] = roll_call
+        plan['improv_read'].update(actor_ref='none', actor_basis='none')
+        plan['public_brief'].update(reply_to=reply_to, scope=scope)
+        return bridge.complete(packet['turn_id'], {'decision': plan, 'performance': {'segments': segments}})
+
+    def _roll_called(self, runtime, bridge, action, skill):
+        """The act needs a roll. Kit calls it herself when the turn comes to her; while the
+        engine_spoken route exists the call is already spoken and committed at prepare."""
+        name = skill.title()
+        packet = bridge.prepare(action, one_pass=True)
+        if packet.get('stage') == 'one_pass':
+            self._comes_to_kit(packet)
+            done = self._kit_turn(bridge, packet, action, [
+                {'speaker': 'Kit', 'text': 'Something about the tree feels wrong. Roll %s.' % name}],
+                move='ruling', scope='call', roll_call={
+                    'skill': skill, 'mode': 'normal', 'target': 'none',
+                    'cause': {'kind': 'position', 'ref': 'none', 'roots': []}})
+            spoken = done.get('spoken') or ''
+        else:
+            self.assertEqual(packet.get('stage'), 'called_roll', packet)
+            self.assertTrue(packet.get('committed'), packet)
+            spoken = packet.get('spoken') or ''
+        self.assertIn('Roll %s' % name, spoken)
+        self.assertNotIn('DC', spoken)
+        self.assertEqual((runtime.load()[1].get('pending_check') or {}).get('skill'), skill)
+
     def test_look_asks_perception_at_prepare_time(self):
         runtime, bridge = self._accepted_ambush()
-        looked = bridge.prepare('I look around.', one_pass=True)
-        self.assertEqual(looked.get('stage'), 'called_roll', looked)
-        self.assertTrue(looked.get('committed'), looked)
-        self.assertTrue(looked.get('turn_id'), looked)
-        self.assertIn('Roll Perception', looked.get('spoken') or '')
-        self.assertNotIn('DC', looked.get('spoken') or '')
+        self._roll_called(runtime, bridge, 'I look around.', 'perception')
         rolled = bridge.prepare('18', one_pass=True)
-        self.assertEqual(rolled.get('stage'), 'called_roll', rolled)
-        self.assertNotIn('DC', rolled.get('spoken') or '')
+        read = self._comes_to_kit(rolled)  # the result is Kit's to tell
+        self.assertNotIn('DC', read.get('accepted_public_event') or '')
+        told = self._kit_turn(bridge, rolled, '18', [
+            {'speaker': 'Narrator', 'text': 'Two figures crouch low beside the path, eyes on your cart.'},
+            {'speaker': 'Kit', 'text': 'What do you do?'}])
+        self.assertIn('crouch low beside the path', told.get('spoken') or '')
+        self.assertNotIn('DC', told.get('spoken') or '')
+        state = runtime.load()[1]
+        self.assertFalse(state.get('pending_check'))
+        self.assertEqual(state['actors']['scout_1']['status'], 'alive')  # the pass revealed them
 
     def test_failed_perception_does_not_spring_without_a_governing_sentence(self):
         runtime, bridge = self._accepted_ambush(with_spring=False)
-        looked = bridge.prepare('I look around.', one_pass=True)
-        self.assertEqual(looked.get('stage'), 'called_roll', looked)
+        self._roll_called(runtime, bridge, 'I look around.', 'perception')
         failed = bridge.prepare('4', one_pass=True)
-        self.assertEqual(failed.get('stage'), 'called_roll', failed)
-        spoken = (failed.get('spoken') or '').casefold()
-        self.assertNotIn('initiative', spoken)
-        self.assertFalse(runtime.load()[1].get('combat'))
+        read = self._comes_to_kit(failed)
+        self.assertNotIn('initiative', (read.get('accepted_public_event') or '').casefold())
+        told = self._kit_turn(bridge, failed, '4', [
+            {'speaker': 'Narrator', 'text': 'Wind combs the reeds. Nothing stirs that you can see.'},
+            {'speaker': 'Kit', 'text': 'What do you do?'}])
+        self.assertNotIn('initiative', (told.get('spoken') or '').casefold())
+        state = runtime.load()[1]
+        self.assertFalse(state.get('combat'))
+        self.assertEqual(state['actors']['scout_1']['status'], 'hidden')
 
     def test_sneak_asks_stealth_at_prepare_time(self):
         runtime, bridge = self._accepted_ambush()
-        sneaked = bridge.prepare('I sneak past the scouts.', one_pass=True)
-        self.assertEqual(sneaked.get('stage'), 'called_roll', sneaked)
-        self.assertTrue(sneaked.get('turn_id'), sneaked)
-        self.assertIn('Roll Stealth', sneaked.get('spoken') or '')
+        self._roll_called(runtime, bridge, 'I sneak past the scouts.', 'stealth')
         rolled = bridge.prepare('18', one_pass=True)
-        self.assertEqual(rolled.get('stage'), 'called_roll', rolled)
-        self.assertNotIn('DC', rolled.get('spoken') or '')
+        read = self._comes_to_kit(rolled)
+        self.assertNotIn('DC', read.get('accepted_public_event') or '')
+        told = self._kit_turn(bridge, rolled, '18', [
+            {'speaker': 'Narrator', 'text': 'You ease the cart along the verge without a sound.'},
+            {'speaker': 'Kit', 'text': 'What do you do?'}])
+        self.assertNotIn('DC', told.get('spoken') or '')
+        state = runtime.load()[1]
+        self.assertFalse(state.get('combat'))
+        self.assertFalse(state.get('pending_check'))
 
     def test_burning_a_cart_is_kits_ruling_with_the_engines_read_as_a_hint(self):
         runtime, bridge = self._accepted_ambush()
@@ -205,23 +257,23 @@ class PresentNpcReplyCycle(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         db = Path(folder.name) / 'talk.sqlite'
-        source = ('1. The North Road\n> ' + intro + '\n'
-                  'Decide marching order before reaching the pass.\n'
-                  '> ' + next_line + '\n' + orders + '\n'
+        # She is in the opening read-aloud, so she is present from Yes.
+        source = ('1. The North Road\n> ' + intro + '\n> ' + next_line + '\n' + orders + '\n'
                   '2. The Tower\n> A bell rings on a high tower.\n')
+        burst = intro + ' ' + next_line
         kit_adventure.ingest_adventure(db, text=source)
         scene = {
             'place': {'name': 'road', 'quote': intro},
             'people': [{
                 'id': 'captain_mara', 'name': 'Captain Mara',
-                'quote': next_line, 'visibility': 'staged', 'kind': 'person',
+                'quote': next_line, 'visibility': 'visible', 'kind': 'person',
                 'goal': {'quote': orders, 'status': 'established'},
                 'knowledge': [],
             }],
             'discoveries': [], 'pressures': [],
         }
         accepted = kit_skim.accept(db, {
-            'burst': intro, 'source_quote': intro,
+            'burst': burst, 'source_quote': burst,
             'page_start': 1, 'page_end': 1, 'alt_starts': [],
             'design_start_name': 'The North Road', 'scene': scene,
         })
@@ -232,8 +284,7 @@ class PresentNpcReplyCycle(unittest.TestCase):
         bridge = KitChatBridge(runtime, RoomAdjudicator())
         first = bridge.prepare('Yes.')
         self.assertIn(intro, first.get('spoken') or '')
-        second = bridge.prepare('Go on')
-        self.assertIn(next_line, second.get('spoken') or '')
+        self.assertIn(next_line, first.get('spoken') or '')
         self.assertEqual(runtime.load()[1]['actors']['captain_mara']['status'], 'alive')
         third = bridge.prepare('I talk to Captain Mara.', one_pass=True)
         self.assertEqual(third.get('stage'), 'one_pass', third)

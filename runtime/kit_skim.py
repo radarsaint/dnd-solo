@@ -59,8 +59,6 @@ _MARK = re.compile(
     r"|\bxp award\b",
     re.I)
 _KEYED = re.compile(r'(?m)^(?:area\s+)?[A-Z]?\d{1,3}[a-z]?\s*[.:]\s+\S')
-_GO_ON = re.compile(
-    r"^\s*(?:go on|continue|keep going|read on)\s*[.!]?\s*$", re.I)
 _LOOKUP = re.compile(
     r"\b(?:check the page|look that up|look it up|look this up|"
     r"look up (?:the|a|an|this|that|whether|what|who|where|how)|"
@@ -191,7 +189,6 @@ _LIGATURE = {
     '\ufb00': 'ff', '\ufb01': 'fi', '\ufb02': 'fl', '\ufb03': 'ffi', '\ufb04': 'ffl',
     '\u2010': '-', '\u2011': '-', '\u2012': '-', '\u2013': '-', '\u2014': '-',
 }
-OPENING_DONE = "That's the opening — what do you do?"
 OPENING_PAGES = FIRST_WINDOW + EXPAND_ONCE
 # Whole opening section handed to the host, not a guessed encounter slice.
 SECTION_CAP_CHARS = 24000
@@ -586,57 +583,6 @@ def _open_quote_at(text):
     return open_at
 
 
-def _quote_safe_chunk(sentences, limit):
-    """Join sentences up to `limit` words without cutting inside a quotation.
-
-    If the cap falls inside an open quote, keep taking sentences through the
-    closing quote. If a new quote will not close and would blow the cap,
-    end the chunk before that quote begins.
-    """
-    sentences = [item for item in (sentences or []) if (item or '').strip()]
-    if not sentences:
-        return '', []
-    kept = []
-    count = 0
-    for index, sentence in enumerate(sentences):
-        words = len(_words(sentence))
-        trial = kept + [sentence]
-        trial_text = ' '.join(trial).strip()
-        over = bool(kept) and (count + words > limit)
-        mid_quote = _open_quote_at(' '.join(kept).strip()) >= 0 if kept else False
-        if over and not mid_quote:
-            # Do not start a quote that will not close within a reasonable span.
-            break
-        kept.append(sentence)
-        count += words
-        closed = _open_quote_at(' '.join(kept).strip()) < 0
-        if count >= limit and closed:
-            break
-        if mid_quote or _open_quote_at(trial_text) >= 0:
-            # Keep extending until the quote closes or the text ends.
-            continue
-    chunk = ' '.join(kept).strip()
-    if _open_quote_at(chunk) >= 0 and kept:
-        # Unclosed through the rest: keep the whole remaining quote so we
-        # do not speak a half line, unless the open quote started in this
-        # chunk after earlier complete sentences — then end before it.
-        open_at = _open_quote_at(chunk)
-        if open_at > 0 and len(kept) > 1:
-            # Drop trailing sentences from the first that opened the quote.
-            trimmed = []
-            for sentence in kept:
-                trial = ' '.join(trimmed + [sentence]).strip()
-                if trimmed and _open_quote_at(trial) >= 0 and _open_quote_at(' '.join(trimmed).strip()) < 0:
-                    break
-                trimmed.append(sentence)
-            if trimmed and _open_quote_at(' '.join(trimmed).strip()) < 0:
-                rest = sentences[len(trimmed):]
-                return ' '.join(trimmed).strip(), rest
-        # Quote started this chunk and never closed: speak through the end.
-        return ' '.join(sentences).strip(), []
-    return chunk, sentences[len(kept):]
-
-
 def _close_or_trim(chunk, rest):
     """Never leave `chunk` inside an open quotation.
 
@@ -925,26 +871,6 @@ def _safe_box(text):
     if _NOT_A_START.search(cleaned) or _META.search(cleaned):
         return False
     return len(_words(cleaned)) >= 6
-
-
-def _read_on(text, limit):
-    """(chunk, rest, stopped). The first line that fails the gate ends the read.
-
-    Later player lines after that failure are not spoken. Skipping them was how
-    a prep note and the header after it still reached the table. A cut never
-    falls inside an open quotation.
-    """
-    sentences = _sentences(text)
-    if not sentences and normalize(text):
-        sentences = [normalize(text)]
-    usable = []
-    for index, sentence in enumerate(sentences):
-        if _go_fail(sentence) or not _scene_line(sentence):
-            chunk, _rest = _quote_safe_chunk(usable, limit)
-            return chunk, '', True
-        usable.append(sentence)
-    chunk, rest_list = _quote_safe_chunk(usable, limit)
-    return chunk, ' '.join(rest_list).strip(), False
 
 
 def _reject(db, problems, alts, expanded):
@@ -2777,111 +2703,6 @@ def _cast_people(room_path, text):
         path.write_text(json.dumps(room, ensure_ascii=False), encoding='utf-8')
 
 
-def _note_people(runtime, chunk):
-    """A person named in the chunk just spoken is on stage for the next line."""
-    data = _read(runtime.path)
-    _cast_people(data.get('room'), chunk)
-    from .kit_adventure import _introduced_names, _slug
-    try:
-        source = runtime.source()
-    except Exception:
-        return
-    actors = source.setdefault('actors', {})
-    here = None
-    try:
-        here = runtime.load()[1].get('area')
-    except Exception:
-        here = source.get('starting_area')
-    for name in _introduced_names(chunk):
-        key = _slug(name)
-        if key not in actors:
-            actors[key] = {
-                'name': name, 'location': here or 'here', 'status': 'alive',
-                'visible': True, 'role': 'speaker',
-                'immediate_goal': 'Answer whoever speaks to them here.',
-                'motive': 'They are in this scene.',
-            }
-    try:
-        state_actors = runtime.load()[1].setdefault('actors', {})
-    except Exception:
-        state_actors = None
-    if isinstance(state_actors, dict):
-        for name in _introduced_names(chunk):
-            key = _slug(name)
-            state_actors.setdefault(key, {
-                'name': name, 'location': here or 'here', 'status': 'alive', 'visible': True,
-                'role': 'speaker',
-                'immediate_goal': 'Answer whoever speaks to them here.',
-                'motive': 'They are in this scene.',
-            })
-
-
-def legacy_scene(source):
-    """False for a Module Map room (#247): its clues, not the skim's Check and Find rows, say what
-    a search can find, so a room with no such row is not a dead end that only offers a fork."""
-    return not (isinstance(source, dict) and isinstance(source.get('_module_map'), dict))
-
-
-def fork_check(runtime, body):
-    """A look or a search with no Check speaks the fork. It does not call a roll."""
-    if (body or {}).get('kind') != 'check_request':
-        return None
-    try:
-        source = runtime.source()
-        revision, state = runtime.load()
-    except Exception:
-        return None
-    if not str((source or {}).get('id') or '').startswith('adv-') or legacy_scene(source) is False:
-        return None
-    if any(event.get('type') in ('combat_state', 'trigger_fired') for event in body.get('events') or []):
-        return None
-    area = ((body.get('public_view') or {}).get('area')) or state.get('area')
-    if _crumb_rows(source, area):
-        return None
-    hidden = [text for text in _area_facts(source, area, False) if not _unsafe(text) and _SENSORY.search(text)]
-    if hidden:
-        return None
-    question = _fork_question(source, area)
-    spoken = 'Kit: %s' % question
-    events = [{'type': 'beat', 'tags': ['clarify'],
-               'evidence': 'No Check or Find in this span. One question, no roll.'}]
-    committed = runtime.commit('fork-%s' % revision, revision, events)
-    return {'stage': 'clarify', 'committed': True, 'calls': 1, 'spoken': spoken,
-            'public_event': question, 'revision': committed}
-
-
-def rescue_roll(runtime, action):
-    """A strong roll with no call waiting speaks a crumb or the fork. It does not stall."""
-    text = str(action or '')
-    if not re.search(r'\b\d{1,2}\b', text):
-        return None
-    if not re.search(r'\b(?:perception|investigation|insight|survival|check|search|look|roll)\b', text, re.I):
-        return None
-    try:
-        source = runtime.source()
-        revision, state = runtime.load()
-    except Exception:
-        return None
-    if not str((source or {}).get('id') or '').startswith('adv-') or legacy_scene(source) is False:
-        return None
-    if state.get('pending_check') or (state.get('combat') or {}).get('status') == 'running':
-        return None
-    area = state.get('area')
-    rows = _crumb_rows(source, area)
-    hidden = [line for line in _area_facts(source, area, False) if not _unsafe(line) and _SENSORY.search(line)]
-    if rows or hidden:
-        spoken = 'Kit: %s' % success_line(source, area, 'perception', (rows or hidden)[0])
-        public = (rows or hidden)[0]
-    else:
-        public = _fork_question(source, area)
-        spoken = 'Kit: %s' % public
-    events = [{'type': 'beat', 'tags': ['clarify'],
-               'evidence': 'A roll arrived with no check waiting. The page answers or asks which part.'}]
-    committed = runtime.commit('roll-%s' % revision, revision, events)
-    return {'stage': 'clarify', 'committed': True, 'calls': 1, 'spoken': spoken,
-            'public_event': public, 'revision': committed}
-
-
 def screen_failed(db):
     return bool(_read(db).get('screen_failed'))
 
@@ -3029,208 +2850,6 @@ def opening_line(db):
     if '?' not in spoken:
         spoken += '\nKit: %s' % handoff
     return spoken
-
-
-def release(runtime, action):
-    """'Go on' speaks the next chunk of the same validated span. It does not echo the player."""
-    if not _GO_ON.match(normalize(action)):
-        return None
-    try:
-        path = runtime.path
-        revision, state = runtime.load()
-    except Exception:
-        return None
-    if (state.get('combat') or {}).get('status') == 'running':
-        return None
-    data = _read(path)
-    if data.get('status') != 'accepted':
-        return None
-    if isinstance(data.get('beat'), dict):
-        return _release_beat(runtime, data, revision)
-    if not data.get('burst_spoken'):
-        # The burst was never shown. Speaking it is the first chunk, not a social line.
-        spoken = opening_line(path)
-        if not spoken:
-            return None
-        events = [{'type': 'beat', 'tags': ['read_on'],
-                   'evidence': 'The validated opening, spoken because they said go on.'}]
-        committed = runtime.commit('read-%s' % revision, revision, events)
-        return {'stage': 'read_on', 'committed': True, 'calls': 1, 'spoken': spoken,
-                'public_event': data.get('burst') or '', 'revision': committed}
-    rest = _unread((data.get('remainder') or '').strip(), data.get('burst') or '')
-    chunk, left, stopped = _read_on(rest, BURST_WORDS)
-    if chunk and _go_fail(chunk):
-        chunk, left, stopped = '', '', True
-    data['remainder'] = '' if stopped else left
-    if not chunk:
-        spoken = 'Kit: %s' % OPENING_DONE
-    else:
-        hand = 'Go on for the rest, or say what you do.' if left else (
-            data.get('handoff') or 'Say what you do.')
-        spoken = 'Narrator: %s\nKit: %s' % (chunk, hand)
-        _note_people(runtime, chunk)
-    _write(path, data)
-    events = [{'type': 'beat', 'tags': ['read_on'],
-               'evidence': 'The next player sentences of the validated opening span.'}]
-    committed = runtime.commit('read-%s' % revision, revision, events)
-    return {'stage': 'read_on', 'committed': True, 'calls': 1, 'spoken': spoken,
-            'public_event': chunk or OPENING_DONE, 'revision': committed}
-
-
-def _release_beat(runtime, data, revision):
-    """Go on reads the fiction cursor. Heard lines are not read again. Screen lines are not in it."""
-    from .kit_opening import player_line
-    beat = data['beat']
-    lines = (list(beat.get('fiction') or []) if beat.get('source_verified')
-             else [sentence for sentence in (beat.get('fiction') or []) if player_line(sentence)])
-    if not data.get('burst_spoken'):
-        spoken = opening_line(runtime.path)
-        if not spoken:
-            return None
-        events = [{'type': 'beat', 'tags': ['read_on'],
-                   'evidence': 'The validated opening, spoken because they said go on.'}]
-        committed = runtime.commit('read-%s' % revision, revision, events)
-        fresh = _read(runtime.path)
-        return {'stage': 'read_on', 'committed': True, 'calls': 1, 'spoken': spoken,
-                'public_event': fresh.get('burst') or '', 'revision': committed}
-    heard = int(beat.get('heard') or 0)
-    verified = beat.get('source_verified') is True
-    if verified:
-        # SQLite is the authority after a crash between commit and sidecar cache.
-        _revision, state = runtime.load()
-        cursor = state.get('opening_cursor') or {}
-        if cursor.get('room_id') == runtime.source().get('id'):
-            heard = max(heard, int(cursor.get('heard', 0)))
-    if heard == 0 and data.get('burst_spoken'):
-        heard = len([sentence for sentence in _sentences(data.get('burst') or '') if player_line(sentence)])
-    chunk_text, rest_lines = _quote_safe_chunk(lines[heard:], BURST_WORDS)
-    chunk_lines = _sentences(chunk_text) if chunk_text else []
-    # Prefer the original line objects so the cursor stays aligned with fiction.
-    if chunk_text:
-        used = 0
-        rebuilt = []
-        consumed = chunk_text
-        for sentence in lines[heard:]:
-            plain = normalize(sentence)
-            if not plain:
-                continue
-            if normalize(consumed).startswith(plain) or plain.startswith(normalize(consumed)):
-                rebuilt.append(sentence)
-                used += 1
-                # Nibble the used sentence off the consumed text.
-                if normalize(consumed).startswith(plain):
-                    consumed = normalize(consumed)[len(plain):].strip()
-                else:
-                    consumed = ''
-                if not consumed:
-                    break
-            else:
-                break
-        if rebuilt:
-            chunk_lines = rebuilt
-        rest_lines = lines[heard + len(chunk_lines):]
-    else:
-        chunk_lines = []
-        rest_lines = list(lines[heard:])
-    beat['heard'] = heard + len(chunk_lines)
-    observed = beat.setdefault('observed', {'heard': [], 'seen': [], 'find': ''})
-    heard_lines = observed.setdefault('heard', [])
-    for sentence in chunk_lines:
-        if sentence not in heard_lines:
-            heard_lines.append(sentence)
-    data['beat'] = beat
-    data['remainder'] = ' '.join(lines[beat['heard']:])
-    if not chunk_lines:
-        spoken = 'Kit: %s' % OPENING_DONE
-        public = OPENING_DONE
-    else:
-        chunk = ' '.join(chunk_lines)
-        left = lines[beat['heard']:]
-        hand = 'Go on for the rest, or say what you do.' if left else (data.get('handoff') or 'Say what you do.')
-        spoken = 'Narrator: %s\nKit: %s' % (chunk, hand)
-        public = chunk
-        if not verified:
-            _note_people(runtime, chunk)
-    events = [{'type': 'beat', 'tags': ['read_on'],
-               'evidence': 'Unread player lines from the opening beat. Screen text stays back.'}]
-    if verified:
-        # Staged speakers become addressable only when their printed
-        # introduction is read, in the same transaction as the cursor.
-        staged = []
-        state_actors = (runtime.load()[1].get('actors') or {})
-        for person in beat.get('people') or ():
-            if (person.get('staged') and not person.get('revealed') and
-                    person.get('name') and
-                    re.search(r'\b' + re.escape(person['name']) + r'\b', public, re.I)):
-                key = person.get('id')
-                if key in state_actors and state_actors[key].get('status') == 'hidden':
-                    staged.append(key)
-                    events.append({'type': 'actor_status', 'actor': key, 'status': 'alive',
-                                   'reveal': True,
-                                   'evidence': 'The read-aloud has now introduced this source-attested NPC.'})
-        events.append({'type': 'opening_cursor', 'room_id': runtime.source().get('id'),
-                       'heard': int(beat['heard']),
-                       'evidence': 'The accepted opening read-aloud cursor advances with the turn.'})
-    committed = runtime.commit('read-%s' % revision, revision, events)
-    if verified:
-        for person in beat.get('people') or ():
-            if person.get('id') in staged:
-                person.update(revealed=True, addressable=True, hidden=False, staged=False)
-                seen = beat.setdefault('observed', {}).setdefault('seen', [])
-                if person['id'] not in seen:
-                    seen.append(person['id'])
-        data['beat'] = beat
-    # This file is only a convenience cache. A failed commit must never advance
-    # it, and a successful commit survives losing the cache write.
-    try:
-        _write(runtime.path, data)
-    except OSError:
-        if not verified:
-            raise
-    return {'stage': 'read_on', 'committed': True, 'calls': 1, 'spoken': spoken,
-            'public_event': public, 'revision': committed}
-
-
-def opening_turn(runtime, action):
-    from .kit_opening import opening_turn as turn
-    return turn(runtime, action)
-
-
-def lookup_beat(runtime, action):
-    """A page lookup is one Kit line, not the player's words said back."""
-    if not _LOOKUP.search(str(action or '')):
-        return None
-    try:
-        path = runtime.path
-        revision, _state = runtime.load()
-    except Exception:
-        return None
-    if not _path(path).is_file() and not ( _read(path) ):
-        return None
-    # A hop still answers immediately from attested text. When no hop
-    # matches, do not stall: fall through so the host can answer from the
-    # section or from what the character would know.
-    try:
-        from . import kit_links
-        data = _read(path)
-        hit = kit_links.answer(path, action, data.get('scene_key') or data.get('design_start_name'))
-    except Exception:
-        hit = None
-    if not (hit and hit.get('spoken')):
-        return None
-    spoken = hit['spoken']
-    tags = ['lookup', 'linked']
-    public = 'Checking a linked entry.'
-    link_info = hit.get('link')
-    events = [{'type': 'beat', 'tags': tags,
-               'evidence': 'The player asked for the page. Nothing in the fiction changed.'}]
-    committed = runtime.commit('look-%s' % revision, revision, events)
-    out = {'stage': 'lookup', 'committed': True, 'calls': 1, 'spoken': spoken,
-           'public_event': public, 'revision': committed}
-    if link_info:
-        out['link_lookup'] = link_info
-        out['source_verified'] = True
-    return out
 
 
 def take_speak_now(db):
@@ -3497,24 +3116,6 @@ def _fork_question(source, area):
     if rows:
         return rows[0]
     return 'Look again, or speak to someone here.'
-
-
-def success_line(source, area, skill_name, cited):
-    """A high check speaks a new crumb or a fork from this scene."""
-    rows = [row for row in _crumb_rows(source, area) if not _unsafe(row)]
-    cited = normalize(cited)
-    if cited and not _unsafe(cited) and not _marked(cited) and not _replay(source, area, cited) and cited not in rows:
-        rows.insert(0, cited)
-    finds = [row for row in rows if row.lower().startswith('find')]
-    if finds:
-        return finds[0]
-    if rows:
-        return rows[0]
-    hidden = [text for text in _area_facts(source, area, False)
-              if text and not _unsafe(text) and _SENSORY.search(text)]
-    if hidden:
-        return hidden[0]
-    return _fork_question(source, area)
 
 
 def _area_facts(source, area, visible):

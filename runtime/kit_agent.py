@@ -8184,31 +8184,13 @@ class KitChatBridge:
             situation = kit_situation.prepare(self.runtime, action, turn_id, one_pass=one_pass, entry=opening)
             if situation is not None:
                 return self._answered(turn_id, 'world_response', situation)
-        from . import kit_skim
         pushed = self._open_ask_pushback(action)
         if pushed is not None:
             return self._answered(turn_id, 'roll_pushback', pushed)
-        answered = self._verified_roll_answer(action)
-        if answered is not None:
-            return self._answered(turn_id, 'roll_answer', answered)
-        opened = kit_skim.opening_turn(self.runtime, action)
-        if opened is not None:
-            return self._answered(turn_id, 'skim_opening', opened)
-        from . import kit_opening
-        sourced = kit_opening.sourced_play(self.runtime, action)
-        if sourced is not None:
-            return self._answered(turn_id, 'sourced_play', sourced)
         ready = self._prepared_answer(action)
         if ready is not None:
             return self._answered(turn_id, 'prepared_roll', ready)
-        from . import kit_skim
-        more = kit_skim.release(self.runtime, action)
-        if more is not None:
-            return self._answered(turn_id, 'skim_release', more)
-        looked = kit_skim.lookup_beat(self.runtime, action)
-        if looked is not None:
-            return self._answered(turn_id, 'skim_lookup', looked)
-        from . import kit_perform
+        from . import kit_perform, kit_skim
         # Words in quotation marks are the PC speaking in the scene ("What does the book say,
         # Captain?"): someone present hears them. Never table talk to Kit (a purchased-book
         # playtest: the captain's answer was refused because no NPC heard the question).
@@ -8244,17 +8226,11 @@ class KitChatBridge:
             except WindowAnswer as asked:
                 return self._answered(turn_id, 'combat_window_answer', self._window_answer(turn_id, action, asked, started, clock, stamps))
             except PendingRuling as exc:
-                rescued = kit_skim.rescue_roll(self.runtime, action)
-                if rescued is not None:
-                    return self._answered(turn_id, 'rescue_roll', rescued)
                 ruled = self._hers_to_rule(action, exc)
                 if ruled is None:
                     self._held(action, exc)
                 revision, body, planning_input = prepare_turn(
                     self.runtime, self.adjudicator, action, use_memory, one_pass=one_pass, resolution=ruled)
-        forked = kit_skim.fork_check(self.runtime, body)
-        if forked is not None:
-            return self._answered(turn_id, 'fork_check', forked)
         if knowledge_answer:
             body['knowledge_answer'] = knowledge_answer  # the engine line's answer if narration fails
         return self._answered(turn_id, 'kit', self._with_book_ruling(
@@ -8317,6 +8293,9 @@ class KitChatBridge:
         This is the same bridge used by a real chat host. A pre-existing roll call
         is the authority for assigning the player's bare number to a skill.
         Without that call, a number is a question, not a phantom check.
+
+        Legacy skim only (``_opening_verified`` is set by kit_skim alone). It is no longer a
+        prepare route; only _open_ask_pushback still calls it.
         """
         if action is None or not isinstance(action, str) or not action.strip():
             return None
