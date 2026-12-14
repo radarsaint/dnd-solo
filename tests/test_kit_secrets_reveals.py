@@ -15,6 +15,8 @@ import json
 import shutil
 import tempfile
 import unittest
+
+from kit_tells import complete_telling
 from pathlib import Path
 
 from runtime import kit_adventure, kit_claims, kit_module_map, kit_rooms, kit_secrets
@@ -83,7 +85,7 @@ class Variant(unittest.TestCase):
 
     def say(self, bridge, decision, line='I look the cart over.'):
         packet = bridge.prepare(line, one_pass=True)
-        return bridge.complete(packet['turn_id'], {'decision': decision, 'performance': {
+        return complete_telling(bridge, packet['turn_id'], {'decision': decision, 'performance': {
             'segments': [{'speaker': 'Narrator', 'text': 'The cart sits in the yard.'}]}})
 
 

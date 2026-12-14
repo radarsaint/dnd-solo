@@ -133,6 +133,27 @@ Build order: T1 draft check, T2 look-ups, T3 sheet line, T4 feedback, T5 act rul
 session, T6 dice, T7 notebook. Splices are removed first (an untold result comes back to her once,
 then her lines stand and the gap is logged).
 
+## Passive scores are armor class (Brendon's strict rule)
+
+In his words (2026-12-13):
+
+> passive perception is you ac against an enemy who is attempting a secret stealth role
+> passive insight is your ac against an enemy whi is attempting to decive you
+> passive investigation is your ac against missing a clue. like a secret passage or a plot point.
+> the bonus for the roll against. The harder it is to find, the bigger the roll. passive investigation requires dm judgment.
+
+(First set down 2026-12-11 in the SECRETS-DESIGN doc, section 4.8; it was lost because it lived only there.)
+
+- A passive is never a check. It is the number someone else's secret roll has to meet: the enemy's
+  Stealth, the liar's Deception, the roll to miss a clue. Meet or beat it and the sneak stays hidden,
+  the lie lands, the clue is missed; below it the character notices and the secret is earned.
+- For a clue, Kit sets the bonus on that roll by judgment: the better hidden, the bigger the bonus.
+  The tools roll honestly, compare and record; the roll and bonus never reach the player.
+- A passive never wins on its own, never stands in for the player's own roll, and never raises it
+  ("nik has a passive of 19 so it just counts as a win ... will take rolls the players should get to
+  make away from the game"). When the player looks, the player rolls.
+- Kit may always rule by judgment instead; the die is there when she wants one.
+
 ## Order of work (each step measured before the next)
 
 1. Instructions and the cue card on the ordinary turn: the biggest lever with the smallest change.

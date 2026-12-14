@@ -102,30 +102,28 @@ class ScanningCallsPerception(Scene):
         self.assertEqual(self.pending()['skill'], 'perception')
 
 
-class PassiveFirst(Scene):
-    """Live turn 4: Nik's passive Perception was never used."""
+class ThePlayerRolls(Scene):
+    """Live turn 4 asked for Nik's passive to be used; Brendon's rule (2026-12-13) says how: a
+    passive is armor class against someone else's secret roll. When the player looks, the
+    player rolls; a passive never spots anyone on its own and never raises a low roll."""
 
-    def test_a_passive_that_meets_their_stealth_spots_them_with_no_roll(self):
-        self._start(SHEET)  # passive 14 at ease; SRD bandits are Stealth +1 (11)
+    def test_a_high_passive_does_not_spot_them_for_him(self):
+        self._start(SHEET)  # passive 14; SRD bandits are Stealth +1 (11): the player still rolls
         result, text = self.say(SCAN)
-        self.assertNotEqual(result['stage'], 'called_roll', text)
-        self.assertIn('You spot', text)
-        self.assertIsNone(self.pending())
-        self.assertFalse(self.runtime.load()[1].get('combat'))
+        self.assertNotIn('You spot', text)
+        self.assertIn('Perception', text)
 
-    def test_a_low_roll_never_notices_less_than_the_passive(self):
+    def test_a_low_roll_stays_low(self):
         self._start(SHEET)
         self.call_old('perception')
         result, text = self.say('3')
-        self.assertIn('You spot', text)
-        self.assertNotIn('initiative', text.casefold())
+        self.assertNotIn('You spot', text)
 
-    def test_passive_and_floor_need_a_known_stealth(self):
+    def test_a_known_stealth_is_read_from_the_stat_block(self):
         self.assertEqual(kit_moves.known_stealth({'stealth': 6}), 6)
         self.assertEqual(kit_moves.known_stealth({'skills': {'stealth': 4}}), 4)
         self.assertIsNone(kit_moves.known_stealth({}))
-        self.assertEqual(kit_moves.notice_total(3, 14), 14)
-        self.assertEqual(kit_moves.notice_total(18, 14), 18)
+        self.assertFalse(hasattr(kit_moves, 'notice_total'), 'a passive never floors the roll')
 
 
 class RollPlusQuestion(Scene):

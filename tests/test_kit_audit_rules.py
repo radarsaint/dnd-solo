@@ -63,6 +63,7 @@ class InsightRoutesByTargetTests(Case):
     def test_lie_read_never_reveals_the_disguise(self):
         for pc in (NIK, sheet(wis=8)):
             with self.subTest(pc=pc['name']):
+                self.runtime.close()  # the one setUp opened, so Windows can delete its folder
                 self.runtime = Runtime(Path(tempfile.mkdtemp()) / 'kit.sqlite')
                 revision, state = self.start(pc)
                 result = RoomAdjudicator(source=self.source, roll=lambda: 20).resolve(self.ACTION, revision, state)
@@ -72,14 +73,17 @@ class InsightRoutesByTargetTests(Case):
                 self.assertNotIn('claim_learned', [e['type'] for e in result.events])
                 self.runtime.close()
 
-    def test_passive_insight_meeting_flat_deception_reads_without_a_roll(self):
-        # Dealer: flat 10 + Deception 4 = 14. Nik's passive Insight 14 meets it.
+    def test_an_active_read_is_rolled_even_when_the_passive_would_meet_it(self):
+        # Dealer: flat 10 + Deception 4 = 14. Nik's passive Insight 14 would meet it, but the
+        # player asked: the player rolls (Brendon, 2026-12-13: a passive never answers a check).
         revision, state = self.start(NIK)
         state['claims'] = {'said': [{'claim': 'passage_toll', 'by': 'uktarl', 'stance': 'lie', 'version': 'Twenty.'}]}
-        result = RoomAdjudicator(source=self.source, roll=no_roll).resolve(self.ACTION, revision, state)
+        low = RoomAdjudicator(source=self.source, roll=lambda: 3).resolve(self.ACTION, revision, state)
+        self.assertNotIn('lying', low.public_event)
+        result = RoomAdjudicator(source=self.source, roll=lambda: 10).resolve(self.ACTION, revision, state)
         self.assertIn('lying', result.public_event)
         # Numbers stay in the ledger (call 4), never in the public event.
-        self.assertIn('passive Insight 14 meets DC 14', ledger(result))
+        self.assertIn('Insight d20 10', ledger(result))
         self.assertNoNumbers(result.public_event)
 
     def test_an_active_read_rolls_against_the_same_flat_number(self):
@@ -144,31 +148,39 @@ class InsightRoutesByTargetTests(Case):
         self.assertIn(speaker, result.events[0]['evidence'])
 
 
-class PassiveAutoSucceedsTests(Case):
-    """Rule 2: a passive that meets the DC is automatic; a roll only when it isn't."""
+class ThePlayerRollsTests(Case):
+    """A called check is the player's roll (Brendon, 2026-12-13: a passive is the PC's armor class
+    against someone else's secret roll; it never answers a check, never wins on its own, and
+    never raises the player's roll)."""
 
-    def test_passive_perception_finds_the_key_without_a_roll(self):
-        revision, state = self.start(NIK)   # passive Perception 14 vs DC 13
-        result = RoomAdjudicator(source=self.source, roll=no_roll).resolve('I inspect the fresco.', revision, state)
+    def test_a_high_passive_still_rolls(self):
+        revision, state = self.start(NIK)   # passive Perception 14 vs DC 13: the player still rolls
+        result = RoomAdjudicator(source=self.source, roll=lambda: 12).resolve('I inspect the fresco.', revision, state)
         self.assertIn('stone key', result.public_event)
-        self.assertIn('passive Perception 14 meets DC 13', ledger(result))
+        self.assertIn('Perception d20 12', ledger(result))
+        self.assertNotIn('passive', ledger(result))
         self.assertNoNumbers(result.public_event)
-        self.assertIn('fresco_key', [e.get('fact') for e in result.events])
 
-    def test_a_lower_passive_rolls_and_a_tie_succeeds(self):
-        pc = sheet(wis=10, skills={'perception': 1})   # passive 11 < 13
+    def test_a_low_roll_stays_low_whatever_the_passive(self):
+        revision, state = self.start(NIK)   # passive 14 would have met DC 13; the roll decides
+        miss = RoomAdjudicator(source=self.source, roll=lambda: 2).resolve('I inspect the fresco.', revision, state)
+        self.assertEqual(miss.public_event, 'You find nothing you can be sure of.')
+        self.assertNotIn('fresco_key', [e.get('fact') for e in miss.events])
+
+    def test_a_tie_succeeds(self):
+        pc = sheet(wis=10, skills={'perception': 1})
         revision, state = self.start(pc)
         tie = RoomAdjudicator(source=self.source, roll=lambda: 12).resolve('I inspect the fresco.', revision, state)
         self.assertIn('Perception d20 12 + 1 = 13 vs DC 13', ledger(tie))
         self.assertNoNumbers(tie.public_event)
-        miss = RoomAdjudicator(source=self.source, roll=lambda: 11).resolve('I inspect the fresco.', revision, state)
-        self.assertEqual(miss.public_event, 'You find nothing you can be sure of.')
-        self.assertIn('= 12 vs DC 13', ledger(miss))
 
-    def test_pc_check_helper_is_the_one_rule(self):
-        self.assertTrue(kit_claims.pc_check(13, 0, 13, no_roll)['auto'])
+    def test_pc_check_helper_always_rolls(self):
+        rolled = []
+        result = kit_claims.pc_check(13, 0, 20, lambda: rolled.append(1) or 5)
+        self.assertEqual(rolled, [1], 'a passive that meets the DC still rolls')
+        self.assertFalse(result['auto'])
+        self.assertFalse(result['success'])
         self.assertTrue(kit_claims.pc_check(13, 3, None, lambda: 10)['success'])
-        self.assertFalse(kit_claims.pc_check(13, 3, 12, lambda: 9)['success'])
 
 
 class NoLeakyRefusalsTests(Case):

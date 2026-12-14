@@ -1336,14 +1336,11 @@ class RoomAdjudicator:
             if hidden or notice_holds:
                 # A look at a source-attested notice beat goes through the one skill picker
                 # (runtime/kit_moves.py): looking for anything hidden is Perception, never the
-                # Investigation fallback (fullrun-01 T4). Passive first: a passive Perception
-                # that meets a hidden creature's Stealth spots it with no roll.
+                # Investigation fallback (fullrun-01 T4). The player rolls: a passive never
+                # answers a look (Brendon, 2026-12-13: passives are armor class).
                 from . import kit_moves
                 skill, _why = kit_moves.pick_skill(action)
-                spotted = self._opening_notice(None, action, revision, state, None, how='passive') \
-                    if hidden and skill == 'perception' else None
-                result = spotted if spotted is not None else \
-                    self._call_roll(RollNeeded(skill), action, revision, state)
+                result = self._call_roll(RollNeeded(skill), action, revision, state)
         if (self.source or {}).get('triggers'):
             result = self._offer_handles(result, action, state)
             # Only arrival fires on the engine's own read; a disturbance needs Kit's declared
@@ -2841,10 +2838,9 @@ class RoomAdjudicator:
     def _opening_notice(self, total, action, revision, state, clear, how='roll'):
         """Perception against the opening's hidden people, each against its own Stealth.
 
-        ``how='roll'``: the player's called roll, never below his passive (an active look does
-        not come out worse than what he notices without trying). ``how='passive'``: no roll was
-        made; only a success is returned (a passive miss calls the roll, it never springs an
-        ambush). None when nobody is hidden here."""
+        ``total`` is the player's called roll, as rolled: a passive never raises it and never
+        answers a look (Brendon, 2026-12-13: passives are armor class). None when nobody is
+        hidden here."""
         from . import kit_triggers, kit_moves
         area = state.get('area')
         hidden = self._opening_hidden(state)
@@ -2872,24 +2868,11 @@ class RoomAdjudicator:
                 attested.add(key)
             elif (actor.get('stats') or {}).get('skills') or (actor.get('stats') or {}).get('abilities'):
                 attested.add(key)
-        if how == 'passive':
-            if passive is None:
-                return None
-            noticed = [key for key in hidden if key in attested and kit_moves.passive_reveals(passive, stealth[key])]
-            total = passive
-        else:
-            noticed = [key for key, dc in stealth.items()
-                       if (kit_moves.notice_total(total, passive) if key in attested else total) >= dc]
+        noticed = [key for key, dc in stealth.items() if total >= dc]
         missed = [key for key in hidden if key not in noticed]
-        if how == 'passive' and not noticed:
-            return None
-        if how == 'passive':
-            evidence = ('The PC looked for hidden things; his passive Perception %s met the Stealth of %s, '
-                        'so no roll was needed. Missed %s.' % (total, noticed, missed))
-        else:
-            evidence = ('Player made the called Perception check for source-attested hidden actors: '
-                        'roll %s (passive %s, the higher counts), checked each actor against its own Stealth; '
-                        'noticed %s; missed %s.' % (rolled, passive, noticed, missed))
+        evidence = ('Player made the called Perception check for source-attested hidden actors: '
+                    'roll %s, checked each actor against its own Stealth; noticed %s; missed %s.'
+                    % (rolled, noticed, missed))
         events = [{'type': 'beat', 'tags': ['notice', 'success' if noticed else 'fail'],
                    'evidence': evidence}]
         clear = [clear] if clear else []
@@ -3114,14 +3097,8 @@ class RoomAdjudicator:
             f' (rolled {action[stated[0].start:].strip()[:120]})' if len(stated) == 1 and 'd20' in action[stated[0].start:] else '') + '.'
         details = None
         if skill == 'perception' and claim.get('perception_details'):
-            # Details scale with the result: a stated roll above an automatic passive counts.
-            best = result['total']
-            if result.get('auto'):
-                modifier, _ = self._pc_numbers(skill, state, action)
-                supplied = kit_rolls.supplied_roll(action, modifier, skill)
-                if supplied:
-                    best = max(best, supplied[0] + (supplied[1] if supplied[1] is not None else modifier))
-            details = kit_claims.perception_details(claim, best - dc)
+            # Details scale with the player's roll.
+            details = kit_claims.perception_details(claim, result['total'] - dc)
         if details is not None and result['success']:
             # A snapshot: what is seen, never what it means (the claim stays unlearned).
             known = set(state.get('known_facts', []))
@@ -7374,11 +7351,11 @@ class UntoldResults(InvalidChange):
         self.untold = list(untold)
         if played_out:
             text = ('Your moves played out. What happened: "%s" The player will most likely want to hear this in your own '
-                    'words, with the damage and totals; dice notation such as 2d6 is best left out. Send the turn again with the same decision and your telling of '
+                    'words (any damage or totals included; dice notation such as 2d6 is best left out). Send the turn again with the same decision and your telling of '
                     'it; the dice stay as they fell.' % ' '.join(self.untold))
         else:
             text = ('The player has not heard this yet: "%s" You will most likely want to tell them in your '
-                    'own words, with the damage and totals (dice notation such as 2d6 is best left out), and send the turn again.' % ' '.join(self.untold))
+                    'own words (any damage or totals included; dice notation such as 2d6 is best left out), and send the turn again.' % ' '.join(self.untold))
         super().__init__(text)
 
 
@@ -7831,6 +7808,16 @@ class KitAgent:
                     break
                 except InvalidChange as exc:
                     timing['rejections'].append(str(exc))
+                    if isinstance(exc, UntoldResults) and len(timing['rejections']) >= 2:
+                        # Told once and still left out: her lines stand; nothing is said for her.
+                        try:
+                            record = checked_record(body, plan, speech, self.performance_variant, source,
+                                                    degraded=last and attempt > 0, untold_ok=True)
+                            timing['voice'] = 'kit_untold'
+                            break
+                        except InvalidChange as again:
+                            exc = again
+                            timing['rejections'].append(str(again))
                     if engine_line_due(len(timing['rejections']), exc):
                         # The narration failed: the engine's line is the turn (no further call).
                         record = engine_line_record(body, plan, self.performance_variant, exc,
@@ -7942,13 +7929,18 @@ def compute_tier(runtime, body, planning_input):
                                           (key == 'go' and not offer.get('hint') and not offer.get('fallback'))))
 
 
+def _either(names):
+    names = [str(name) for name in names]
+    return names[0] if len(names) == 1 else ', '.join(names[:-1]) + ' or ' + names[-1]
+
+
 def first_try_lines(runtime, body, planning_input):
     """A few lines at the top of every packet: what is true about this turn that the host needs
     first (who may speak, what is due, what the player asked for). Only turn facts; the rules are
     said once in the session instructions."""
     speakers = turn_speakers(runtime, body)
-    lines = ['Speakers this turn: ' + ', '.join(speakers['speakers'])
-             + (f"; heard only, not here: {', '.join(h['speaker'] for h in speakers['heard'])}"
+    lines = ['You can speak this turn as ' + _either(speakers['speakers'])
+             + (f"; {_either([h['speaker'] for h in speakers['heard']])} can be heard but is not here"
                 if speakers.get('heard') else '') + '.']
     if body.get('story_due'):
         lines.append('Due now: ' + ', '.join(f"{item.get('id')} (raised by {item.get('by')})"
@@ -7984,6 +7976,10 @@ def first_try_lines(runtime, body, planning_input):
         spine = turn_spine(body.get('action'), after) or {}
         lines += kit_card.lines(runtime.source(), after, body, planning_input,
                                 (spine.get('player_move') or {}).get('kind'), notebook_state=saved)
+        lines.append(kit_card.YOUR_TOOLS)
+        said = kit_card.player_words(body)
+        if said:
+            lines.insert(0, said)  # a DM starts from what the player said
     except (InvalidChange, KeyError, TypeError, ValueError):
         pass  # the card informs; a turn never fails for want of it
     return lines
@@ -9484,19 +9480,21 @@ class KitChatBridge:
             result['sheet'] = line
 
     def _look_up(self, turn_id, output):
-        """Kit asked what a hidden thing on her card is (decision.look_up, Brendon 2026-12-13): a DM
-        checking her notes. Nothing commits; she is told, privately, and sends her turn again."""
+        """Kit looks something up mid-turn (decision.look_up; her toolset T2, runtime/kit_lookup.py): a
+        hidden thing by its handle, the book, the sheet, a creature's numbers, her notebook, what she
+        has already said. Nothing commits; she is told, privately, and sends her turn again."""
         decision = output.get('decision') if isinstance(output, dict) else None
         if not isinstance(decision, dict) or 'look_up' not in decision:
             return None
-        from . import kit_card
+        from . import kit_lookup
         handles = decision['look_up']
         handles = [handles] if isinstance(handles, str) else handles
-        require(isinstance(handles, list) and handles and all(isinstance(h, str) for h in handles),
-                'look_up is a list of handles from your card, like ["hidden 1"]')
+        require(isinstance(handles, list) and handles and all(isinstance(h, str) and h.strip() for h in handles)
+                and len(handles) <= 8,
+                'look_up takes a list of up to eight things to look up, like ["hidden 1", "the nave", "sheet"]. '
+                + kit_lookup.WHAT_WORKS)
         require(self.runtime.pending_kit_turn(turn_id) is not None, 'No turn is waiting under that turn id')
-        told = kit_card.look_up(self.runtime.source(), self.runtime.load()[1],
-                                [h.strip().casefold() for h in handles])
+        told = kit_lookup.look_up(self.runtime, self.runtime.source(), self.runtime.load()[1], handles)
         return {'stage': 'looked_up', 'committed': False, 'turn_id': turn_id, 'for_kit_only': told,
                 'next_step': 'This is for you, not the player. Now send your turn again (complete, same turn id) '
                              'without look_up.'}
@@ -9613,10 +9611,12 @@ class KitChatBridge:
         response = (body.get('declared') or {})
         native = response.get('public') if 'world_response' in response.get('acts', {}) else None
         if native:
+            # Kit tells what the world did in her own words (no splices); the engine's line is in
+            # the public event, kept whole there. If her words carry it verbatim, it stays whole.
             suffix = 'Narrator: ' + native
             spoken = record.get('spoken') or ''
-            require(spoken.endswith(suffix), 'Native world response must close the turn')
-            record['spoken'] = kit_opening.guard_runtime(self.runtime, spoken[:-len(suffix)].rstrip()) + '\n' + suffix
+            record['spoken'] = (kit_opening.guard_runtime(self.runtime, spoken[:-len(suffix)].rstrip()) + '\n' + suffix
+                                if spoken.endswith(suffix) else kit_opening.guard_runtime(self.runtime, spoken))
             public = record.get('public_event') or ''
             require(public.endswith(native), 'Native world response must close the public event')
             record['public_event'] = kit_opening.guard_runtime(self.runtime, public[:-len(native)].rstrip()) + ' ' + native

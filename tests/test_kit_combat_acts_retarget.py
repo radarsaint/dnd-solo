@@ -352,7 +352,7 @@ class OfferAndSchema(unittest.TestCase):
         self.assertEqual(view['targets'], ['archer', 'imp'])
         self.assertIn('fire bolt', view['spells'])
         self.assertIn('absorb_elements', view['reactions'])
-        self.assertTrue(any(line.startswith('acts.combat_acts:') for line in packet['first_try']))
+        self.assertTrue(any(line.startswith('This turn offers combat_acts') for line in packet['first_try']))
 
     def test_absorb_elements_then_fire_bolt_through_prepare_and_complete(self):
         arena = kiln(self, absorber())

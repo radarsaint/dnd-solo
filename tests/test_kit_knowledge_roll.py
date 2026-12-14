@@ -30,12 +30,14 @@ class RolledKnowledgeCheck(unittest.TestCase):
         plan['public_brief'].update(reply_to=said, scope='call')
         output = {'decision': plan, 'performance': {'segments': [
             {'speaker': 'Kit', 'text': 'You roll a %d.' % total, 'reacts_to': said}]}}
+        self.shown = []
         for _ in range(4):
             try:
                 return bridge.complete(prepared['turn_id'], output)
-            except InvalidChange:
+            except InvalidChange as exc:
+                self.shown.append(str(exc))
                 continue
-        self.fail('the engine line never committed')
+        self.fail('the turn never committed')
 
     def test_every_tier_gets_an_answer_and_a_handoff(self):
         for total, tier in ((4, 'low'), (12, 'middle'), (18, 'high')):
@@ -48,9 +50,14 @@ class RolledKnowledgeCheck(unittest.TestCase):
                 self.assertEqual(rolled.get('stage'), 'one_pass', rolled)
                 self.assertEqual((rolled.get('check_outcome') or {}).get('tier'), tier, rolled)
                 self.assertIn('%s tier' % tier, rolled.get('knowledge') or '')
-                spoken = self._roll_echo_complete(bridge, rolled, total).get('spoken') or ''
-                self.assertNotRegex(spoken, r'(?i)^kit: you roll')
-                self.assertIn('What do you do?', spoken)
+                done = self._roll_echo_complete(bridge, rolled, total)
+                spoken = done.get('spoken') or ''
+                # Her lines only told the roll: the answer came back to her once, as a note, and
+                # was never said for her (docs/rebuild/KIT_RULES_THE_TURN.md). Her lines stand; the
+                # gap is logged.
+                self.assertTrue(any('has not heard this yet' in note for note in self.shown), self.shown)
+                self.assertEqual(spoken, 'Kit: You roll a %d.' % total)
+                self.assertEqual(done['timing'].get('voice'), 'kit_untold')
                 self.assertNotIn('DC', spoken)
                 self.assertNotIn('table talk', spoken.casefold())
                 for term in FENCED:

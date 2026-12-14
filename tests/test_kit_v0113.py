@@ -26,6 +26,9 @@ ROOT = Path(__file__).resolve().parents[1]
 QUESTION = 'Roll History. What do I know about bandits on this road?'
 
 
+from kit_tells import in_her_words
+
+
 def cli_complete(db, prepared, reply_to, text, move='ruling'):
     plan = RecordingModel().plan(prepared['input']['private'])
     plan.update(move=move, focus_actor='none', table_presence='brief')
@@ -37,12 +40,22 @@ def cli_complete(db, prepared, reply_to, text, move='ruling'):
     if session.get('hash') and room.get('hash'):
         reply['manifest'] = {'session': session['hash'], 'room': room['hash']}
     out = Path(db).parent / 'o.json'
-    out.write_text(json.dumps(reply))
-    done = subprocess.run([sys.executable, '-m', 'runtime.kit_agent', 'complete', '--db', str(db), '--turn-id',
-                           prepared['turn_id'], '--input-file', str(out)], cwd=ROOT, capture_output=True,
-                          text=True, timeout=30)
-    text_out = done.stdout or done.stderr
-    return json.loads(text_out[text_out.index('{'):])
+
+    def send(body):
+        out.write_text(json.dumps(body))
+        done = subprocess.run([sys.executable, '-m', 'runtime.kit_agent', 'complete', '--db', str(db), '--turn-id',
+                               prepared['turn_id'], '--input-file', str(out)], cwd=ROOT, capture_output=True,
+                              text=True, timeout=30)
+        text_out = done.stdout or done.stderr
+        return json.loads(text_out[text_out.index('{'):])
+
+    result = send(reply)
+    if result.get('stage') == 'rejected' and result.get('untold'):
+        # What happened came back to her untold: the host sends the turn again with it told.
+        reply['performance']['segments'].append(
+            {'speaker': 'Narrator', 'text': in_her_words(' '.join(result['untold']))})
+        result = send(reply)
+    return result
 
 
 class RollAnswersThroughTheHostCli(Scene):

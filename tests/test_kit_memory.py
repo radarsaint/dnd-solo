@@ -13,7 +13,7 @@ from runtime import kit_agent
 from runtime.kit_agent import (KitAgent, KitChatBridge, MEMORY_LIMIT, RoomAdjudicator,
                                select_episodes)
 from runtime.state_context import InvalidChange, Runtime, STATE_SCHEMA_VERSION, encode
-from test_kit_agent import FIXTURE, KIT_CHOICE, QUIET_EXCHANGE_SPEECH, RecordingModel, exchange_speech, with_raised_hooks
+from test_kit_agent import FIXTURE, KIT_CHOICE, QUIET_EXCHANGE_SPEECH, RecordingModel, exchange_speech, told_if_untold, with_raised_hooks
 from kit_policy import rejections_raise
 from kit_policy import assert_advised, decision_notes
 
@@ -63,11 +63,15 @@ class Scripted(RecordingModel):
 
     def perform(self, payload, performance_variant='current'):
         super().perform(payload, performance_variant)
+        if payload.get('retry_instruction') and getattr(self, 'last', None):
+            # A retry is her same lines, with what her note says the player has not heard told.
+            return told_if_untold(json.loads(json.dumps(self.last)), payload)
         # Rotate the default reply: a line recycled from a recent turn is rejected as padding.
         self.performed += 1
-        return with_raised_hooks(json.loads(json.dumps(self.speeches.pop(0) if self.speeches
-                                                       else exchange_speech(self.performed - 1, kit=False))),
-                                 payload)
+        self.last = with_raised_hooks(json.loads(json.dumps(self.speeches.pop(0) if self.speeches
+                                                            else exchange_speech(self.performed - 1, kit=False))),
+                                      payload)
+        return self.last
 
 
 class MemoryTestCase(unittest.TestCase):

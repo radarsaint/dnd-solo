@@ -7,6 +7,7 @@ from runtime.kit_agent import KitChatBridge, RoomAdjudicator
 from runtime.state_context import InvalidChange, Runtime
 import test_kit_source_ambush_gpt as ambush
 from test_kit_agent import RecordingModel
+from kit_tells import complete_telling
 
 class WorldResponse(unittest.TestCase):
     setUp = ambush.SourceAuthoredAmbush.setUp
@@ -41,7 +42,8 @@ class WorldResponse(unittest.TestCase):
         self.assertIn('world_response',packet['input']['private'])
         output=self.output(packet)
         before=self.runtime.load()[0]
-        result=self.bridge.complete(packet['turn_id'],output)
+        sent=[]
+        result=complete_telling(self.bridge, packet['turn_id'],output,sent)
         state=self.runtime.load()[1]
         self.assertEqual(state['combat']['status'],'awaiting_initiative')
         self.assertEqual(set(state['combat']['participants']),{'bandit_1','bandit_2'})
@@ -49,7 +51,7 @@ class WorldResponse(unittest.TestCase):
         self.assertTrue(all(state['actors'][k]['status']=='alive' for k in state['combat']['participants']))
         self.assertIn('Roll initiative.',result['spoken'])
         self.assertIn('Bandit',result['spoken'])
-        again=self.bridge.complete(packet['turn_id'],output)
+        again=self.bridge.complete(packet['turn_id'],sent[-1])  # the host repeats what it last sent
         self.assertTrue(again['already_committed'])
         self.assertEqual(self.runtime.load()[0],before+1)
         self.assertEqual(again['spoken'],result['spoken'])
@@ -57,7 +59,7 @@ class WorldResponse(unittest.TestCase):
     def test_initiative_continues_native_fight_after_restart(self):
         self.setup_scene()
         packet=self.prepare()
-        self.bridge.complete(packet['turn_id'],self.output(packet))
+        complete_telling(self.bridge, packet['turn_id'],self.output(packet))
         path=self.runtime.path
         self.runtime.close()
         self.runtime=Runtime(path)
@@ -76,7 +78,7 @@ class WorldResponse(unittest.TestCase):
             output['decision'].pop('world_response')
             output['decision']['turn_mode']='combat'
             output['performance']['segments'][0]['text']='The confrontation is out in the open now. The figures beside the ditch are ready to fight.'
-            self.bridge.complete(result['turn_id'],output)
+            complete_telling(self.bridge, result['turn_id'],output)
             self.assertEqual(self.runtime.load()[1]['combat']['pc_initiative'],15)
         else:
             self.assertEqual(self.runtime.load()[1]['combat']['pc_initiative'],15)
@@ -92,11 +94,11 @@ class WorldResponse(unittest.TestCase):
     def test_visible_opponents_do_not_reappear_when_starting_combat(self):
         self.setup_scene()
         packet=self.prepare()
-        self.bridge.complete(packet['turn_id'],self.output(packet,'reveal'))
+        complete_telling(self.bridge, packet['turn_id'],self.output(packet,'reveal'))
         packet=self.prepare()
         output=self.output(packet)
         output['performance']['segments'][0]['text']='The confrontation is out in the open now. The figures beside the ditch are ready to fight.'
-        result=self.bridge.complete(packet['turn_id'],output)
+        result=complete_telling(self.bridge, packet['turn_id'],output)
         self.assertNotIn('step into view',result['spoken'])
         self.assertIn('Roll initiative.',result['spoken'])
 
@@ -110,7 +112,7 @@ class WorldResponse(unittest.TestCase):
     def test_reveal_allows_negotiation_without_combat(self):
         self.setup_scene()
         packet=self.prepare()
-        result=self.bridge.complete(packet['turn_id'],self.output(packet,'reveal'))
+        result=complete_telling(self.bridge, packet['turn_id'],self.output(packet,'reveal'))
         self.assertFalse(self.runtime.load()[1].get('combat'))
         self.assertEqual(self.runtime.load()[1]['actors']['bandit_1']['status'],'alive')
         self.assertNotIn('initiative',result['spoken'].lower())
@@ -145,7 +147,7 @@ class WorldResponse(unittest.TestCase):
         self.setup_scene()
         packet=self.prepare(); output=self.output(packet)
         with patch('runtime.kit_agent._remember_npc_replies',side_effect=OSError('projection unavailable')):
-            result=self.bridge.complete(packet['turn_id'],output)
+            result=complete_telling(self.bridge, packet['turn_id'],output)
         self.assertIn('Roll initiative.',result['spoken'])
         self.assertTrue(self.runtime.kit_timing(packet['turn_id'])['memory_projection_pending'])
         self.assertEqual(self.runtime.load()[1]['combat']['status'],'awaiting_initiative')
@@ -155,10 +157,10 @@ class WorldResponse(unittest.TestCase):
         packet=self.prepare(); output=self.output(packet); before=copy.deepcopy(self.runtime.load())
         with patch('runtime.kit_agent._remember_npc_replies') as remember:
             with patch.object(self.runtime,'commit_kit_turn',side_effect=RuntimeError('injected interruption')):
-                with self.assertRaises(RuntimeError): self.bridge.complete(packet['turn_id'],output)
+                with self.assertRaises(RuntimeError): complete_telling(self.bridge, packet['turn_id'],output)
             remember.assert_not_called()
         self.assertEqual(self.runtime.load(),before)
-        self.bridge.complete(packet['turn_id'],output)
+        complete_telling(self.bridge, packet['turn_id'],output)
         self.assertEqual(self.runtime.load()[1]['combat']['status'],'awaiting_initiative')
 
 if __name__=='__main__': unittest.main()

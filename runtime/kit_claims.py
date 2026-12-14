@@ -133,12 +133,13 @@ def claim_dc(claim, actors, floor_level=1):
 
 
 def pc_check(dc, modifier, passive_score, roll):
-    """Brendon's rulings for any PC check against a fixed number (a DC or an NPC's flat
-    10 + skill): when the PC's relevant passive already meets it, the result is automatic
-    and nothing is rolled; otherwise the PC rolls d20 + modifier and meeting the number
-    succeeds (5e: meet or beat). ``roll`` is only called when a roll is needed."""
-    if passive_score is not None and passive_score >= dc:
-        return {'auto': True, 'passive': passive_score, 'dc': dc, 'total': passive_score, 'success': True}
+    """A called PC check against a fixed number (a DC or an NPC's flat 10 + skill): the player
+    rolls d20 + modifier and meeting the number succeeds (5e: meet or beat).
+
+    The passive never answers a check (Brendon, 2026-12-13, docs/rebuild/KIT_RULES_THE_TURN.md,
+    "Passive scores are armor class"): it is the PC's armor class against someone else's secret
+    roll, never an automatic success and never a floor under the player's own roll.
+    ``passive_score`` is kept in the signature for callers; it does not decide anything here."""
     die = roll()
     # A stated Avrae total is worked back with the sheet's bonus, so the "die" can sit
     # outside 1-20 when the table added something the sheet lacks (Bless, Guidance).
@@ -152,8 +153,6 @@ def check_evidence(skill, result):
     total, or a modifier (Brendon's table call 4, 2026-10-02): a success is told as what
     the character notices, a failure as what they don't."""
     name = skill.replace('_', ' ').title()
-    if result['auto']:
-        return f'passive {name} {result["passive"]} meets DC {result["dc"]}; no roll'
     return f'{name} d20 {result["die"]} + {result["modifier"]} = {result["total"]} vs DC {result["dc"]}'
 
 

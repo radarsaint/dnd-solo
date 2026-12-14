@@ -63,14 +63,14 @@ class GoInto(Book):
         first = bridge.prepare('I head for the mill yard.', 'travel', one_pass=True)
         session = first['session_manifest']
         rule = session['body']['act_rules']['go']
-        for words in ('travel decision', 'threshold', 'Into ...', '`into` to true'):
+        for words in ('{"exit": "<a listed exit>"', 'threshold', 'Into ...', '"into": true'):
             self.assertIn(words, rule)
         exit_id = first['input']['private']['acts']['go']['hint']
         bridge.complete('travel', {'decision': {'go': {'exit': exit_id}}, 'performance': SAID})
         next_packet = bridge.prepare('I go in.', 'inside', one_pass=True)
         self.assertEqual(next_packet['session_manifest'], {'hash': session['hash'], 'cached': True})
         card = '\n'.join(next_packet['first_try'])
-        self.assertIn('You can record travel through a listed exit.', card)
+        self.assertIn('This turn offers go: if the player leaves by a listed exit, you can record it', card)
         self.assertNotIn(rule, card)
         self.assertEqual(bridge.rehydrate('inside')['session_manifest'], session)
 

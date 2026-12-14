@@ -271,7 +271,7 @@ class BridgeTests(unittest.TestCase):
         room = Room(self)
         packet, bridge, result = self.turn(room, 'I pry the claw open.', {'target': 'claw', 'act': 'pry'})
         self.assertEqual(packet['input']['private']['acts']['handles']['hint'], {'target': 'claw', 'act': 'pry'})
-        self.assertTrue(any(line.startswith('acts.handles:') for line in packet['first_try']))
+        self.assertTrue(any(line.startswith('This turn offers handles') for line in packet['first_try']))
         lines = result['spoken'].split('\n')
         self.assertTrue(lines[0].startswith('Narrator: You kneel'))
         self.assertTrue(lines[-1].endswith('Roll initiative.'))

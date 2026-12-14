@@ -10,8 +10,11 @@ import re
 from runtime.kit_agent import PerformanceRejected
 
 
-def complete_telling(bridge, turn_id, output):
-    """complete(); if her moves played out into results she had not told, send again with them."""
+def complete_telling(bridge, turn_id, output, sent=None):
+    """complete(); if her moves played out into results she had not told, send again with them.
+    `sent`, a list, receives the output that was last sent (what a replay must repeat)."""
+    sent = sent if sent is not None else []
+    sent.append(output)
     try:
         return bridge.complete(turn_id, output)
     except PerformanceRejected as shown:
@@ -19,7 +22,8 @@ def complete_telling(bridge, turn_id, output):
             raise
         told = {**output['performance'], 'segments': list(output['performance']['segments']) + [
             {'speaker': 'Narrator', 'text': in_her_words(' '.join(shown.untold))}]}
-        return bridge.complete(turn_id, {**output, 'performance': told})
+        sent.append({**output, 'performance': told})
+        return bridge.complete(turn_id, sent[-1])
 
 
 def in_her_words(untold):

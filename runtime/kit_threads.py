@@ -22,9 +22,10 @@ OPEN_THREADS_SCHEMA = {
     },
 }
 
-RULE = ('A promise you make in the scene or a lead you give the player is worth recording as an open '
-        'thread so you can find it in your notebook. If the scene is ending, this is usually a good time '
-        'to pay off or clean up any thread that is ready to close.')
+RULE = ('open_threads: a promise you make or a lead you plant this turn is worth recording in '
+        'open_threads.plant, so it stays in your notebook. When one lands, open_threads.pay closes it; one you '
+        'let go, open_threads.drop. When due is true the scene is ending, and that is usually the moment to pay '
+        'off or clean up whatever is ready to close.')
 
 
 def check(threads, state):

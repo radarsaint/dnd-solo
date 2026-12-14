@@ -8,6 +8,7 @@ import unittest
 from runtime import kit_combat
 from runtime.kit_agent import PendingRuling, pending_ruling_result
 from test_kit_review101c import clause_parser, Arena, KILN_OPEN, rogue, ruling_of, without_shield, wizard
+from kit_tells import complete_telling
 
 
 def kiln(test, sheet, die):
@@ -84,7 +85,7 @@ class KitVoicePending(unittest.TestCase):
         bridge = KitChatBridge(arena.runtime, arena.adjudicator)
         packet = bridge.prepare(text, 'v', one_pass=True)
         self.assertTrue(packet['input']['private']['acts']['combat_acts'], text)
-        return bridge.complete('v', {'decision': plan_for(packet, entries), 'performance': {'segments': [
+        return complete_telling(bridge, 'v', {'decision': plan_for(packet, entries), 'performance': {'segments': [
             {'speaker': 'Narrator', 'text': 'You set your feet.'}]}})
 
     def test_hold_the_line_is_said_in_kits_voice(self):

@@ -321,11 +321,11 @@ class PlayTests(unittest.TestCase):
         self.runtime.set_player_sheet(NIK)
         revision, state = self.runtime.load()
         first = adjudicator.resolve('I study their faces for a disguise.', revision, state)
-        # Passive Insight 14 meets DC 14: automatic, nothing rolled (the roll lambda is unused).
-        # The numbers live in the ledger only (table call 2).
+        # The player's Insight check is rolled even though his passive 14 would meet DC 14 (Brendon,
+        # 2026-12-13: a passive never answers a check). The numbers live in the ledger only (table call 2).
         def ledger(result):
             return ' '.join(event.get('evidence', '') for event in result.events)
-        self.assertIn('passive Insight 14 meets DC 14', ledger(first))
+        self.assertIn('Insight d20 10 + 4 = 14 vs DC 14', ledger(first))
         self.assertNotIn('DC', first.public_event)
         self.runtime.set_player_sheet(dull_fighter())
         revision, state = self.runtime.load()

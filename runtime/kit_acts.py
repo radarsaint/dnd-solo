@@ -79,14 +79,15 @@ SCHEMAS = {'handles': HANDLES_SCHEMA, 'downed': DOWNED_SCHEMA, 'combat_acts': _c
 # Offered fields Kit may leave out: the engine's own read stands (combat_acts, #122; go).
 OPTIONAL_FIELDS = ('combat_acts', 'go')
 
-HANDLES_RULE = ('When the player physically works a listed feature, the handling decision records which '
-                'thing and what the player does. A pronoun can be enough to identify the feature. Looking, '
-                'examining, approaching, or asking a question leaves the feature alone. If a hands-on '
-                'attempt never reaches a listed feature, the tools expect a reason. Until the feature is '
-                'handled, the tools leave it as it was and keep anything it hides under wraps.')
-DOWNED_RULE = ('The player character is at zero hit points and the listed foes act before his next turn. '
-               'What the foes want is a good guide to whether they attack or turn away. A critical hit on '
-               'the downed character marks two failed death saves.')
+HANDLES_RULE = ('handles: when the player physically works one of the listed features this turn (pries, lifts, '
+                'pushes, takes, climbs, opens or stabs it; "it" can be enough), handles records which one and '
+                'what he does, as {"target": "<a listed feature>", "act": "<what he does>"}. Looking, examining, '
+                'stepping toward it or asking about it is not handling, so handles is best left out then. Until '
+                'a feature is handled, the tools keep it as it was and keep anything it hides under wraps, so a '
+                'line that has it move or open, or shows what it hides, comes back to you.')
+DOWNED_RULE = ('downed: the player character is at zero hit points and the listed foes act before his next turn. '
+               'What they want is the best guide: {"act": "attack"} if they keep after him (a hit on him is a '
+               'critical hit, two failed death saves), or {"act": "turn_away"} if they leave him be.')
 
 
 def _combat_acts_rule():
@@ -94,19 +95,22 @@ def _combat_acts_rule():
     return kit_combat_acts.RULE
 
 
-GO_RULE = ('A travel decision records the offered exit and how the player travels. The suggested exit is '
-           'the tools\' reading. You can confirm it, choose a different offered exit, or record that he '
-           'stays. If the destination matters and the player is unclear, a question usually saves a '
-           'wrong turn. Without a travel decision his location stays where it was. An open yard or road '
-           'can be entered directly. A building or guarded way normally brings him to the threshold. '
-           'If he also goes through in the same move, setting `into` to true records that he goes inside. '
-           'From the threshold, the exit labelled "Into ..." is the way inside.')
+GO_RULE = ('go: when the player leaves here this turn by one of the listed exits, however he says it, go '
+           'records it as {"exit": "<a listed exit>", "how": one of ' + ', '.join('"%s"' % way for way in GO_WAYS) +
+           '}. The hint is the tools\' reading of which exit he means: confirm it, pick another listed exit, or '
+           'send {"exit": "none"} when he stays (a step toward something, a look down the trail, following a '
+           'person here). If it is unclear where he means and it matters, a question (ask_player) usually saves a '
+           'wrong turn. Without go he has not moved, so your words are best kept where he still is. Arrival works '
+           'as at the table: an open place (a yard, a road) he walks straight into; a building, door or guarded '
+           'way he reaches at its threshold, seeing only what the doorway shows. Add "into": true when your words '
+           'carry him through that threshold in the same move. From a threshold, the exit labelled "Into ..." is '
+           'the way in.')
 RULES = {'handles': HANDLES_RULE, 'downed': DOWNED_RULE, 'combat_acts': _combat_acts_rule(), 'go': GO_RULE}
 REMINDERS = {
-    'handles': 'You can record how the player handles a listed feature.',
-    'downed': 'You can decide how the listed foes act while the player character is down.',
-    'combat_acts': "You can record the player's combat actions in order.",
-    'go': 'You can record travel through a listed exit.',
+    'handles': 'This turn offers handles: if the player works a listed feature, you can record it (see act_rules).',
+    'downed': 'This turn offers downed: how the listed foes act while the player character is down is yours (see act_rules).',
+    'combat_acts': "This turn offers combat_acts: the player's combat actions, in his order (see act_rules).",
+    'go': 'This turn offers go: if the player leaves by a listed exit, you can record it (see act_rules).',
 }
 
 

@@ -17,6 +17,7 @@ from runtime.state_context import Runtime
 from test_kit_adventure_pdf import make_pdf
 from test_kit_agent import RecordingModel
 from test_kit_scene_contract_gpt import SHEET
+from kit_tells import complete_telling
 
 
 def _row(left, right, width=72):
@@ -181,7 +182,7 @@ class RetainedPdfAndHostCycle(unittest.TestCase):
             plan['roll_call'] = roll_call
         plan['improv_read'].update(actor_ref='none', actor_basis='none')
         plan['public_brief'].update(reply_to=reply_to, scope=scope)
-        return bridge.complete(packet['turn_id'], {'decision': plan, 'performance': {'segments': segments}})
+        return complete_telling(bridge, packet['turn_id'], {'decision': plan, 'performance': {'segments': segments}})
 
     def _roll_called(self, runtime, bridge, action, skill):
         """The act needs a roll. Kit calls it herself when the turn comes to her; while the

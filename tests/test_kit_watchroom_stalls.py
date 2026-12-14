@@ -356,7 +356,7 @@ class FirstTryHeader(Stalls):
         self.assertEqual(next(iter(packet)), 'first_try')
         lines = '\n'.join(packet['first_try'])
         # Turn facts only: no bookkeeping enums or tags.
-        self.assertIn('heard only, not here: Watch warden', lines)
+        self.assertIn('Watch warden can be heard but is not here', lines)
         for gone in ('reply_to', 'story_anchor', 'appraisal', 'reacts_to'):
             self.assertNotIn(gone, lines)
         # 500 before Kit's card joined these lines (runtime/kit_card.py); the opening budget rose
@@ -366,7 +366,7 @@ class FirstTryHeader(Stalls):
     def test_who_may_speak_names_the_actor_here(self):
         self.go_in()
         packet = self.bridge.prepare('I nod to him.', 'n', one_pass=True)
-        self.assertIn('Watch warden', packet['first_try'][0])
+        self.assertIn('Watch warden', next(line for line in packet['first_try'] if line.startswith('You can speak this turn as')))
 
 
 if __name__ == '__main__':

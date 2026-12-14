@@ -925,6 +925,13 @@ class Runtime:
             JOIN turns ON turns.id = kit_turns.turn_id ORDER BY turns.revision''').fetchall()
         return [json.loads(row[0]).get('player_input') or '' for row in rows]
 
+    def kit_spoken_lines(self):
+        """Every line the player has heard in committed Kit turns, oldest first (her look_up "said:")."""
+        rows = self.db.execute('''SELECT kit_turns.body FROM kit_turns
+            JOIN turns ON turns.id = kit_turns.turn_id ORDER BY turns.revision''').fetchall()
+        return [line.strip() for row in rows for line in (json.loads(row[0]).get('spoken') or '').split('\n')
+                if line.strip()]
+
     def committed_kit_turn_ids(self):
         return {row[0] for row in self.db.execute('SELECT turn_id FROM kit_turns')}
 

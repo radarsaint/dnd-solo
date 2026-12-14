@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from kit_tells import complete_telling
 from runtime import kit_card, kit_lifecycle, kit_rooms
 from runtime.kit_agent import KitChatBridge, RoomAdjudicator
 from runtime.state_context import Runtime
@@ -35,7 +36,7 @@ def her_turn(bridge, packet, text):
     plan.update(move='world_description', table_presence='brief', focus_actor='none')
     plan['improv_read'].update(actor_ref='none', actor_basis='none')
     plan['public_brief'].update(reply_to='none', scope='feature')
-    return bridge.complete(packet['turn_id'], {'decision': plan, 'performance': {
+    return complete_telling(bridge, packet['turn_id'], {'decision': plan, 'performance': {
         'segments': [{'speaker': 'Kit', 'text': text}]}})
 
 

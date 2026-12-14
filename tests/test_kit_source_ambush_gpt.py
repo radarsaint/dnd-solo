@@ -13,6 +13,7 @@ from runtime.state_context import Runtime
 
 from test_kit_agent import RecordingModel
 from test_kit_scene_contract_gpt import FICTION, ENCOUNTER, LOW_SHEET as SHEET, SCENE
+from kit_tells import complete_telling
 
 CONDITION = 'If the bandits go unnoticed, they spring from their hiding place and attack.'
 
@@ -76,7 +77,7 @@ class SourceAuthoredAmbush(unittest.TestCase):
         plan.update(move='world_description', table_presence='brief', focus_actor='none')
         plan['improv_read'].update(actor_ref='none', actor_basis='none')
         plan['public_brief'].update(reply_to=reply_to, scope='feature')
-        done = self.bridge.complete(prepared['turn_id'],
+        done = complete_telling(self.bridge, prepared['turn_id'],
                                     {'decision': plan, 'performance': {'segments': segments}})
         self.assertTrue(done.get('revision'), done)
         self.assertFalse(self.runtime.load()[1].get('pending_check'))
