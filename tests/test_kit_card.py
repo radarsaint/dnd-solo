@@ -28,18 +28,18 @@ class TheCardSays(unittest.TestCase):
         # Before: found only after she answered (untold_sentences), then said for her.
         lines = kit_card.lines({}, {}, {'kind': 'combat_round'},
                                {'accepted_public_event': 'The goblin swings. It hits you for 6 slashing.'})
-        self.assertIn('Tell the player these results in your own words, numbers included: It hits you for 6 slashing.', lines)
+        self.assertIn('The player will most likely want to hear these results, numbers included, in your own words: It hits you for 6 slashing.', lines)
 
     def test_nothing_settled_is_hers_to_rule(self):
         lines = kit_card.lines({}, {}, {'kind': 'kit_ruling'}, {'accepted_public_event': 'How are you doing that?'})
-        self.assertTrue(any(line.startswith('Nothing is decided yet: you decide what happens.') for line in lines))
-        self.assertFalse(any(line.startswith('Tell the player these results') for line in lines))
-        self.assertIn('Your notes suggest saying: "How are you doing that?" This is only a suggestion. Use it, '
-                      'ask the player something better, or just decide.', lines)
+        self.assertTrue(any(line.startswith('Nothing is decided yet: what happens is your call.') for line in lines))
+        self.assertFalse(any(line.startswith('The player will most likely want to hear these results') for line in lines))
+        self.assertIn('Your notes suggest: "How are you doing that?" This is only a suggestion: use it, ask the '
+                      'player something better, or decide another way.', lines)
 
     def test_a_roll_result_says_what_it_means_for_her(self):
         lines = kit_card.lines({}, {}, {'kind': 'called_check'}, {'check_outcome': {'result': 'pass'}})
-        self.assertTrue(any('the roll passed' in line and 'Never say the target number (DC).' in line
+        self.assertTrue(any('the roll passed' in line and 'The target number (DC) is best kept behind your screen' in line
                             for line in lines))
 
     def test_she_is_told_what_would_reveal_each_hidden_thing_never_what_it_is(self):
@@ -53,7 +53,7 @@ class TheCardSays(unittest.TestCase):
                   'triggers': [{'id': 't', 'on': {'disturb': 'bed'}, 'actors': ['goblin_a']}]}
         state = {'area': 'hall', 'actors': {'goblin_a': {'conditions': ['hidden']}}}
         card = '\n'.join(kit_card.lines(source, state, {'kind': 'observe'}, {}))
-        self.assertIn('There are hidden things here. You are not told what they are.', card)
+        self.assertIn('There are hidden things here. You are not told what they are yet', card)
         self.assertIn('Hidden 1 (a creature): It stays hidden until the player disturbs the bed; then it '
                       'attacks. The player can notice it first with a Perception roll that beats its Stealth '
                       '(+6); a passive Perception of 16 or more notices it without a roll.', card)
@@ -68,7 +68,7 @@ class TheCardSays(unittest.TestCase):
 
     def test_the_craft_has_its_reason(self):
         lines = kit_card.lines({}, {}, {'kind': 'social'}, {}, 'talk')
-        self.assertTrue(any(line.startswith('How a good DM handles this: The person answers in their own voice') for line in lines))
+        self.assertTrue(any(line.startswith('What usually works well here: This usually plays best with the person answering') for line in lines))
 
 
 class OnThePacket(Stalls):
@@ -78,7 +78,7 @@ class OnThePacket(Stalls):
         self.assertEqual(next(iter(packet)), 'first_try')
         card = '\n'.join(packet['first_try'])
         self.assertIn('The player\'s character right now: ', card)
-        self.assertIn('How a good DM handles this: If anyone would notice it just by being here', card)
+        self.assertIn('What usually works well here: If anyone would notice it just by being here', card)
         # Her eyes only: the card is never the public half of the packet.
         self.assertNotIn('Where things stand', json.dumps(packet['input'].get('public') or {}))
 

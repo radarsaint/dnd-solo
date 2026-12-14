@@ -202,13 +202,17 @@ class NormalHostPath(unittest.TestCase):
                 # Recovery uses a fresh process for every CLI call.
                 again = self.action('18')
                 # Nothing is waiting: the bare number resolves no phantom check and commits nothing.
-                self.assertEqual(again['stage'], 'pending_ruling', again)
+                # It is Kit's turn to ask what it is for (her notes suggest the question).
+                self.assertEqual(again['stage'], 'one_pass', again)
                 self.assertFalse(again.get('committed'), again)
+                self.assertIn('What is the 18 for?', ' '.join(again.get('first_try') or []))
                 self.assertFalse(self.state().get('pending_check'))
                 self.assertFalse(self.state().get('combat'))
                 status = call('status', '--db', self.db)
-                self.assertEqual(status.get('state'), 'playing', status)
-                self.assertIn('kit_agent prepare', status.get('next_command') or '')
+                # Her question about the stray number is waiting: the host is told how to finish it
+                # (never a restart).
+                self.assertEqual(status.get('state'), 'awaiting_completion', status)
+                self.assertIn('kit_agent complete', status.get('next_command') or '')
                 self.assertNotIn('kit_agent start', status.get('next_command') or '')
     def test_authored_failed_notice_starts_fight_through_real_host_path(self):
         # A failure is never permission for Python to invent an ambush.
@@ -247,8 +251,8 @@ class NormalHostPath(unittest.TestCase):
         self.assertFalse(packet.get('committed'), packet)
         self.assertNotIn('spoken', packet)
         card = '\n'.join(packet['first_try'])
-        self.assertIn('Nothing is decided yet: you decide what happens.', card)
-        self.assertIn('This is only a suggestion.', card)
+        self.assertIn('Nothing is decided yet: what happens is your call.', card)
+        self.assertIn('This is only a suggestion', card)
         self.assertIn('set it alight', card)
         self.assertNotIn('rules the act', card)
 

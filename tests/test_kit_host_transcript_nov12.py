@@ -23,6 +23,17 @@ def _row(left, right, width=72):
     return left + ' ' * max(3, width - len(left)) + right + '\n'
 
 
+def comes_to_kit_with_the_call(test, packet, skill):
+    """The act needs a roll: the turn is Kit's (nothing spoken or committed by Python) and her
+    notes read it as that roll, with no DC (docs/rebuild/KIT_RULES_THE_TURN.md)."""
+    test.assertEqual(packet.get('stage'), 'one_pass', packet)
+    test.assertFalse(packet.get('spoken'), packet)
+    test.assertFalse(packet.get('committed'), packet)
+    read = packet['input']['private'].get('accepted_public_event') or ''
+    test.assertIn('Roll %s' % skill, read)
+    test.assertNotIn('DC', read + ' '.join(packet.get('first_try') or []))
+
+
 class MultiLaneAndBurstOnly(unittest.TestCase):
 
     def _triple(self, left, mid, right, left_w=22, mid_w=44):
@@ -244,7 +255,7 @@ class RetainedPdfAndHostCycle(unittest.TestCase):
         self.assertFalse(burned.get('committed'), burned)
         self.assertNotIn('spoken', burned)
         card = '\n'.join(burned['first_try'])
-        self.assertIn('Nothing is decided yet: you decide what happens.', card)
+        self.assertIn('Nothing is decided yet: what happens is your call.', card)
         self.assertIn('set it alight', card)
         self.assertNotIn('DC', card)
 
@@ -406,16 +417,12 @@ class TwoColumnSectionHandoff(unittest.TestCase):
         opening = bridge.prepare('Yes.')
         self.assertIn(burst, opening.get('spoken') or '')
         looked = bridge.prepare('I look around carefully.', one_pass=True)
-        self.assertEqual(looked.get('stage'), 'called_roll', looked)
-        self.assertIn('Roll Perception', looked.get('spoken') or '')
-        self.assertNotIn('DC', looked.get('spoken') or '')
+        comes_to_kit_with_the_call(self, looked, 'Perception')
         sneak_runtime = Runtime(str(db))
         self.addCleanup(sneak_runtime.close)
         sneaked = KitChatBridge(sneak_runtime, RoomAdjudicator()).prepare(
             'I sneak around the edges and slip past.', one_pass=True)
-        self.assertEqual(sneaked.get('stage'), 'called_roll', sneaked)
-        self.assertIn('Roll Stealth', sneaked.get('spoken') or '')
-        self.assertNotIn('DC', sneaked.get('spoken') or '')
+        comes_to_kit_with_the_call(self, sneaked, 'Stealth')
 
 
 class RulesHeadingFictionPicker(unittest.TestCase):
@@ -585,17 +592,13 @@ class AttestedCreaturePresenceCycle(unittest.TestCase):
         self.assertIn('scout_1', state.get('actors') or {})
         self.assertEqual(state['actors']['scout_1']['status'], 'hidden')
         looked = self.bridge.prepare('I look around carefully.', one_pass=True)
-        self.assertEqual(looked.get('stage'), 'called_roll', looked)
-        self.assertIn('Roll Perception', looked.get('spoken') or '')
-        self.assertNotIn('DC', looked.get('spoken') or '')
+        comes_to_kit_with_the_call(self, looked, 'Perception')
         # Independent sneak from the opening, not after the Perception ask.
         runtime = Runtime(str(self.db))
         self.addCleanup(runtime.close)
         sneak_bridge = KitChatBridge(runtime, RoomAdjudicator())
         sneaked = sneak_bridge.prepare('I sneak around the edges and slip past.', one_pass=True)
-        self.assertEqual(sneaked.get('stage'), 'called_roll', sneaked)
-        self.assertIn('Roll Stealth', sneaked.get('spoken') or '')
-        self.assertNotIn('DC', sneaked.get('spoken') or '')
+        comes_to_kit_with_the_call(self, sneaked, 'Stealth')
 
 
 class VisibleNpcReplyCycle(unittest.TestCase):

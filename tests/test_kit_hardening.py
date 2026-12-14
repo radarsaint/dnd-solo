@@ -711,8 +711,8 @@ class RefusedAttemptTests(BridgeCase):
         self.assertEqual(self.runtime.load()[0], 0)
         self.assertFalse(self.runtime.load()[1].get('refused_attempts'))
         card = '\n'.join(prepared['first_try'])
-        self.assertIn('Nothing is decided yet: you decide what happens.', card)
-        self.assertIn('This is only a suggestion.', card)
+        self.assertIn('Nothing is decided yet: what happens is your call.', card)
+        self.assertIn('This is only a suggestion', card)
 
     def test_host_input_problems_are_not_recorded(self):
         bridge = KitChatBridge(self.runtime, RoomAdjudicator())

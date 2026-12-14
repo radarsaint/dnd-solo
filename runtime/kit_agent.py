@@ -8296,13 +8296,13 @@ class KitChatBridge:
                           'evidence': 'The player argued for %s and the rules agree (%s).' % (name, why)}
                 return Resolution(resolution.kind, resolution.public_event, [change] + list(resolution.events))
         if accepted:
-            hint = ('The player asked to roll %s instead of %s for "%s". The rules agree: %s. You decide: if you '
-                    'agree, call for the %s roll (roll_call); if not, tell them why and call for %s again.'
-                    % (asked, kept, stored, why, name, kept))
+            hint = ('The player asked to roll %s instead of %s for "%s". The rules agree: %s. It is your call: '
+                    'if you agree, calling for the %s roll (roll_call) fits; if not, telling them why and calling '
+                    'for %s again works.' % (asked, kept, stored, why, name, kept))
         else:
-            hint = ('The player asked to roll %s instead of %s for "%s". The rules say it stays %s%s.%s You '
-                    'decide: if you agree, tell them why and ask for the %s roll again; if you disagree, call '
-                    'for %s (roll_call).'
+            hint = ('The player asked to roll %s instead of %s for "%s". The rules say it stays %s%s.%s It is '
+                    'your call: if you agree, telling them why and asking for the %s roll again fits; if you '
+                    'disagree, calling for %s (roll_call) works.'
                     % (asked, kept, stored, kept, (': ' + why) if why and why != 'no change' else '',
                        (' Their number (%d) was for %s, so it does not answer this roll.' % (given['total'], asked))
                        if given['total'] is not None else '', kept, asked))

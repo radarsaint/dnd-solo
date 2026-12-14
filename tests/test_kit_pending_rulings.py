@@ -73,8 +73,8 @@ class TryPrepareNeverRaises(unittest.TestCase):
         self.assertNotIn('spoken', out)
         self.assertEqual(runtime.load()[0], before, 'nothing commits before she answers')
         card = '\n'.join(out['first_try'])
-        self.assertIn('Nothing is decided yet: you decide what happens.', card)
-        self.assertIn('This is only a suggestion.', card)
+        self.assertIn('Nothing is decided yet: what happens is your call.', card)
+        self.assertIn('This is only a suggestion', card)
         # Her ruling commits through the real complete: the turn never hangs on it.
         plan = RecordingModel().plan(out['input']['private'])
         plan.update(move='ruling', table_presence='brief', focus_actor='none')
