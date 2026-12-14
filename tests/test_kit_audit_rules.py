@@ -266,17 +266,15 @@ class GeneralNotSixCTests(Case):
         self.assertIn('any check the source gives no DC', kit_agent.PRIVATE_INSTRUCTIONS.replace('Any', 'any'))
         self.assertIn('carried item', kit_agent.PRIVATE_INSTRUCTIONS)
 
-    def test_winks_scale_with_passive_insight_not_the_claims_skill(self):
+    def test_a_passive_alone_never_opens_a_hidden_claim(self):
+        # Brendon, 2026-12-14: tools for Kit, never a clean rule. Perception 19 catches nothing
+        # until her own secret roll for it falls below that passive.
         deck = SOURCE['claims']['marked_deck']           # found with Perception, DC 13
-        sharp_eyed = sheet(wis=8, skills={'perception': 9, 'insight': -1})   # Perception 19, Insight 9
+        sharp_eyed = sheet(wis=8, skills={'perception': 9, 'insight': -1})   # Perception 19
         state = {'area': 'area_06c', 'actors': SOURCE['actors'], 'known_facts': []}
-        band = kit_claims.pc_band('marked_deck', deck, sharp_eyed, state)
-        self.assertEqual(band, 'fingerprint')
-        self.assertEqual(kit_claims.wink_tier(deck, sharp_eyed, SOURCE['actors'], band), 'none')
-        wise = sheet(wis=18, skills={'perception': 9, 'insight': 9})        # Insight 19: 6 over 13
-        self.assertEqual(kit_claims.wink_tier(deck, wise, SOURCE['actors'], 'fingerprint'), 'name_kind')
+        self.assertEqual(kit_claims.pc_band('marked_deck', deck, sharp_eyed, state), 'blind')
         doc = (Path(__file__).parent.parent / 'docs/architecture/kit-claims-knowers.md').read_text()
-        self.assertIn('Winks scale with the PC\'s **passive Insight**', doc)
+        self.assertIn('never opens a hidden claim on its own', doc)
 
 
 if __name__ == '__main__':

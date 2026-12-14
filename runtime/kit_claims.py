@@ -245,8 +245,11 @@ def npc_band(claim, actor_id, actors, area=None, floor_level=1):
 
 
 def pc_band(claim_id, claim, sheet, state, floor_level=1):
-    """learned (a player roll succeeded or it came out in play), fingerprint (the PC's
-    passive meets the concealer's DC; passive access only), else blind."""
+    """learned (a player roll succeeded or it came out in play), earnable (there to be seen),
+    else blind. A hidden claim is never caught by his passive on its own (Brendon, 2026-12-14:
+    "you are making tools for kit the dm. ones for her to use"): if Kit judges it worth a
+    secret roll against his passive and the roll falls short, check_claims opens its
+    fingerprint for that turn (caught_by_her_roll)."""
     learned = set(state.get('known_facts') or []) | set((state.get('claims') or {}).get('learned') or [])
     if claim_id in learned or (claim.get('fact') and claim['fact'] in learned):
         return 'learned'
@@ -256,39 +259,40 @@ def pc_band(claim_id, claim, sheet, state, floor_level=1):
         return 'earnable' if claim.get('fact') else 'blind'
     if claim.get('exposure') != 'hidden':
         return 'learned'
-    if sheet and claim.get('pc_access') == 'passive' and \
-            pc_sheet.passive(sheet, claim['pc_check']) >= claim_dc(claim, state.get('actors', {}), floor_level):
-        return 'fingerprint'
     return 'blind'
 
 
-def wink_tier(claim, sheet, actors, band, floor_level=1):
-    """How far Kit may hint: none below the DC, point at the DC, name_kind at 5+ over.
+def caught_by_her_roll(claim_id, entry, her_rolls):
+    """(band, wink) a hidden claim earns this turn from Kit's own secret roll, else None.
 
-    Brendon's ruling: "the higher the Wisdom, the more she winks." The margin is always
-    the PC's passive Insight against the claim's DC, whatever skill finds the claim
-    itself (the deck's Perception decides the fingerprint, not the wink)."""
-    if not sheet or band == 'blind' or claim.get('pc_access') != 'passive':
-        return 'none'
-    margin = pc_sheet.passive(sheet, 'insight') - claim_dc(claim, actors, floor_level)
-    if margin < 0:
-        return 'none'
-    return 'name_kind' if margin >= WINK_NAME_KIND_MARGIN else 'point'
+    Her roll (decision.roll, "for" naming the claim) is the concealer's, made against his
+    passive as his armor class: meet or beat it and it stays hidden; below it he may catch
+    its fingerprint, and the further below, the more she may wink ("the higher the Wisdom,
+    the more she winks"): point, or name_kind at 5 or more short. Whether to roll at all,
+    and the bonus, are hers."""
+    passive = entry.get('passive')
+    passive = int(str(passive).rsplit(' ', 1)[-1]) if passive is not None else None
+    if entry.get('pc_band') != 'blind' or passive is None:
+        return None
+    totals = [roll.get('total') for roll in her_rolls or ()
+              if claim_id.casefold() in str(roll.get('for') or '').casefold() and isinstance(roll.get('total'), int)]
+    if not totals or min(totals) >= passive:
+        return None
+    short = passive - min(totals)
+    return 'fingerprint', 'name_kind' if short >= WINK_NAME_KIND_MARGIN else 'point'
 
 
 def lie_dc(speaker_profile):
-    """The one number for an NPC's lie: flat 10 + Deception. The PC's passive Insight meets
-    it (the lie fails and the narrator gets its fingerprint), or the PC's active Insight
-    roll, when the player asks, has to meet it."""
+    """The DC of the player's ACTIVE Insight roll against an NPC's lie, when he asks to read
+    it: 10 + Deception. It is never compared with his passive Insight (Brendon, 2026-12-13:
+    a passive never answers a check; a secret roll against it is Kit's call, see if_they_lie_note)."""
     return 10 + speaker_profile['deception']
 
 
-def lie_lands(speaker_profile, sheet):
-    """An NPC lie: flat 10 + Deception (open default) against passive Insight as AC.
-    Meets or beats it: the lie lands. Short: the narrator gets a fingerprint of the lie."""
-    attack = lie_dc(speaker_profile)
-    defence = pc_sheet.passive(sheet, 'insight') if sheet else 10
-    return {'deception': attack, 'passive_insight': defence, 'lands': kit_rolls.meets_or_beats(attack, defence)}
+def lie_odds(speaker_profile, sheet):
+    """What Kit knows before an NPC deceives: its Deception bonus and the PC's passive Insight."""
+    return {'deception_bonus': speaker_profile['deception'],
+            'passive_insight': pc_sheet.passive(sheet, 'insight') if sheet else 10}
 
 
 # ---------------------------------------------------------------------------
@@ -312,19 +316,22 @@ def claims_here(source, state, sheet):
             continue
         band = pc_band(key, claim, sheet, state, level)
         entry = {'about': claim['about'], 'truth': claim['truth'], 'source': claim['source'],
-                 'dc': claim_dc(claim, actors, level), 'pc_band': band,
-                 'wink': wink_tier(claim, sheet, actors, band, level),
+                 'dc': claim_dc(claim, actors, level), 'pc_band': band, 'wink': 'none',
                  'npc_bands': {actor: npc_band(claim, actor, actors, area, level) for actor in present}}
-        if band == 'fingerprint' and claim.get('fingerprint'):
-            entry['fingerprint'] = claim['fingerprint']
+        if band == 'blind' and sheet and claim.get('pc_access') == 'passive':
+            # His passive and the book's suggested bonus; what they are for is in her instructions.
+            entry['passive'] = f"{claim['pc_check'].title()} {pc_sheet.passive(sheet, claim['pc_check'])}"
+            entry['bonus'] = entry['dc'] - 10
+            if claim.get('fingerprint'):
+                entry['fingerprint'] = claim['fingerprint']
         if claim.get('anchored_version'):
             entry['anchored_version'] = claim['anchored_version']
         if claim.get('pc_access') == 'roll':
             entry['player_roll'] = f"{claim['pc_check']} DC {entry['dc']}, only when the player asks"
         out[key] = entry
-    lies = {actor: lie_lands(npc_profile(actors[actor]), sheet) for actor in present}
+    lies = {actor: lie_odds(npc_profile(actors[actor]), sheet) for actor in present}
     packet = {'pc': pc_sheet.private_summary(raw, situation) if raw else None, 'claims': out,
-              'npc_lies_vs_passive_insight': lies,
+              'if_they_lie': lies,
               'said': (state.get('claims') or {}).get('said', [])[-8:]}
     established = established_claims(state)
     if established:
@@ -382,7 +389,8 @@ def check_claims(items, packet, source, state):
             require(item['claim'] in here, f'Unknown claim {item["claim"]!r}; use a claims_here id or "new"')
             entry = here[item['claim']]
             band = entry['npc_bands'].get(speaker)
-            pc, wink = entry['pc_band'], entry['wink']
+            pc, wink = caught_by_her_roll(item['claim'], entry, (packet or {}).get('her_rolls')) or \
+                (entry['pc_band'], entry['wink'])
         if speaker == 'narrator':
             allowed = {'learned': ('truth',), 'earnable': ('truth', 'fingerprint'), 'fingerprint': ('fingerprint',),
                        'blind': ()}[pc]
@@ -393,7 +401,8 @@ def check_claims(items, packet, source, state):
             continue
         if speaker == 'kit':
             require(item['stance'] == 'wink' and wink != 'none',
-                    'Kit\'s asides hint only as far as the wink tier allows (none here)')
+                    'Kit\'s asides hint at a hidden thing only after your own secret roll for it falls '
+                    'below his passive (see your instructions on passives); none has here')
             continue
         require(speaker in actors, f'Unknown speaker {speaker!r}: an actor id, narrator, or kit')
         band = band or 'unaware'
@@ -474,9 +483,6 @@ def said_events(items, turn_id, packet, state, source=None):
             continue
         record = {'claim': item['claim'], 'by': item['speaker'], 'to': 'pc', 'version': item['version'],
                   'stance': item['stance'], 'why': item['why'], 'turn': turn_id}
-        if item['stance'] == 'lie' and item['speaker'] in actors:
-            contest = lie_lands(npc_profile(actors[item['speaker']]), sheet)
-            record['contest'] = contest
         if item['claim'] == 'new':
             record['new'] = {'about': item['about'], 'truth': item['truth'], 'roots': item['roots'],
                              'holder': item['holder']}

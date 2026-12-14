@@ -4035,19 +4035,21 @@ PRIVATE_INSTRUCTIONS = (
     'anchored (a wrong version grown from the obvious feature, held with certainty), or '
     'unaware. Read the player character from claims_here.pc (their own loaded sheet); never '
     'assume a particular character. The narrator knows only what that character plainly '
-    'perceives, what their passive Insight or Perception has earned (pc_band fingerprint: '
-    'deniable evidence, never the label), and what their own rolls found; Kit\u2019s asides hint '
-    'only as far as the wink tier allows (point: where to look; name_kind: the kind of thing; '
-    'never the secret); the wink tier always comes from the PC\u2019s passive Insight. CHECKS: '
-    'claims_here dc is the one number for that secret on every path. Any check the source gives '
-    'no DC is 10 + floor(dungeon floor level / 3) (the area may give floor_level, else 1); an NPC '
-    'who actively hides something brings a flat 10 + their skill instead. NPCs never roll: in any '
-    'opposed check they bring flat 10 + skill (passive). When the PC\u2019s relevant passive meets '
-    'the number, they simply notice or succeed, no roll; the player rolls only when actively '
-    'trying something that is not automatic, and meeting the number succeeds. An NPC lie is '
-    'flat 10 + Deception against the PC\u2019s passive Insight; if the player actively reads '
-    'whether someone is lying, they roll Insight against that same number, and it answers '
-    'only whether that person is being straight, never another secret. Never tell the player '
+    'perceives and what their own rolls found. A passive is never a check and never notices '
+    'anything by itself: it is his armor class against a secret roll you choose to make. For a '
+    'hidden claim, claims_here shows his passive and the book\u2019s number (passive, and bonus: the book\u2019s suggestion); if you '
+    'judge it worth a roll, roll it yourself (roll, with "for" naming the claim), and when it '
+    'falls below his passive you may show its fingerprint (deniable evidence, never the label) '
+    'and wink in an aside (a little short: where to look; 5 or more short: the kind of thing; '
+    'never the secret). A lie is anything you judge worth a deception roll, a lie by omission '
+    'or a disguise included; if_they_lie gives each deceiver\u2019s bonus and his passive Insight, '
+    'and whether to roll, and which skill, is yours. Meet or beat his passive and the secret holds. CHECKS: claims_here dc is the book\u2019s '
+    'number for that secret. Any check the source gives no DC is 10 + floor(dungeon floor level / 3) '
+    '(the area may give floor_level, else 1); an NPC who actively hides something suggests 10 + '
+    'their skill instead. When the player acts, the player rolls, and meeting the number succeeds. '
+    'If the player actively reads whether someone is lying, they roll Insight against 10 + that '
+    'person\u2019s Deception, and it answers only whether that person is being straight, never '
+    'another secret. Never tell the player '
     'that the source gives no DC; apply the default (a settled DM-discretion rule, never an open '
     'question). Numbers stay in the ledger: public text never shows a DC, a roll total, a modifier, '
     'or die math; a roll request names the skill only, and a result is told as what the character '
@@ -9587,10 +9589,16 @@ class KitChatBridge:
             plan, kept = corrected_decision(pending['plan'], plan, notes=True)
             decision_notes += kept
         if pending['plan'] is None or encode(pending['plan']) != encode(plan):
+            seen = body
+            if body.get('claims_here') is not None:
+                # Her own secret rolls this turn (decision.roll): one for a hidden claim that falls
+                # below his passive lets her show its fingerprint (kit_claims.caught_by_her_roll).
+                her_rolls = (self.runtime.kit_timing(turn_id) or {}).get('her_rolls') or []
+                seen = {**body, 'claims_here': {**body['claims_here'], 'her_rolls': her_rolls}}
             try:
                 decision_notes += check_decision(self.runtime, plan,
                                                  kit_memory(self.runtime, state, body['action'], body['use_memory']),
-                                                 body, performance=output['performance'])
+                                                 seen, performance=output['performance'])
             except StaleTurn:
                 raise
             except InvalidChange as exc:

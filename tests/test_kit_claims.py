@@ -61,16 +61,19 @@ class BandTests(unittest.TestCase):
     def packet(self, sheet, known=()):
         return kit_claims.claims_here(SOURCE, state_for(sheet, known), sheet)['claims']
 
-    def test_nik_earns_the_fingerprints_his_passives_reach(self):
+    def test_a_hidden_claim_waits_for_kits_own_secret_roll(self):
+        # Brendon, 2026-12-14: tools for Kit, never a clean rule. His passive catches nothing on
+        # its own; she sees his passive and the book's number and rolls if she judges it worth it.
         claims = self.packet(NIK)
         vamp, deck, ring = claims['false_vampires'], claims['marked_deck'], claims['ring_value']
-        # Passive Insight 14 meets the adventure's DC 14: fingerprint, and Kit may point.
-        self.assertEqual((vamp['dc'], vamp['pc_band'], vamp['wink']), (14, 'fingerprint', 'point'))
-        self.assertIn('fingerprint', vamp)
-        # No adventure DC, but the dealer hides it with Sleight of Hand +3: flat 10 + 3 = 13.
-        # Shield not held: passive Perception 14 meets it, so the fingerprint. The wink is keyed
-        # to passive Insight (14, one over 13): Kit may point.
-        self.assertEqual((deck['dc'], deck['pc_band'], deck['wink']), (13, 'fingerprint', 'point'))
+        self.assertEqual((vamp['dc'], vamp['pc_band'], vamp['wink'], vamp['passive'], vamp['bonus']),
+                         (14, 'blind', 'none', 'Insight 14', 4))
+        self.assertIn('fingerprint', vamp)  # hers to show, should her roll fall short
+        # No adventure DC: the dealer's Sleight of Hand +3 gives the book's 13, found by Perception.
+        self.assertEqual((deck['dc'], deck['pc_band'], deck['passive'], deck['bonus']), (13, 'blind', 'Perception 14', 3))
+        note = kit_agent.PRIVATE_INSTRUCTIONS  # said once, not on every packet
+        for words in ('armor class', 'never notices', '"for" naming the claim', 'fingerprint', 'Meet or beat'):
+            self.assertIn(words, note)
         # Knowledge is never passive: the ring waits for a player's History roll.
         self.assertEqual((ring['pc_band'], ring['wink']), ('blind', 'none'))
         self.assertIn('only when the player asks', ring['player_roll'])
@@ -101,16 +104,21 @@ class BandTests(unittest.TestCase):
     def test_a_revealed_fact_is_learned(self):
         self.assertEqual(self.packet(NIK, known=['false_vampires'])['false_vampires']['pc_band'], 'learned')
 
-    def test_an_npc_lie_is_flat_deception_against_passive_insight(self):
+    def test_kit_sees_what_a_lie_would_roll_against_and_rolls_only_if_she_judges_it(self):
+        # Brendon, 2026-12-14: a lie is anything she deems worth a deception roll; whether to roll is hers.
         uktarl = kit_claims.npc_profile(SOURCE['actors']['uktarl'])
-        self.assertEqual(kit_claims.lie_lands(uktarl, NIK), {'deception': 14, 'passive_insight': 14, 'lands': True})
-        self.assertTrue(kit_claims.lie_lands(uktarl, dull_fighter())['lands'])
+        self.assertEqual(kit_claims.lie_odds(uktarl, NIK), {'deception_bonus': 4, 'passive_insight': 14})
+        packet = kit_claims.claims_here(SOURCE, state_for(NIK), NIK)
+        self.assertEqual(packet['if_they_lie']['uktarl'], {'deception_bonus': 4, 'passive_insight': 14})
+        for words in ('lie by omission', 'a disguise', 'which skill, is yours', 'armor class', 'you choose to make'):
+            self.assertIn(words, kit_agent.PRIVATE_INSTRUCTIONS)
 
 
 class DecisionTests(unittest.TestCase):
-    def check(self, items, sheet=NIK):
+    def check(self, items, sheet=NIK, her_rolls=()):
         state = state_for(sheet)
-        kit_claims.check_claims(items, kit_claims.claims_here(SOURCE, state, sheet), SOURCE, state)
+        packet = {**kit_claims.claims_here(SOURCE, state, sheet), 'her_rolls': list(her_rolls)}
+        kit_claims.check_claims(items, packet, SOURCE, state)
 
     def test_uktarls_lie_needs_a_why_from_his_wants(self):
         self.check([claim('ring_value', 'uktarl', 'lie', 'Forty. Dwarf-blessed.',
@@ -121,15 +129,26 @@ class DecisionTests(unittest.TestCase):
     def test_the_narrator_is_held_to_the_pc_band(self):
         with self.assertRaisesRegex(InvalidChange, 'narrator knows only'):
             self.check([claim('ring_value', 'narrator', 'truth', 'Twenty-five gold.')])
-        self.check([claim('false_vampires', 'narrator', 'fingerprint', 'He wipes his chin a beat too fast.')])
+        # The fingerprint opens only when Kit's own secret roll for it falls below his passive (14).
+        fell_short = [{'for': 'the dealer hiding false_vampires', 'dice': '1d20+4', 'total': 13}]
+        self.check([claim('false_vampires', 'narrator', 'fingerprint', 'He wipes his chin a beat too fast.')],
+                   her_rolls=fell_short)
         with self.assertRaisesRegex(InvalidChange, 'narrator knows only'):
+            self.check([claim('false_vampires', 'narrator', 'fingerprint', 'He wipes his chin.')])
+        with self.assertRaisesRegex(InvalidChange, 'narrator knows only'):  # met his passive: hidden
             self.check([claim('false_vampires', 'narrator', 'fingerprint', 'He wipes his chin.')],
-                       sheet=dull_fighter())
+                       her_rolls=[{'for': 'false_vampires', 'total': 14}])
 
-    def test_kit_winks_only_as_far_as_the_tier(self):
-        self.check([claim('false_vampires', 'kit', 'wink', 'Watch his chin when he drinks.')])
-        with self.assertRaisesRegex(InvalidChange, 'wink tier'):
-            self.check([claim('false_vampires', 'kit', 'wink', 'Watch his chin when he drinks.')], sheet=dull_fighter())
+    def test_kit_winks_only_after_her_own_roll_falls_short(self):
+        self.check([claim('false_vampires', 'kit', 'wink', 'Watch his chin when he drinks.')],
+                   her_rolls=[{'for': 'false_vampires', 'total': 12}])
+        with self.assertRaisesRegex(InvalidChange, 'your own secret roll'):
+            self.check([claim('false_vampires', 'kit', 'wink', 'Watch his chin when he drinks.')])
+        # The further below his passive, the more she may wink (Wisdom still counts: it is his passive).
+        entry = {'pc_band': 'blind', 'passive': 'Insight 14'}
+        self.assertEqual(kit_claims.caught_by_her_roll('c', entry, [{'for': 'c', 'total': 13}]), ('fingerprint', 'point'))
+        self.assertEqual(kit_claims.caught_by_her_roll('c', entry, [{'for': 'c', 'total': 9}]), ('fingerprint', 'name_kind'))
+        self.assertIsNone(kit_claims.caught_by_her_roll('c', entry, [{'for': 'another', 'total': 2}]))
 
     def test_bands_limit_what_a_speaker_can_do(self):
         # A source that did give a hard appraisal DC (15): an Int 10 bandit is anchored.
@@ -200,7 +219,8 @@ class PlayTests(unittest.TestCase):
         events = kit_claims.said_events(items, 't2', None, state)
         self.runtime.commit('t2', revision, events)
         said = self.runtime.load()[1]['claims']['said'][0]
-        self.assertEqual((said['by'], said['stance'], said['contest']['lands']), ('uktarl', 'lie', True))
+        self.assertEqual((said['by'], said['stance']), ('uktarl', 'lie'))
+        self.assertNotIn('contest', said)  # no roll Kit did not ask for
 
     def test_ring_lie_does_not_authorize_a_different_toll(self):
         plan = {'claims': [claim('ring_value', 'uktarl', 'lie', 'Forty gold.',
@@ -394,7 +414,7 @@ class PlayTests(unittest.TestCase):
         self.assertEqual(self.runtime.load(), before)
         result = bridge.complete(packet['turn_id'], {'decision': plan, 'performance': speech})
         self.assertIn('Forty gold', result['spoken'])
-        self.assertEqual(self.runtime.load()[1]['claims']['said'][-1]['contest']['lands'], True)
+        self.assertEqual(self.runtime.load()[1]['claims']['said'][-1]['stance'], 'lie')
 
     def test_one_pass_new_claim_persists_and_a_later_redefinition_is_rejected(self):
         bridge = kit_agent.KitChatBridge(self.runtime)

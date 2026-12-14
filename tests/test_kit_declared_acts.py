@@ -570,14 +570,17 @@ class TieRuleTests(unittest.TestCase):
     # The PC's Stealth against a passive Perception (tie, +1, -1) is tested off 6c, in the
     # from-scratch crypt: test_kit_review97b.FromScratchRoomTests.
 
-    def test_an_npc_lie_against_passive_insight(self):
-        sheet = json.loads(NIK.read_text())
+    def test_an_npc_lie_is_kits_secret_roll_against_passive_insight(self):
+        # Kit rolls the deceiver's d20 + bonus herself if she judges it worth it; the gate reads
+        # her roll against his passive like an attack against armor class: tie and over hold.
         from runtime import pc_sheet
+        sheet = json.loads(NIK.read_text())
         passive = pc_sheet.passive(sheet, 'insight')
-        for deception, lands in ((passive - 10, True), (passive - 9, True), (passive - 11, False)):
-            with self.subTest(attack=10 + deception):
-                self.assertEqual(kit_claims.lie_lands({'deception': deception}, sheet)['lands'], lands)
-
+        self.assertEqual(kit_claims.lie_odds({'deception': 3}, sheet), {'deception_bonus': 3, 'passive_insight': passive})
+        entry = {"pc_band": "blind", "passive": f"Insight {passive}"}
+        for total, caught in ((passive, False), (passive + 1, False), (passive - 1, True)):
+            with self.subTest(total=total):
+                self.assertEqual(bool(kit_claims.caught_by_her_roll('lie', entry, [{'for': 'lie', 'total': total}])), caught)
 
 if __name__ == '__main__':
     unittest.main()
