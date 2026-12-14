@@ -2327,6 +2327,7 @@ class RoomAdjudicator:
                 return self._kit_ruling(action, state)
             exc = PendingRuling(f'{UNSUPPORTED_RULING} No turn was committed.', attempt=True)
             exc.player_line = unsupported_line(action, state)
+            exc.unsettled = True  # the engine has no ruling: Kit's to rule (_hers_to_rule)
             raise exc
         if kind == 'observe' and THRESHOLD_LOOK.search(QUOTED_SPEECH.sub(' ', action).lower()):
             key = self._area_exit(action, state)
@@ -2374,8 +2375,10 @@ class RoomAdjudicator:
             if not text and ordinary_attempt(action, self.source, state):
                 return self._kit_ruling(action, state)  # an act the file has no line for: Kit rules it
             if not text:
-                raise PendingRuling(f'The room file gives no ruling for that with the {noun}. No turn was committed.',
+                exc = PendingRuling(f'The room file gives no ruling for that with the {noun}. No turn was committed.',
                                     attempt=True)
+                exc.unsettled = True  # the engine has no ruling: Kit's to rule (_hers_to_rule)
+                raise exc
             if kind == 'move_feature' or not handling.get('holds'):
                 public = text
             else:
@@ -8185,18 +8188,23 @@ class KitChatBridge:
             if situation is not None:
                 return self._answered(turn_id, 'world_response', situation)
         pushed = self._open_ask_pushback(action)
-        if pushed is not None:
+        rolled = pushed if isinstance(pushed, Resolution) else None
+        if pushed is not None and rolled is None:
             return self._answered(turn_id, 'roll_pushback', pushed)
         ready = self._prepared_answer(action)
         if ready is not None:
             return self._answered(turn_id, 'prepared_roll', ready)
+        if rolled is None and action and not opening and not table_talk:
+            rolled = self._verified_roll_answer(action)
+            if isinstance(rolled, dict):
+                return self._answered(turn_id, 'knowledge_roll', rolled)  # her recall turn
         from . import kit_perform, kit_skim
         # Words in quotation marks are the PC speaking in the scene ("What does the book say,
         # Captain?"): someone present hears them. Never table talk to Kit (a purchased-book
         # playtest: the captain's answer was refused because no NPC heard the question).
         in_character = bool(action and QUOTED_SPEECH.search(str(action).translate(_TYPOGRAPHIC)))
         knowledge_ask = bool(
-            action and not in_character and (kit_skim._LOOKUP.search(str(action))
+            action and rolled is None and not in_character and (kit_skim._LOOKUP.search(str(action))
                                              or kit_perform.is_knowledge_question(action)))
         if knowledge_ask:
             # No hop matched. Do not stall. A local baseline is table talk
@@ -8206,7 +8214,8 @@ class KitChatBridge:
             if asked is not None:
                 return self._answered(turn_id, 'knowledge_ask', asked)
             table_talk = True
-        elif action and not opening and not in_character and kit_moves.classify(str(action)) == 'ask_dm':
+        elif action and rolled is None and not opening and not in_character and \
+                kit_moves.classify(str(action)) == 'ask_dm':
             # A rules question ("Do I need to roll...", "Can I use my bonus action...") is the
             # player asking the DM, whatever the stance: Kit answers it; nothing in the room
             # hears it and any pending roll still waits.
@@ -8220,7 +8229,7 @@ class KitChatBridge:
             try:
                 revision, body, planning_input = prepare_turn(
                     self.runtime, self.adjudicator, action, use_memory, one_pass=one_pass,
-                    table_talk=table_talk)
+                    table_talk=table_talk, resolution=rolled)
             except EngineInterstitial as raised:
                 return self._answered(turn_id, 'combat_window', self._window_voice(turn_id, action, raised.revision, raised.resolution, started, clock, stamps))
             except WindowAnswer as asked:
@@ -8294,8 +8303,9 @@ class KitChatBridge:
         is the authority for assigning the player's bare number to a skill.
         Without that call, a number is a question, not a phantom check.
 
-        Legacy skim only (``_opening_verified`` is set by kit_skim alone). It is no longer a
-        prepare route; only _open_ask_pushback still calls it.
+        Legacy skim only (``_opening_verified`` is set by kit_skim alone). Returns the
+        Resolution the number settles (Kit's turn to tell, through prepare_turn), a knowledge
+        recall packet (already her turn), or None. Never speaks for her.
         """
         if action is None or not isinstance(action, str) or not action.strip():
             return None
@@ -8321,19 +8331,13 @@ class KitChatBridge:
         if not pending and state_context.combat_view(state).get('initiative_pending') and \
                 not (state.get('combat') or {}).get('status'):
             # The fight is on (a recorded encounter) and initiative is owed: the number is it.
-            events = [{'type': 'initiative_rolled', 'total': total,
-                       'evidence': 'The player rolled initiative %d for the fight in progress.' % total}]
-            committed = self.runtime.commit('initiative-%s' % revision, revision, events)
-            return {'stage': 'initiative_rolled', 'committed': True, 'revision': committed,
-                    'spoken': 'Kit: Initiative %d. The fight goes on from there.' % total,
-                    'public_event': 'Initiative %d.' % total, 'check_outcome': {'initiative': total}}
+            return Resolution('initiative_rolled', 'Initiative %d.' % total, [
+                {'type': 'initiative_rolled', 'total': total,
+                 'evidence': 'The player rolled initiative %d for the fight in progress.' % total}])
         if not pending:
-            spoken = 'Kit: What is the %d for? Tell me which roll you made.' % total
-            events = [{'type': 'beat', 'tags': ['clarify', 'unassigned_roll'],
-                       'evidence': 'An unassigned roll was supplied. No fictional action or check was resolved.'}]
-            committed = self.runtime.commit('roll-query-%s' % revision, revision, events)
-            return {'stage': 'roll_clarify', 'committed': True, 'spoken': spoken,
-                    'revision': committed, 'public_event': 'The roll is not assigned.'}
+            return Resolution('kit_ruling', 'What is the %d for? Tell me which roll you made.' % total, [
+                {'type': 'beat', 'tags': ['clarify', 'unassigned_roll'],
+                 'evidence': 'An unassigned roll was supplied. No fictional action or check was resolved.'}])
         self.adjudicator.mount(source)
         resolution = self.adjudicator.resolve(action, revision, state)
         answers = ('called_check', 'stealth', 'check', 'combat_interstitial', 'combat_round')
@@ -8345,13 +8349,9 @@ class KitChatBridge:
             resolution = self.adjudicator.resolve(roll_only, revision, state)
         if resolution.kind not in answers:
             return None
-        # The returned events, not this handler, determine reveal and mechanics.
-        events = list(resolution.events)
-        committed = self.runtime.commit('called-roll-%s' % revision, revision, events)
-        spoken = 'Kit: %s' % (resolution.public_event or 'What do you do?')
-        return {'stage': 'called_roll', 'committed': True, 'spoken': spoken,
-                'public_event': resolution.public_event, 'revision': committed,
-                'check_outcome': {'kind': resolution.kind}}
+        # The dice are bound to the roll that was waiting; the result is Kit's turn to tell
+        # (docs/rebuild/KIT_RULES_THE_TURN.md): its events commit with her words, never before.
+        return resolution
 
     def _prepared_answer(self, action):
         """The roll that answers a prepared check: one commit, the outcome already stored.
@@ -8457,11 +8457,13 @@ class KitChatBridge:
                 'public_event': public, 'revision': revision, 'input_recorded': False}
 
     def _hers_to_rule(self, action, exc):
-        """An in-fiction attempt the tools could not settle (exc.attempt), out of a fight: the DM
-        rules it (docs/rebuild/KIT_RULES_THE_TURN.md). Her turn, with the tools' line as a hint on
-        her card; never a canned refusal. None leaves it a pending ruling: a question about the
-        player's input, or a fight, where combat_acts already brings the act to her."""
-        if not getattr(exc, 'attempt', False) or getattr(exc, 'host_error', None):
+        """An in-fiction attempt the engine has no ruling for (exc.unsettled: an unsupported act,
+        a feature the room file has no line for), out of a fight: the DM rules it
+        (docs/rebuild/KIT_RULES_THE_TURN.md). Her turn, with the tools' line as a suggestion on her
+        card; never a canned refusal. None leaves it a pending ruling: a roll the rules already ask
+        for (an attack, initiative), a question about the player's input, or a fight, where
+        combat_acts already brings the act to her."""
+        if not getattr(exc, 'unsettled', False) or getattr(exc, 'host_error', None):
             return None
         state = self.runtime.load()[1]
         if state_context.in_combat(state):

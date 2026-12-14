@@ -415,7 +415,7 @@ HOST_INSTRUCTIONS = (
     'fact, no DC, no bonus; (3) a result you tell has its roll or your declared act behind it (roll_call, '
     'go, combat_acts, handles, reveals), so the tools record it. A roll call or a question is the whole turn. '
     'ADVICE (never refused; anything you miss comes back as a note): tell the moment in your own words; '
-    'the people here go after what they want and speak in their own voices; end on a real choice for the '
+    'the people here pursue what they want, in their own voices; end on a real choice for the '
     'player; no padding. '
     'WHAT THE PACKET HOLDS: player_perceivable is what the player\'s character can see and hear. story_brief '
     'says who wants what: those people pursue it without being asked, and a hook marked raise_now is raised '
