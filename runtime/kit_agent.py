@@ -5342,7 +5342,15 @@ def turn_events(runtime, body, plan, turn_id, record=None):
     if party:
         events.append(party)
     pending = kit_agenda.pending_check_event(plan.get('roll_call'), turn_id) if plan.get('roll_call') else None
-    if pending and pending.get('check') and body.get('action'):
+    waiting = runtime.load()[1].get('pending_check') or {}
+    if pending and pending.get('check') and body.get('kind') == 'kit_ruling' and waiting.get('action'):
+        # She re-called the roll that was waiting (the player argued the skill): the new call is
+        # for the same act, so the player's number answers that act, never the argument's words.
+        act = waiting['action']
+        skill = pending['check']['skill']
+        pending = {**pending, 'check': {**pending['check'], 'action': act, 'open_ask': kit_moves.open_ask(
+            'roll', act, act, skill=skill, why='Kit called %s for this act' % skill.replace('_', ' ').title())}}
+    elif pending and pending.get('check') and body.get('action'):
         # The line the check answers, so a knowledge roll can resolve into what the PC recalls.
         pending = {**pending, 'check': {**pending['check'], 'asked': str(body['action'])[:300]}}
     looked = threshold_exit(body['events'])
