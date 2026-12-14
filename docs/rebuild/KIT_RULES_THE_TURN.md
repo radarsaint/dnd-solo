@@ -104,6 +104,35 @@ the floor the Python owns.
   not come from her performance never leaves. In tests it fails loudly. In play it becomes her turn by the same
   `kit_ruling` path, never a second mechanism.
 
+## Her toolset (Brendon, 2026-12-13: "do unto Kit as you would want done unto you")
+
+Asked what tools a DM would want and how she would want them to work, this is the toolset to finish
+**before she is tested at the table** (Brendon: "im not testing her until you have the tools for her").
+Everything she reads is written for an intelligent reader: plain English, strong suggestions with
+their reasons, never orders or shorthand; where a check is enforced, what happens is said as
+information.
+
+How every tool works:
+- It never speaks for her and never changes her words without telling her.
+- Nothing commits until she answers.
+- Lookups and draft checks are cheap and commit nothing; most turns stay one model call.
+- Only the real limits are limits: what is hidden, the dice, the player's own choices.
+
+| # | Tool | What she gets | Status |
+|---|---|---|---|
+| 1 | One briefing, in the order she decides | The player's words; what is waiting (a roll, her question); what is fixed by the book or rules vs. hers to decide; the character's state; hidden things; suggestions. Session-wide rules once per session, not every packet. | Card built (`runtime/kit_card.py`); "fixed vs. yours" and once-per-session act rules (T5) not yet |
+| 2 | Look things up before committing | `look_up` answers at once, nothing commits: a hidden thing (built), what the book says about a place or person, a rule, the sheet, what she said before. | Hidden things built; the rest is T2 |
+| 3 | Dice she rolls herself | An honest roll she asks for (a monster's Stealth, a random table), logged. | T6 |
+| 4 | Check a draft before it counts | She sends a draft; the tools say what would come back (a hidden name, an untold result) without it counting as a rejection. | T1 |
+| 5 | Declare what happens in plain words | "The goblin takes 7; the door opens; she is frightened": the tools keep the books and say plainly when it conflicts with the rules or the book. | Partly (acts, rulings); grows with T2/T5 |
+| 6 | The player's sheet beside her words | HP, slots and conditions shown to the player after each turn, so she never recites them. | T3 |
+| 7 | Her notebook | Promises, open threads, NPC attitudes, what she has revealed: short on the card, searchable through look-ups. | T7 |
+| 8 | Honest, specific feedback | When something comes back: her sentence quoted, one plain reason, what usually fixes it. Once. | T4 |
+
+Build order: T1 draft check, T2 look-ups, T3 sheet line, T4 feedback, T5 act rules once per
+session, T6 dice, T7 notebook. Splices are removed first (an untold result comes back to her once,
+then her lines stand and the gap is logged).
+
 ## Order of work (each step measured before the next)
 
 1. Instructions and the cue card on the ordinary turn: the biggest lever with the smallest change.
