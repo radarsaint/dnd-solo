@@ -5,8 +5,10 @@ things stand, what the dice settled and what he must hear of it, what he can't k
 how a good DM plays this kind of moment, with the reason. She reads it first; her ruling and
 her words stay hers. These lines join the top of the packet (first_try).
 
-Hidden creatures never go on the card: the packet keeps them out of her view on purpose
-(kit_reveal.withhold; tests/test_kit_monster_initiative), so they cannot leak into her words.
+Hidden things: she is told THAT something here is hidden (how many creatures, how many unfound
+things), never WHAT (Brendon, 2026-12-13). Names stay out of her view (kit_reveal.withhold;
+tests/test_kit_monster_initiative); she learns what one is when the player passes the roll that
+finds it. Letting her look one up herself is a later experiment.
 
 Only what the runtime already knows goes on the card. The craft lines restate guidance the
 repo already holds (kit_moves' eight moves, docs/voice/20-skills-working-model.md); nothing
@@ -75,6 +77,22 @@ def where_things_stand(state):
     return '%s: %s.' % (name, '; '.join(parts)) if parts else None
 
 
+def hidden_counts(source, state):
+    """(creatures, things) here the player has not perceived or found. Counts only, no names."""
+    from . import state_context
+    creatures = sum(1 for key, actor in (state.get('actors') or {}).items()
+                    if state_context.unperceived({**((source.get('actors') or {}).get(key) or {}), **actor}))
+    known = set(state.get('known_facts') or ())
+    things = sum(1 for key, fact in (source.get('facts') or {}).items()
+                 if isinstance(fact, dict) and not fact.get('visible') and key not in known
+                 and fact.get('area') == state.get('area'))
+    return creatures, things
+
+
+def _how_many(n, one, many):
+    return '%s %s' % ({1: 'one', 2: 'two', 3: 'three'}.get(n, str(n)), one if n == 1 else many)
+
+
 def lines(source, state, body, planning_input, move_kind=None):
     """The card, as first_try lines. ``state`` is the state once this turn's events land."""
     out = []
@@ -102,6 +120,15 @@ def lines(source, state, body, planning_input, move_kind=None):
         told = _sentences_with_numbers(planning_input.get('accepted_public_event'))
         if told:
             out.append('Tell the player these results in your own words, numbers included: ' + ' '.join(told))
+    creatures, things = hidden_counts(source or {}, state)
+    if creatures or things:
+        found = ' and '.join(filter(None, (
+            _how_many(creatures, 'creature the player has not noticed', 'creatures the player has not noticed')
+            if creatures else '',
+            _how_many(things, 'thing the player has not found', 'things the player has not found') if things else '')))
+        out.append('Something here is hidden: %s. You are not told what yet. You may let the player sense that '
+                   'something is there, but do not make up what it is; when the player passes the roll that '
+                   'would find it, you will be told.' % found)
     craft = MOVE_CRAFT.get(move_kind or '')
     if craft:
         out.append('How a good DM handles this: ' + craft)

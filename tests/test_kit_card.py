@@ -42,11 +42,21 @@ class TheCardSays(unittest.TestCase):
         self.assertTrue(any('the roll passed' in line and 'Never say the target number (DC).' in line
                             for line in lines))
 
-    def test_a_hidden_creature_never_goes_on_the_card(self):
-        # The packet keeps the unseen out of her view (tests/test_kit_monster_initiative).
-        source = {'actors': {'goblin_a': {'name': 'Goblin'}}}
-        state = {'actors': {'goblin_a': {'conditions': ['hidden']}}}
-        self.assertNotIn('Goblin', ' '.join(kit_card.lines(source, state, {'kind': 'observe'}, {})))
+    def test_she_is_told_that_something_is_hidden_never_what(self):
+        # Brendon, 2026-12-13: she sees THAT there are hidden things; WHAT waits for the roll.
+        source = {'actors': {'goblin_a': {'name': 'Goblin'}},
+                  'facts': {'loose_stone': {'area': 'hall', 'text': 'A loose stone hides a key.'},
+                            'mural': {'area': 'hall', 'text': 'A mural.', 'visible': True}}}
+        state = {'area': 'hall', 'actors': {'goblin_a': {'conditions': ['hidden']}}}
+        card = ' '.join(kit_card.lines(source, state, {'kind': 'observe'}, {}))
+        self.assertIn('Something here is hidden: one creature the player has not noticed and one thing the '
+                      'player has not found. You are not told what yet.', card)
+        for name in ('Goblin', 'goblin', 'stone', 'key'):
+            self.assertNotIn(name, card)
+
+    def test_nothing_hidden_says_nothing(self):
+        state = {'area': 'hall', 'actors': {'goblin_a': {}}}
+        self.assertFalse(any('hidden' in line for line in kit_card.lines({}, state, {'kind': 'observe'}, {})))
 
     def test_the_craft_has_its_reason(self):
         lines = kit_card.lines({}, {}, {'kind': 'social'}, {}, 'talk')
