@@ -11,6 +11,7 @@ from runtime import kit_adventure, kit_scene_contract, kit_skim
 from runtime.kit_agent import KitChatBridge, RoomAdjudicator, start_session
 from runtime.state_context import Runtime
 
+from test_kit_agent import RecordingModel
 from test_kit_scene_contract_gpt import FICTION, ENCOUNTER, LOW_SHEET as SHEET, SCENE
 
 CONDITION = 'If the bandits go unnoticed, they spring from their hiding place and attack.'
@@ -54,14 +55,45 @@ class SourceAuthoredAmbush(unittest.TestCase):
             'evidence': 'Player was called for notice and has not rolled yet.'}])
         return self.bridge.prepare(str(total), one_pass=True)
 
+    def _comes_to_kit(self, prepared):
+        """The bound roll is Kit's turn to tell: no Python line, nothing committed yet."""
+        self.assertEqual(prepared['stage'], 'one_pass', prepared)
+        self.assertFalse(prepared.get('spoken'), prepared)
+        self.assertFalse(prepared.get('committed'), prepared)
+        card = '\n'.join(prepared['first_try'])
+        public = prepared['input']['private']['accepted_public_event']
+        self.assertNotIn('DC', card)
+        self.assertNotIn('DC', public)
+        state = self.runtime.load()[1]
+        self.assertTrue(state.get('pending_check'), 'the call clears only with her turn')
+        self.assertFalse(state.get('combat'))
+        self.assertFalse(state.get('triggers_fired'))
+        return card, public
+
+    def _kit_tells(self, prepared, reply_to, segments):
+        """Kit's own decision and words through the real complete."""
+        plan = RecordingModel().plan(prepared['input']['private'])
+        plan.update(move='world_description', table_presence='brief', focus_actor='none')
+        plan['improv_read'].update(actor_ref='none', actor_basis='none')
+        plan['public_brief'].update(reply_to=reply_to, scope='feature')
+        done = self.bridge.complete(prepared['turn_id'],
+                                    {'decision': plan, 'performance': {'segments': segments}})
+        self.assertTrue(done.get('revision'), done)
+        self.assertFalse(self.runtime.load()[1].get('pending_check'))
+        return done.get('spoken') or ''
+
     def test_low_roll_starts_only_source_conditional_native_fight(self):
         self._room(True)
         self.assertEqual(self.runtime.source()['_opening_pressures'][0]['actors'],
                          ['bandit_1', 'bandit_2'])
         result = self._called_roll(4)
-        self.assertEqual(result['stage'], 'called_roll', result)
-        self.assertIn('Roll initiative', result['spoken'])
-        self.assertNotIn('DC', result['spoken'])
+        card, _public = self._comes_to_kit(result)
+        self.assertIn('Bandit 1, Bandit 2 break from hiding', card)
+        spoken = self._kit_tells(result, '4', [
+            {'speaker': 'Narrator', 'text': 'Two shapes rise from the brush, blades already out.'},
+            {'speaker': 'Kit', 'text': 'They caught you flat-footed. Roll initiative.'}])
+        self.assertIn('Roll initiative', spoken)
+        self.assertNotIn('DC', spoken)
         state = self.runtime.load()[1]
         self.assertEqual(state['combat']['status'], 'awaiting_initiative')
         self.assertEqual(state['combat']['surprised'], ['pc'])
@@ -72,19 +104,35 @@ class SourceAuthoredAmbush(unittest.TestCase):
     def test_low_roll_with_no_authored_attack_does_not_force_combat(self):
         self._room(False)
         result = self._called_roll(4)
-        self.assertEqual(result['stage'], 'called_roll', result)
-        self.assertNotIn('initiative', result['spoken'].casefold())
+        card, public = self._comes_to_kit(result)
+        self.assertNotIn('initiative', card.casefold())
+        self.assertNotIn('initiative', public.casefold())
+        spoken = self._kit_tells(result, '4', [
+            {'speaker': 'Narrator', 'text': 'Wind moves through the brush. Nothing stirs that you can see.'},
+            {'speaker': 'Kit', 'text': 'What do you do?'}])
+        self.assertNotIn('initiative', spoken.casefold())
         self.assertFalse(self.runtime.load()[1].get('combat'))
         self.assertFalse(self.runtime.load()[1].get('triggers_fired'))
 
     def test_high_roll_notices_both_before_source_trigger(self):
         self._room(True)
         result = self._called_roll(18)
-        self.assertEqual(result['stage'], 'called_roll', result)
-        self.assertIn('Bandit 1', result['spoken'])
-        self.assertIn('Bandit 2', result['spoken'])
-        self.assertNotIn('initiative', result['spoken'].casefold())
-        self.assertFalse(self.runtime.load()[1].get('combat'))
+        card, public = self._comes_to_kit(result)
+        self.assertIn('Bandit 1', card)
+        self.assertIn('Bandit 2', card)
+        self.assertNotIn('initiative', card.casefold())
+        self.assertNotIn('initiative', public.casefold())
+        spoken = self._kit_tells(result, '18', [
+            {'speaker': 'Narrator', 'text': 'Eighteen. Two figures crouch in the brush beside the road, '
+                                            'and neither has seen that you spotted them.'},
+            {'speaker': 'Kit', 'text': 'What do you do?'}])
+        self.assertIn('Two figures crouch', spoken)
+        self.assertNotIn('initiative', spoken.casefold())
+        state = self.runtime.load()[1]
+        self.assertFalse(state.get('combat'))
+        self.assertFalse(state.get('triggers_fired'))
+        self.assertTrue(all(state['actors'][key]['status'] == 'alive'
+                            for key in ('bandit_1', 'bandit_2')), 'the pass revealed them')
 
     def test_speaking_to_hidden_people_does_not_ask_to_repeat_quoted_words(self):
         self._room(True)
