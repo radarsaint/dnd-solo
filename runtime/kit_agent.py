@@ -8269,32 +8269,37 @@ class KitChatBridge:
         called = pending['skill']
         stored = pending.get('action') or pending.get('asked') or ''
         skill, accepted, why = kit_moves.rule_pushback(called, given['pushback'], stored)
+        stored = str(stored).strip().rstrip('.!?')  # quoted mid-sentence below
+        # Kit rules the pushback (docs/rebuild/KIT_RULES_THE_TURN.md): the tools weigh which skill
+        # fits and say why, on her card; her roll_call decides. The waiting roll stays open
+        # until she calls another one or it is answered.
+        asked = given['pushback'].replace('_', ' ').title()
+        kept = called.replace('_', ' ').title()
         name = skill.replace('_', ' ').title()
-        if not accepted:
-            # Kit's call stands. A number rolled for the other skill does not answer this ask,
-            # and the check stays waiting (re-committed: a called check otherwise lapses).
-            kept = called.replace('_', ' ').title()
-            spoken = ('Kit: I hear you, but this one is %s: %s. Roll %s.' % (kept, why, kept) if why
-                      else 'Kit: I hear you, but this one stays %s. Roll %s.' % (kept, kept))
-            events = [{'type': 'pending_check', 'check': dict(pending),
-                       'evidence': 'The player asked for %s instead of %s; Kit kept %s. The check is '
-                                   'still waiting.' % (given['pushback'], called, called)}]
-            committed = self.runtime.commit('pushback-%s' % revision, revision, events)
-            return {'stage': 'called_roll', 'committed': True, 'spoken': spoken, 'revision': committed,
-                    'public_event': spoken[5:], 'open_ask': kit_moves.open_ask_from_state(self.runtime.load()[1])}
-        check = {key: value for key, value in pending.items()}
-        check.update(skill=skill, ability=pc_sheet.SKILLS[skill])
-        check['open_ask'] = kit_moves.open_ask(
-            'roll', stored, stored, skill=skill, why='the player asked for %s and Kit agreed: %s' % (name, why))
-        events = [{'type': 'pending_check', 'check': check,
-                   'evidence': 'The player pushed back on %s for this act; Kit agreed it is %s (%s).' % (
-                       called, skill, why)}]
-        committed = self.runtime.commit('pushback-%s' % revision, revision, events)
-        if given['total'] is None:
-            spoken = 'Kit: Fair, that is %s. Roll it.' % name
-            return {'stage': 'called_roll', 'committed': True, 'spoken': spoken, 'revision': committed,
-                    'public_event': spoken[5:], 'open_ask': check['open_ask']}
-        return self._verified_roll_answer('%s %d' % (skill.replace('_', ' '), given['total']))
+        if accepted and given['total'] is not None:
+            # The rules agree and the number came with it: read it as the roll the rules fit.
+            trial = copy.deepcopy(state)
+            trial['pending_check'] = {**pending, 'skill': skill, 'ability': pc_sheet.SKILLS[skill]}
+            self.adjudicator.mount(self.runtime.source())
+            resolution = self.adjudicator.resolve('%s %d' % (skill.replace('_', ' '), given['total']),
+                                                  revision, trial)
+            if resolution.kind in ('called_check', 'stealth', 'check'):
+                change = {'type': 'pending_check', 'check': trial['pending_check'],
+                          'evidence': 'The player argued for %s and the rules agree (%s).' % (name, why)}
+                return Resolution(resolution.kind, resolution.public_event, [change] + list(resolution.events))
+        if accepted:
+            hint = ('The player asked to roll %s instead of %s for "%s". The rules agree: %s. You decide: if you '
+                    'agree, call for the %s roll (roll_call); if not, tell them why and call for %s again.'
+                    % (asked, kept, stored, why, name, kept))
+        else:
+            hint = ('The player asked to roll %s instead of %s for "%s". The rules say it stays %s%s.%s You '
+                    'decide: if you agree, tell them why and ask for the %s roll again; if you disagree, call '
+                    'for %s (roll_call).'
+                    % (asked, kept, stored, kept, (': ' + why) if why and why != 'no change' else '',
+                       (' Their number (%d) was for %s, so it does not answer this roll.' % (given['total'], asked))
+                       if given['total'] is not None else '', kept, asked))
+        return Resolution('kit_ruling', hint, [{'type': 'beat', 'tags': ['table_talk', 'roll_pushback'],
+                                                      'evidence': 'The player pushed back on the %s roll.' % kept}])
 
     def _verified_roll_answer(self, action):
         """Source-attested checks resolve through prepare, with one authoritative commit.

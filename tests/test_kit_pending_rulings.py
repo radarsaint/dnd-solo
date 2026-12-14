@@ -7,6 +7,8 @@ carcass room. No model; dice pinned."""
 import json
 import tempfile
 import unittest
+
+from test_kit_agent import RecordingModel
 from pathlib import Path
 from unittest import mock
 
@@ -73,6 +75,15 @@ class TryPrepareNeverRaises(unittest.TestCase):
         card = '\n'.join(out['first_try'])
         self.assertIn('Nothing is decided yet: you decide what happens.', card)
         self.assertIn('This is only a suggestion.', card)
+        # Her ruling commits through the real complete: the turn never hangs on it.
+        plan = RecordingModel().plan(out['input']['private'])
+        plan.update(move='ruling', table_presence='brief', focus_actor='none')
+        plan['improv_read'].update(actor_ref='none', actor_basis='none')
+        plan['public_brief'].update(reply_to='none', scope='feature')
+        done = bridge.complete('j', {'decision': plan, 'performance': {'segments': [
+            {'speaker': 'Kit', 'text': 'Everything? The crypt holds more stone than loot. What do you actually reach for?'}]}})
+        self.assertTrue(done.get('committed') or done.get('revision'), done)
+        self.assertGreater(runtime.load()[0], before)
 
     def test_a_clarifying_ruling_becomes_a_result(self):
         runtime, bridge = crypt_bridge(self)

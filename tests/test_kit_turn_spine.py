@@ -14,6 +14,7 @@ from runtime.kit_agent import (SIMPLE_ACT_LINE, KitChatBridge, RoomAdjudicator, 
                                check_no_internal_labels, start_session, turn_spine)
 from runtime.state_context import InvalidChange, Runtime
 
+from test_kit_agent import RecordingModel
 from test_kit_scene_contract_gpt import ENCOUNTER, FICTION, LOW_SHEET, SCENE, SHEET
 
 CONDITION = 'If the bandits go unnoticed, they spring from their hiding place and attack.'
@@ -50,6 +51,26 @@ class Scene(unittest.TestCase):
     def pending(self):
         return self.runtime.load()[1].get('pending_check')
 
+    def kit(self, result, line, skill=None, reply_to=''):
+        """Kit's own turn through the real complete (docs/rebuild/KIT_RULES_THE_TURN.md): she rules
+        and says it; skill is the roll she calls (roll_call), if any."""
+        self.assertEqual(result.get('stage'), 'one_pass', result)
+        self.assertFalse(result.get('committed'), result)
+        plan = RecordingModel().plan(result['input']['private'])
+        plan.update(move='ruling' if skill else 'world_description', table_presence='brief', focus_actor='none')
+        if skill:
+            plan['roll_call'] = {'skill': skill, 'mode': 'normal', 'target': 'none',
+                                 'cause': {'kind': 'position', 'ref': 'none', 'roots': []}}
+        plan['improv_read'].update(actor_ref='none', actor_basis='none')
+        plan['public_brief'].update(reply_to=reply_to or 'none', scope='call' if skill else 'feature')
+        return self.bridge.complete(result['turn_id'], {'decision': plan, 'performance': {'segments': [
+            {'speaker': 'Kit', 'text': line}]}})
+
+    def called(self):
+        """The scan comes to Kit; she calls Perception herself."""
+        result, text = self.say(SCAN)
+        return self.kit(result, 'Eyes on the brush, then. Roll me Perception.', 'perception')
+
     def call_old(self, skill):
         """The live bug's state: an Investigation roll already called for scanning the brush."""
         revision, _ = self.runtime.load()
@@ -74,9 +95,10 @@ class ScanningCallsPerception(Scene):
     def test_the_opening_call_for_scanning_is_perception(self):
         self._start(LOW_SHEET)
         result, text = self.say(SCAN)
-        self.assertEqual(result['stage'], 'called_roll', result)
+        # Her notes read the scan as Perception (never Investigation); she makes the call.
         self.assertIn('Roll Perception', text)
         self.assertNotIn('Investigation', text)
+        self.kit(result, 'Eyes on the brush, then. Roll me Perception.', 'perception')
         self.assertEqual(self.pending()['skill'], 'perception')
 
 
@@ -111,23 +133,28 @@ class RollPlusQuestion(Scene):
 
     def test_roll_wrapped_in_a_question_resolves_the_stored_act(self):
         self._start(LOW_SHEET)
-        self.say(SCAN)
+        self.called()
         result, text = self.say('Perception? I rolled a 15.')
         self.assertIn('You spot', text)
         self.assertNotIn('go ahead', text.casefold())
         self.assertFalse(text.strip().startswith(SIMPLE_ACT_LINE))
+        self.kit(result, 'Fifteen does it: two shapes crouch low in the brush, watching the road.')
         self.assertIsNone(self.pending())
 
     def test_pushback_on_an_investigation_call_is_accepted(self):
         self._start(LOW_SHEET)
         self.call_old('investigation')
         result, text = self.say("Shouldn't scanning the brush be Perception?")
-        self.assertIn('Perception', text)
+        # Her notes weigh it (the rules agree) and she decides; nothing changes before she does.
+        self.assertIn('The rules agree', text)
         self.assertNotIn('go ahead', text.casefold())
+        self.assertEqual(self.pending()['skill'], 'investigation')
+        self.kit(result, 'Fair point. Watching for movement is Perception. Roll that.', 'perception')
         self.assertEqual(self.pending()['skill'], 'perception')
         self.assertEqual(self.pending()['open_ask']['skill'], 'perception')
         result, text = self.say('15')
         self.assertIn('You spot', text)
+        self.kit(result, 'Fifteen does it: two shapes crouch low in the brush, watching the road.')
         self.assertIsNone(self.pending())
 
     def test_pushback_and_roll_in_one_line_resolve_in_one_exchange(self):
@@ -136,13 +163,15 @@ class RollPlusQuestion(Scene):
         result, text = self.say('Is that not Perception? I got a 15.')
         self.assertIn('You spot', text)
         self.assertNotIn('go ahead', text.casefold())
+        self.kit(result, 'Perception it is, and fifteen does it: two shapes crouch low in the brush.')
         self.assertIsNone(self.pending())
 
     def test_a_pushback_that_does_not_fit_is_declined_and_the_ask_stays_open(self):
         self._start(LOW_SHEET)
-        self.say(SCAN)
+        self.called()
         result, text = self.say('Can I roll Persuasion instead?')
-        self.assertIn('Perception', text)
+        self.assertIn('it stays Perception', text)
+        self.kit(result, 'Talking will not show you what moves in the brush. This one is Perception.')
         self.assertEqual(self.pending()['skill'], 'perception')
 
     def test_the_neutral_act_line_never_reads_as_movement(self):
@@ -168,7 +197,7 @@ class RulesQuestions(Scene):
 class OpenAsk(Scene):
     def test_a_called_roll_stores_its_open_ask(self):
         self._start(LOW_SHEET)
-        self.say(SCAN)
+        self.called()
         ask = self.pending()['open_ask']
         self.assertEqual((ask['kind'], ask['skill'], ask['waits']), ('roll', 'perception', 'player'))
         self.assertEqual(kit_moves.open_ask_from_state(self.runtime.load()[1])['skill'], 'perception')

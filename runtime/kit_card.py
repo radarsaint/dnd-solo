@@ -87,7 +87,7 @@ def _noun(source, key):
     return nouns[0] if nouns else str(key).replace('_', ' ')
 
 
-def _when(source, trigger, handles=None):
+def _when(source, trigger, handles=None, state=None):
     """What sets a trigger off, in words, without naming anything hidden: a hidden spot is
     named by its handle on her card."""
     kind, target = next(iter((trigger.get('on') or {'': ''}).items()))
@@ -97,7 +97,9 @@ def _when(source, trigger, handles=None):
                 'the player disturbs %s' % (handles or {}).get(target, 'a certain spot here'))
     elif kind == 'enter':
         area = (source.get('areas') or {}).get(target) or {}
-        said = 'the player enters %s' % (area.get('name') or str(target).replace('_', ' '))
+        place = area.get('name') or str(target).replace('_', ' ')
+        said = ('its moment comes here in %s (the player is already here)' % place
+                if target == (state or {}).get('area') else 'the player enters %s' % place)
     else:
         return None
     check = trigger.get('check')
@@ -127,7 +129,7 @@ def hidden_things(source, state):
         how = []
         for trigger in triggers:
             if key in (trigger.get('actors') or ()):
-                when = _when(source, trigger, handle)
+                when = _when(source, trigger, handle, state)
                 if when:
                     how.append('It stays hidden until %s; then it %s.' % (
                         when, 'attacks' if trigger.get('starts_combat', True) else 'shows itself'))
@@ -154,7 +156,7 @@ def hidden_things(source, state):
                     how.append('It is inside %s.' % handle[other])
         for trigger in triggers:
             if key in (trigger.get('reveals') or ()):
-                when = _when(source, trigger, handle)
+                when = _when(source, trigger, handle, state)
                 if when:
                     how.append('It comes out when %s.' % when)
             if (trigger.get('on') or {}).get('disturb') == key:
@@ -223,8 +225,15 @@ def lines(source, state, body, planning_input, move_kind=None):
                    'in your decision and send it; nothing is committed, I tell you what it is, and you send your '
                    'turn again without look_up. You may let the player sense that something is there, but do not '
                    'make up what it is.')
+        grouped = {}
         for handle, kind, _, how in hidden:
-            out.append('%s (a %s): %s' % (handle.capitalize(), kind, how))
+            grouped.setdefault((kind, how), []).append(handle)
+        for (kind, how), handles in grouped.items():
+            if len(handles) == 1:
+                out.append('%s (a %s): %s' % (handles[0].capitalize(), kind, how))
+            else:
+                names = ', '.join(handles[:-1]) + ' and ' + handles[-1]
+                out.append('%s (%ss): %s' % (names[0].upper() + names[1:], kind, how.replace('It ', 'Each ', 1)))
     craft = MOVE_CRAFT.get(move_kind or '')
     if craft:
         out.append('How a good DM handles this: ' + craft)
