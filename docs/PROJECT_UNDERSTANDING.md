@@ -212,11 +212,12 @@ These are known. Each is a reason to change the code, not the model.
 - **The engine's words still cross the screen in places.** When nothing of Kit's line
   survives a second slip, or the miss was mechanics, the engine's own sentence commits as the turn
   (`engine_line_record`). When the engine decides an outcome (a hit, a find, a declared act's
-  result), Kit tells it; only the sentences her line leaves untold are still said in the engine's
-  voice (`untold_sentences`), before her closing roll call if she made one, and the turn records them
-  as `engine_said` so playtests count how often that floor speaks. Python also composes lines the player hears under Kit's name: knowledge
+  result), Kit tells it. Sentences her line leaves untold come back to her once (`UntoldResults`,
+  nothing committed, a declared act's dice kept as they fell); if she still leaves them out her lines
+  stand, nothing is said for her, and the turn records `kit_untold` (2026-12-13; before, the engine
+  said them and recorded `engine_said`). Python also composes lines the player hears under Kit's name: knowledge
   answers, prepared roll replies, initiative and "What is the roll for?" lines, table-talk handoffs,
-  the opening fallback, and the "What do you do?" it appends. Git shows this as the most refixed area
+  and the opening fallback (the "What do you do?" it used to append is now only a note to her, 2026-12-13). Git shows this as the most refixed area
   ("Look again, or speak to someone here", "You go through the way to ..."). Acts Kit rules on are recorded as acts, not speech.
   Each should become facts handed to Kit for her to say.
 - **Judgment written as code.** `kit_claims.wink_tier` decides by formula how loudly Kit may hint

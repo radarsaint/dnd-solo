@@ -6,6 +6,7 @@ bridge, kiln, shrine; sheets: rogue, warlock, wizard. Dice pinned."""
 import copy
 import unittest
 
+from kit_tells import complete_telling
 from runtime.kit_agent import KitChatBridge, PendingRuling, pending_ruling_result
 from runtime.state_context import HostSequenceError, InvalidChange
 from test_kit_agent import RecordingModel
@@ -32,7 +33,7 @@ def turn(arena, action, combat_acts=None, turn_id='s1'):
     if packet.get('stage') == 'pending_ruling':
         return packet, None
     speech = {'segments': [{'speaker': 'Narrator', 'text': 'You move.'}]}
-    return packet, bridge.complete(turn_id, {'decision': plan_for(packet, combat_acts), 'performance': speech})
+    return packet, complete_telling(bridge, turn_id, {'decision': plan_for(packet, combat_acts), 'performance': speech})
 
 
 class DeclarationWinsOverAPendingRuling(unittest.TestCase):

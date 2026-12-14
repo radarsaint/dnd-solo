@@ -11,6 +11,7 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 
+from kit_tells import complete_telling
 from runtime import kit_handoff, kit_reveal, kit_rooms
 from runtime.kit_agent import KitChatBridge, PendingRuling, WindowAnswer
 from runtime.state_context import InvalidChange
@@ -167,7 +168,7 @@ class RevealFixes(unittest.TestCase):
         plan['public_brief']['scope'] = 'call'
         speech = {'segments': [{'speaker': 'Narrator', 'text': 'You step into the hall, set your shoulder to '
                                                                'the grey carcass and heave it over.'}]}
-        result = bridge.complete('in', {'decision': plan, 'performance': speech})
+        result = complete_telling(bridge, 'in', {'decision': plan, 'performance': speech})
         self.assertEqual(room.state['triggers_fired'], ['carcass_disturbed'])
         self.assertEqual(room.state['area'], 'hall')
         self.assertTrue(result['spoken'].rstrip().endswith('Roll initiative.'))

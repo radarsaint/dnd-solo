@@ -7364,10 +7364,29 @@ def floor_before_call(spoken, floor, engine_line):
     return (f'{spoken}\n' if spoken else '') + f'Narrator: {floor}'
 
 
-def checked_record(body, plan, speech, performance_variant, source=None, degraded=False):
+class UntoldResults(InvalidChange):
+    """Her lines leave out a result the player needs (a number, an outcome the dice settled).
+    Never said for her (docs/rebuild/KIT_RULES_THE_TURN.md): it comes back once, as a strong
+    suggestion naming what is missing; after that her own lines stand and the gap is logged."""
+
+    def __init__(self, untold, played_out=False):
+        self.untold = list(untold)
+        if played_out:
+            text = ('Your moves played out. What happened: "%s" The player will most likely want to hear this in your own '
+                    'words, with the damage and totals; dice notation such as 2d6 is best left out. Send the turn again with the same decision and your telling of '
+                    'it; the dice stay as they fell.' % ' '.join(self.untold))
+        else:
+            text = ('The player has not heard this yet: "%s" You will most likely want to tell them in your '
+                    'own words, with the damage and totals (dice notation such as 2d6 is best left out), and send the turn again.' % ' '.join(self.untold))
+        super().__init__(text)
+
+
+def checked_record(body, plan, speech, performance_variant, source=None, degraded=False, untold_ok=False):
     """Validate a performance. Every variant faces the same checks; the record names
     which performer instructions ran so play reviews can tell the variants apart. A
-    degraded record says so and keeps the soft warnings it was accepted with."""
+    degraded record says so and keeps the soft warnings it was accepted with. Results she
+    left untold come back to her (UntoldResults); ``untold_ok`` (after her retry) commits her
+    lines as said and logs the gap."""
     check_variant(performance_variant)
     ask = plan.get('ask_player')
     # An ask_player turn resolves nothing: its public event is the question, not the result.
@@ -7413,13 +7432,12 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
     try:
         check_not_only_roll(spoken)
     except InvalidChange as exc:
-        # A bare roll echo is never the whole reply: the engine hands the floor back itself.
-        notes.append(str(exc))
-        spoken = f'{spoken}\nKit: What do you do?'
+        # A bare roll echo is never the whole reply; handing the floor back is hers to say.
+        notes.append(str(exc) + ' Ending on what the player does next ("What do you do?") usually helps.')
     if body.get('story_due') and not ask:
         # An undelivered primary hook is overdue: its NPC raises it now (runtime/kit_brief.py).
         advise(kit_brief.check_raised, body['story_due'], source, {'area': body['story_area']}, spoken)
-    engine_said = []  # one voice: what of the engine's outcome she left untold, said as the floor
+    untold = []  # results she left out: back to her once, never said for her
     if ask:
         advise(kit_agenda.check_ask_spoken, speech['segments'], ask)
     elif _engine_echo(body):
@@ -7432,13 +7450,7 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
         # line never follows Kit's closing remark (watchroom T6): it goes before her handoff.
         floor = untold_sentences(spoken, body['public_event'])
         if floor:
-            lines = without_engine_sentences(spoken, floor).split('\n')
-            handoff = 0
-            while handoff < len(lines) and lines[len(lines) - 1 - handoff].startswith('Kit: '):
-                handoff += 1
-            lines.insert(len(lines) - handoff, f"Narrator: {floor}")
-            spoken = '\n'.join(lines)
-            engine_said.append(floor)
+            untold.append(floor)
     elif body['kind'] == 'kit_ruling':
         # The engine decided nothing: its line ("How are you doing that...?") is a prompt for
         # Kit, not something the player hears over her (a purchased-book playtest: printed above
@@ -7447,26 +7459,27 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
     elif body['kind'] not in ('social', 'opening', 'feature_act'):
         floor = untold_sentences(spoken, body['public_event'])
         if floor:
-            rest = without_engine_sentences(spoken, floor)
-            spoken = f"Narrator: {floor}" + (f"\n{rest}" if rest else '')
-            engine_said.append(floor)
+            untold.append(floor)
     declared = body.get('declared')
     if declared and declared.get('public'):
         # Kit performed the attempt; the engine's outcome of her declared act follows it, and
         # a fight it starts ends the turn on the roll call ("Roll initiative.").
         floor = untold_sentences(spoken, declared['public'])
         if floor:
-            spoken = floor_before_call(without_engine_sentences(spoken, floor), floor, declared['public'])
-            engine_said.append(floor)
+            untold.append(floor)
         public_event = f"{public_event} {declared['public']}".strip()
+    if untold and not untold_ok:
+        # Results of what she declared this turn she has not seen yet: shown to her, kept as rolled.
+        raise UntoldResults(untold, played_out=bool(declared and declared.get('public')) or
+                            bool(body.get('combat_acts')) or bool(body.get('go')))
     record = {'player_input': body['action'], 'public_event': public_event,
               'trace': plan, 'spoken': spoken, 'performance_variant': performance_variant}
     asides = [{'text': segment['text'], 'reacts_to': segment.get('reacts_to') or 'none'}
               for segment in speech['segments'] if segment['speaker'] == 'Kit']
     if asides:
         record['kit_reacts_to'] = asides
-    if engine_said:
-        record['engine_said'] = engine_said
+    if untold:
+        record['untold'] = untold  # her retry still left these out: logged, never said for her
     if degraded and warnings:
         record.update(degraded=True, soft_warnings=warnings)
     if notes:
@@ -7576,8 +7589,12 @@ def engine_line_record(body, plan, performance_variant, rejected, rejections):
               'performance_variant': performance_variant,
               'engine_line': {'after_rejections': int(rejections), 'last_rejection': str(rejected)[:500],
                               'kinds': sorted(failure_kinds(rejected))}}
+    if body.get('combat_acts') and not ask:
+        # Her declared combat acts stand on the floor too: the commit checks their events, as in
+        # checked_record (without this the engine's line could not commit and the turn hung).
+        record['declared'] = {'combat_acts': {'entries': body['combat_acts'], 'events': len(body['events'])}}
     if declared:
-        record['declared'] = {'acts': declared['acts'], 'kind': declared['kind'],
+        record['declared'] = {**(record.get('declared') or {}), 'acts': declared['acts'], 'kind': declared['kind'],
                               **({'handoff': declared['handoff']} if declared.get('handoff') else {})}
     if body.get('go') and not ask:
         record['declared'] = {**(record.get('declared') or {}),
@@ -9067,12 +9084,22 @@ class KitChatBridge:
             record, consume_pending=True)
         return self._committed_result(turn_id, revision, body, record, variant)
 
-    def _declared(self, turn_id, body, plan):
+    def _declared(self, turn_id, body, plan, draft=False):
         """declare(), and for a declared act that needs a ruling or an Avrae roll, main's hold:
         the staged turn dropped, the input held (_held), nothing committed."""
+        key = encode({field: plan.get(field) for field in sorted(plan) if field in kit_acts.RULES})
+        kept = body.get('declared_kept') or {}
+        if kept.get('key') == key:
+            return kept['body']  # the same declaration: the same dice she was shown
         try:
-            return declare(self.runtime, self.adjudicator, body, plan)
+            declared = declare(self.runtime, self.adjudicator, body, plan)
+            if declared is not body and (declared.get('declared') or declared.get('combat_acts') or
+                                         declared.get('go')):
+                self.runtime.keep_declared(turn_id, key, declared)
+            return declared
         except PendingRuling as exc:
+            if draft:
+                raise  # a draft only reports it; the turn keeps waiting
             self.runtime.discard_pending_kit_turn(turn_id)
             shown = pending_ruling_result(exc)
             try:
@@ -9186,7 +9213,10 @@ class KitChatBridge:
         fix = getattr(exc, 'fix', None)
         if fix is not None and 'Fix:' not in message:
             message += ' Fix: ' + (json.dumps(fix, ensure_ascii=False) if not isinstance(fix, str) else fix)
-        if guidance.get('engine_line_next'):
+        if guidance.get('engine_line_next') and isinstance(exc, UntoldResults):
+            message += (' This comes back to you once: if your next telling still leaves it out, your lines stand '
+                        'as you wrote them and the gap is noted.')
+        elif guidance.get('engine_line_next'):
             message += ' ' + ENGINE_LINE_NOTE
         if guidance.get('abandon_instruction'):
             if self._is_opening(turn_id):
@@ -9207,6 +9237,13 @@ class KitChatBridge:
             raise
         except InvalidChange as exc:
             rejected = self._log_rejection(turn_id, exc, performance=True)
+            if isinstance(exc, UntoldResults) and self._performance_rejections(turn_id) >= 2:
+                # She was told once and still left it out: her lines stand; the gap is logged.
+                try:
+                    return checked_record(body, plan, speech, performance_variant, self.runtime.source(),
+                                          degraded=degraded, untold_ok=True)
+                except InvalidChange as again:
+                    exc, rejected = again, self._log_rejection(turn_id, again, performance=True)
             if engine_line_due(self._performance_rejections(turn_id), exc):
                 # One voice at the table: a DM who still can't say it clean says less. Her line
                 # stands without the sentences that give a secret away or act for the player.
@@ -9219,6 +9256,8 @@ class KitChatBridge:
                 # still the floor. A known gap in this family (docs/PROJECT_UNDERSTANDING.md).
                 self.runtime.record_kit_timing(turn_id, engine_line=True)
                 return engine_line_record(body, plan, performance_variant, exc, self._rejections(turn_id))
+            if isinstance(exc, UntoldResults):
+                rejected.untold = exc.untold  # what she has not told yet, for a host that reads it
             raise rejected from exc
 
     def _answered(self, turn_id, path, result, **extra):
@@ -9243,7 +9282,7 @@ class KitChatBridge:
             # One voice at the table: whose words reached the player on this turn.
             fields['voice'] = ('engine_line' if record.get('engine_line') else
                                'said_less' if record.get('cut') else
-                               'engine_said' if record.get('engine_said') else 'kit')
+                               'kit_untold' if record.get('untold') else 'kit')
         if 'prepared_at' in timing:
             # Includes host model time between stages; excludes anything before prepare.
             fields['prepare_to_commit_s'] = round(now - timing['prepared_at'], 3)
@@ -9325,6 +9364,10 @@ class KitChatBridge:
             looked = self._look_up(turn_id, output)
             if looked is not None:
                 return looked
+            if isinstance(output, dict) and output.get('draft'):
+                checked = self._draft(turn_id, {key: value for key, value in output.items() if key != 'draft'})
+                self._attempt(turn_id, output, host_stamps, clock, 'draft_checked')
+                return checked
             with self._question_allowance(turn_id):
                 result = self._complete(turn_id, output, degraded)
         except ReadAhead as exc:
@@ -9344,6 +9387,85 @@ class KitChatBridge:
         if manifest_note:
             result['notes'] = list(result.get('notes') or []) + [manifest_note]
         return result
+
+    def _draft(self, turn_id, output):
+        """Kit checks a draft before it counts (her toolset, T1; docs/rebuild/KIT_RULES_THE_TURN.md).
+        Every check a real send faces runs; nothing commits, nothing is counted against her, and her
+        turn keeps waiting. Declared acts resolve once and their dice are kept, so she sees what her
+        moves played out into before she tells it."""
+        require(isinstance(output, dict) and set(output) == {'decision', 'performance'},
+                'A draft is checked like a turn: send {"draft": true, "decision": ..., "performance": ...}.')
+        pending = self.runtime.pending_kit_turn(turn_id)
+        body, plan = pending['body'], output['decision']
+        require(not body.get('window_stage') and body.get('host_mode') == 'one_pass',
+                'A draft can be checked on an ordinary turn of yours; this one is answering a reaction '
+                'window, so send it as it is.')
+        notes = []
+
+        def note(exc):
+            text = _full_stop(exc)
+            if text not in notes:
+                notes.append(text)
+
+        revision, state = self.runtime.load()
+        if revision != pending['revision']:
+            raise StaleTurn(f"Expected revision {pending['revision']}; current is {revision}")
+        if mains_if_undeclared(body, plan) is not None:
+            notes.append('Sent as it is, this turn would go back to the engine: the player\'s move was offered to '
+                         'you as combat_acts and this draft declares none.')
+            return self._draft_result(turn_id, notes, None)
+        performance = output['performance']
+        try:
+            performance = _validate_sourced_performance(self.runtime, body, plan, performance)
+        except InvalidChange as exc:
+            note(exc)
+        fixed = pending['plan']
+        if fixed is not None and same_decision(fixed, plan):
+            plan = fixed
+        elif fixed is not None:
+            plan = corrected_decision(fixed, plan)
+        if fixed is None or encode(fixed) != encode(plan):
+            try:
+                check_decision(self.runtime, plan, kit_memory(self.runtime, state, body['action'], body['use_memory']),
+                               body, performance=performance)
+            except InvalidChange as exc:
+                note(exc)
+                return self._draft_result(turn_id, notes, None)
+        try:
+            body = self._declared(turn_id, body, plan, draft=True)
+        except PendingRuling as exc:
+            notes.append('Sent as it is, a move in this draft would not resolve yet: %s' % _full_stop(exc))
+            return self._draft_result(turn_id, notes, None)
+        except InvalidChange as exc:
+            note(exc)
+            return self._draft_result(turn_id, notes, None)
+        unread = read_ahead_needed(self.runtime, revision, body.get('events') or [])
+        if unread:
+            notes.append('This turn moves the player somewhere you have not read yet (%s); sent for real, you '
+                         'would be shown it first.' % ', '.join(unread))
+        variant = body.get('performance_variant', 'current')
+        record = None
+        try:
+            record = checked_record(body, plan, performance, variant, self.runtime.source())
+        except UntoldResults as exc:
+            notes.append(str(exc).replace('Send the turn again', 'Send the turn').replace(
+                'and send the turn again', 'and send it'))
+        except InvalidChange as exc:
+            note(exc)
+        return self._draft_result(turn_id, notes, record)
+
+    def _draft_result(self, turn_id, notes, record):
+        self.runtime.record_kit_timing(turn_id, drafts=(self.runtime.kit_timing(turn_id) or {}).get('drafts', 0) + 1)
+        told = {'clean': not notes, 'notes': list(notes)}
+        if record is not None and not notes:
+            told['the_player_would_hear'] = record.get('spoken') or ''
+            told['notes'] = list(record.get('notes') or [])
+        return {'stage': 'draft_checked', 'committed': False, 'turn_id': turn_id, 'for_kit_only': told,
+                'next_step': ('Nothing is committed and nothing counted against you. '
+                              + ('It would go through as it is; send it without draft when you are ready.'
+                                 if not notes else
+                                 'These would come back if you sent it now; change what you want and send '
+                                 'again (with draft to check once more, or without it to play the turn).'))}
 
     def _look_up(self, turn_id, output):
         """Kit asked what a hidden thing on her card is (decision.look_up, Brendon 2026-12-13): a DM
@@ -10335,6 +10457,8 @@ def _main():
                     rejected['next_step'] = 'prepare_again'
                 if isinstance(exc, PerformanceRejected):
                     rejected.update(exc.guidance)
+                if getattr(exc, 'untold', None):
+                    rejected['untold'] = list(exc.untold)  # what she has not told the player yet
                 fix = getattr(exc, 'fix', None)
                 if fix is not None:
                     rejected['fix'] = fix

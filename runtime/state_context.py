@@ -655,6 +655,19 @@ class Runtime:
         return self._file_paths({'revision': row[0], 'body': json.loads(row[1]),
                 'plan': json.loads(row[2]) if row[2] is not None else None})
 
+    def keep_declared(self, turn_id, key, declared_body):
+        """Keep how her declared acts resolved for a waiting turn, so a resend with the same
+        declaration reuses the same dice (she tells results she has seen; they never re-roll)."""
+        row = self.db.execute('SELECT body FROM kit_pending WHERE turn_id=?', (turn_id,)).fetchone()
+        require(row is not None, 'No matching pending Kit turn')
+        body = json.loads(row[0])
+        body['declared_kept'] = {'key': key, 'body': {k: v for k, v in declared_body.items()
+                                                       if k != 'declared_kept'}}
+        serialized = encode(body)
+        require(len(serialized.encode()) <= PENDING_TURN_MAX_BYTES * 2, 'Pending turn exceeds size limit')
+        with self.db:
+            self.db.execute('UPDATE kit_pending SET body=? WHERE turn_id=?', (serialized, turn_id))
+
     def save_kit_packet(self, turn_id, packet):
         """Keep the full packet just issued for a pending turn, replacing an earlier one."""
         with self.db:

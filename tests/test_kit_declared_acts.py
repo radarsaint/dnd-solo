@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from kit_tells import complete_telling
 from runtime import kit_acts, kit_claims, kit_combat, kit_rolls, kit_rooms, kit_triggers
 from runtime.kit_agent import ONE_PASS_SCHEMA, KitChatBridge, PendingRuling, RoomAdjudicator, start_session
 from runtime.state_context import InvalidChange, Runtime
@@ -264,7 +265,7 @@ class BridgeTests(unittest.TestCase):
             plan['handles'] = handles
         speech = {'segments': [{'speaker': 'Narrator', 'text': 'You kneel by the grey claw and work your fingers '
                                                                'under the stiff talons.'}]}
-        return packet, bridge, bridge.complete(turn_id, {'decision': plan, 'performance': speech})
+        return packet, bridge, complete_telling(bridge, turn_id, {'decision': plan, 'performance': speech})
 
     def test_a_declared_pry_commits_the_ambush_after_kits_line_and_logs_the_handoff(self):
         room = Room(self)

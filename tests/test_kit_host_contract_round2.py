@@ -128,7 +128,17 @@ class NormalHostPath(unittest.TestCase):
         plan['public_brief'].update(reply_to=reply_to, scope=scope)
         path = self.dir / 'decision.json'
         path.write_text(json.dumps({'decision': plan, 'performance': {'segments': segments}}))
-        return call('complete', '--db', self.db, '--turn-id', packet['turn_id'], '--input-file', path)
+        done = subprocess.run([sys.executable, '-m', 'runtime.kit_agent', 'complete', '--db', str(self.db),
+                               '--turn-id', packet['turn_id'], '--input-file', str(path)],
+                              cwd=ROOT, capture_output=True, text=True, timeout=18)
+        if done.returncode:
+            # Her moves played out into results she had not told: she tells them and sends again.
+            untold = json.loads(done.stderr.strip().splitlines()[-1]).get('untold')
+            self.assertTrue(untold, done.stderr)
+            told = list(segments[:-1]) + [{'speaker': 'Narrator', 'text': ' '.join(untold)}] + list(segments[-1:])
+            path.write_text(json.dumps({'decision': plan, 'performance': {'segments': told}}))
+            return call('complete', '--db', self.db, '--turn-id', packet['turn_id'], '--input-file', path)
+        return json.loads(done.stdout)
 
     def comes_to_kit(self, packet):
         """The turn is Kit's: nothing spoken by Python, nothing committed before she answers."""
