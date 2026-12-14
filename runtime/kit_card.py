@@ -49,34 +49,86 @@ def _sentences_with_numbers(text):
     return [part.strip() for part in _SENTENCE.split(str(text or '')) if _NUMBER.search(part)]
 
 
-def where_things_stand(state):
-    """His HP, slots and conditions, as he'd read them off his sheet. None without a sheet."""
+def _sheet_now(state):
+    """His sheet as it stands now, read once for every reader (her card, the player's sheet
+    line): name, HP, whether he is down, slots and uses left, conditions. None without a sheet."""
     from . import kit_judgment, kit_reactions
     sheet = state.get('player_sheet') or {}
     if not sheet:
         return None
-    name = (state.get('player_character') or {}).get('name') or sheet.get('name') or 'The PC'
-    parts = []
+    now = {'name': (state.get('player_character') or {}).get('name') or sheet.get('name') or 'The PC',
+           'hp': None, 'life': None, 'saves': None, 'slots': [], 'uses': [],
+           'conditions': [str(c) for c in state.get('pc_conditions') or ()]}
     current = kit_judgment._current_hp(state, sheet)
     if type(sheet.get('hp')) is int and current is not None:
-        parts.append('HP %d/%d' % (current, sheet['hp']))
+        now['hp'] = (current, sheet['hp'])
     combat = state.get('combat') or {}
     if combat.get('pc_dead'):
-        parts.append('dead')
+        now['life'] = 'dead'
     elif combat.get('pc_down'):
+        now['life'] = 'stable' if combat.get('pc_stable') else 'dying'
         saves = combat.get('death_saves') or {}
-        parts.append('down, death saves %s successes, %s failures' % (saves.get('successes', 0), saves.get('failures', 0))
-                     if not combat.get('pc_stable') else 'down, stable')
+        now['saves'] = (saves.get('successes', 0), saves.get('failures', 0))
     try:
         resources = kit_reactions.current(state)
     except Exception:  # noqa: BLE001 - a sheet view must never cost the turn
         resources = None
-    if resources and (resources.get('slots') or resources.get('uses')):
-        parts.append(kit_reactions.ready(resources).rstrip('.').replace('Left: ', 'left: '))
-    conditions = [str(c) for c in state.get('pc_conditions') or ()]
-    if conditions:
-        parts.append('conditions: ' + ', '.join(conditions))
-    return '%s: %s.' % (name, '; '.join(parts)) if parts else None
+    if resources:
+        now['slots'], now['uses'] = kit_reactions.left(resources)
+    return now
+
+
+def where_things_stand(state):
+    """His HP, slots and conditions, as he'd read them off his sheet. None without a sheet."""
+    now = _sheet_now(state)
+    if now is None:
+        return None
+    parts = []
+    if now['hp']:
+        parts.append('HP %d/%d' % now['hp'])
+    if now['life'] == 'dead':
+        parts.append('dead')
+    elif now['life'] == 'stable':
+        parts.append('down, stable')
+    elif now['life'] == 'dying':
+        parts.append('down, death saves %s successes, %s failures' % now['saves'])
+    if now['slots'] or now['uses']:
+        parts.append('left: ' + ', '.join(['L%d %d/%d' % slot for slot in now['slots']] +
+                                          ['%s %d/%d' % use for use in now['uses']]))
+    if now['conditions']:
+        parts.append('conditions: ' + ', '.join(now['conditions']))
+    return '%s: %s.' % (now['name'], '; '.join(parts)) if parts else None
+
+
+def _ordinal(n):
+    return '%d%s' % (n, 'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th'))
+
+
+def _count(n, word):
+    return '%d %s' % (n, word if n == 1 else word + ('es' if word.endswith('s') else 's'))
+
+
+def sheet_line(state):
+    """The player's own sheet, one glance long, shown BESIDE Kit's words after a turn (never
+    inside them): 'Nik: HP 14/20 · spell slots left: 1st 2/4, 2nd 3/3 · second wind 1/1 · prone'.
+    None without a sheet."""
+    now = _sheet_now(state)
+    if now is None:
+        return None
+    parts = ['HP %d/%d' % now['hp']] if now['hp'] else []
+    if now['life'] == 'dead':
+        parts.append('dead')
+    elif now['life'] == 'stable':
+        parts.append('down and stable')
+    elif now['life'] == 'dying':
+        parts.append('down, death saves: %s, %s' % (_count(now['saves'][0], 'success'),
+                                                    _count(now['saves'][1], 'failure')))
+    if now['slots']:
+        parts.append('spell slots left: ' + ', '.join('%s %d/%d' % (_ordinal(level), left, most)
+                                                      for level, left, most in now['slots']))
+    parts += ['%s %d/%d' % use for use in now['uses']]
+    parts += now['conditions']
+    return '%s: %s' % (now['name'], ' · '.join(parts)) if parts else None
 
 
 def _noun(source, key):

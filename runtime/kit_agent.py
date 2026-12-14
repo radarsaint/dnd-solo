@@ -9386,6 +9386,7 @@ class KitChatBridge:
         if not result.get('already_committed'):
             self._attempt(turn_id, output, host_stamps, clock, 'engine_line' if result.get('engine_line') else 'committed')
             result['timing'] = self.runtime.kit_timing(turn_id)
+        self._with_sheet(result)
         if manifest_note:
             result['notes'] = list(result.get('notes') or []) + [manifest_note]
         return result
@@ -9468,6 +9469,17 @@ class KitChatBridge:
                                  if not notes else
                                  'These would come back if you sent it now; change what you want and send '
                                  'again (with draft to check once more, or without it to play the turn).'))}
+    def _with_sheet(self, result):
+        """The player's sheet beside Kit's words (docs/rebuild/KIT_RULES_THE_TURN.md, her toolset
+        row 6): HP, slots and conditions as they stand once the turn commits, for the host to show
+        next to spoken. Never inside spoken; only when the player has a sheet."""
+        from . import kit_card
+        try:
+            line = kit_card.sheet_line(self.runtime.load()[1])
+        except Exception:  # noqa: BLE001 - the sheet line must never cost a committed turn
+            line = None
+        if line:
+            result['sheet'] = line
 
     def _look_up(self, turn_id, output):
         """Kit asked what a hidden thing on her card is (decision.look_up, Brendon 2026-12-13): a DM
