@@ -7979,11 +7979,11 @@ def first_try_lines(runtime, body, planning_input):
     # yet, and how a good DM plays this move, read before she rules.
     try:
         from . import kit_card
-        revision, _ = runtime.load()
+        revision, saved = runtime.load()
         after = runtime.preview_state(revision, list(body.get('events') or []))
         spine = turn_spine(body.get('action'), after) or {}
         lines += kit_card.lines(runtime.source(), after, body, planning_input,
-                                (spine.get('player_move') or {}).get('kind'))
+                                (spine.get('player_move') or {}).get('kind'), notebook_state=saved)
     except (InvalidChange, KeyError, TypeError, ValueError):
         pass  # the card informs; a turn never fails for want of it
     return lines

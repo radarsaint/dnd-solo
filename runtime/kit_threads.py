@@ -22,9 +22,9 @@ OPEN_THREADS_SCHEMA = {
     },
 }
 
-RULE = ('Hints and hooks you planted and have not paid off. Pay each off (open_threads.pay, the turn it '
-        'lands) or clean it up (open_threads.drop) before the scene ends; when due is true the scene is '
-        'ending: pay off or clean up now. Record any new hint you plant this turn in open_threads.plant.')
+RULE = ('A promise you make in the scene or a lead you give the player is worth recording as an open '
+        'thread so you can find it in your notebook. If the scene is ending, this is usually a good time '
+        'to pay off or clean up any thread that is ready to close.')
 
 
 def check(threads, state):
