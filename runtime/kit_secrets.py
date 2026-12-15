@@ -235,6 +235,30 @@ def apply(source, state, event, require):
             state['known_exits'].append(way)
 
 
+def facts_revealed(source, state, items):
+    """The fact ids her declared reveals uncover this turn, for those that would pass the gate on
+    ``state``. A reveal that would not pass adds nothing here; turn_events refuses it later."""
+    out = []
+    claims = source.get('claims') or {}
+    for item in items or ():
+        try:
+            if not isinstance(item, dict) or not reveal_events(source, state, item.get('secret'), item.get('how'),
+                                                               '', by=item.get('by'), why=item.get('why')):
+                continue
+        except (ValueError, KeyError, TypeError):
+            continue
+        fact = (claims.get(item['secret']) or {}).get('fact')
+        if fact:
+            out.append(fact)
+    return out
+
+
+def fact_owners(source):
+    """{fact id: secret id} for the facts a secret uncovers."""
+    return {claim['fact']: key for key, claim in (source.get('claims') or {}).items()
+            if isinstance(claim, dict) and claim.get('fact') and key in table(source)}
+
+
 def check_form(items):
     """The shape of decision.reveals and record's secrets, without the gate (the gate is checked
     against the state after the turn's own events). Raises ValueError."""

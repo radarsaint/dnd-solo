@@ -169,6 +169,43 @@ class Judged(Variant):
         self.assertEqual(self.reveals(), [])
 
 
+class SheSaysWhatSheReveals(Variant):
+    """Book A table test (2026-12-15): the player passed her roll, she ruled it found the thing and
+    told it, and the hidden-fact check refused her words in the very turn that revealed them."""
+
+    FACT = 'A rusted iron ring lies set flush among the boards, oiled bright at the hinge.'
+
+    def find(self):
+        # Wording no one can see yet, so the hidden-fact guard holds it word for word.
+        path = self.rooms['3']
+        room = json.loads(path.read_text(encoding='utf-8'))
+        room['facts'][room['claims'][TRAPDOOR]['fact']]['text'] = self.FACT
+        path.write_text(json.dumps(room), encoding='utf-8')
+        bridge = self.bridge('3')
+        fact = self.FACT
+        # A line the engine reads as no search: whether it is found is hers to rule.
+        return bridge, bridge.prepare('I stand still and listen to the room.', one_pass=True), fact
+
+    def test_her_reveal_lets_her_say_it_in_the_same_turn(self):
+        bridge, packet, fact = self.find()
+        why = 'He stood still long enough to hear the water under the boards.'
+        result = bridge.complete(packet['turn_id'], {
+            'decision': {'reveals': [{'secret': TRAPDOOR, 'how': 'judged', 'why': why}]},
+            'performance': {'segments': [{'speaker': 'Narrator', 'text': fact}]}})
+        self.assertIn(fact, result['spoken'])
+        self.assertEqual([e['cause'] for e in self.reveals()], ['judged'])
+
+    def test_without_it_the_refusal_names_the_secret_and_the_way(self):
+        bridge, packet, fact = self.find()
+        with self.assertRaises(InvalidChange) as caught:
+            bridge.complete(packet['turn_id'], {'decision': {}, 'performance': {
+                'segments': [{'speaker': 'Narrator', 'text': fact}]}})
+        said = str(caught.exception)
+        self.assertIn('the secret "%s"' % TRAPDOOR, said)
+        self.assertIn('reveals', said)
+        self.assertIn('roll_call.secret', said)
+
+
 class RecordTakesSecrets(Variant):
     def record(self, beat):
         from runtime.kit_agent import record_hand_beat

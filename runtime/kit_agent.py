@@ -6737,6 +6737,13 @@ def _declare_existing(runtime, adjudicator, body, plan):
         body = {**body, 'told_facts': [claims[key]['fact'] for key in told if claims[key].get('fact')]}
     revision, _ = runtime.load()
     after = runtime.preview_state(revision, body['events'])
+    if plan.get('reveals') and runtime.source().get('_module_map'):
+        # Her own reveal this turn: what it uncovers is hers to say in the same telling
+        # (Book A table test: a passed roll's find was refused as hidden in its own turn).
+        from . import kit_secrets
+        revealed = kit_secrets.facts_revealed(runtime.source(), after, plan['reveals'])
+        if revealed:
+            body = {**body, 'told_facts': list(body.get('told_facts') or ()) + revealed}
     sealed = {} if (acts or {}).get('handles') else sealed_terms(runtime.source(), after)
     arrival = arrival_preview(runtime, revision, body['events'])
     if arrival:
@@ -6820,6 +6827,7 @@ def _declare_existing(runtime, adjudicator, body, plan):
 
 def declare(runtime, adjudicator, body, plan):
     body = _declare_existing(runtime, adjudicator, body, plan)
+    body = _hidden_fact_secrets(runtime, body)
     result = kit_world_response.apply(runtime, adjudicator, body, plan)
     if result is not body:
         revision, _ = runtime.load()
@@ -7195,6 +7203,28 @@ def check_threshold_contents(spoken, words):
                                 'and what the PC already perceives.')
 
 
+def _hidden_fact_secrets(runtime, body):
+    """{run: secret id} for the hidden-fact runs that belong to a secret, so a refusal can name it."""
+    source = runtime.source()
+    runs = body.get('hidden_facts')
+    if not runs or not source or not source.get('_module_map'):
+        return body
+    from . import kit_secrets
+    owners = kit_secrets.fact_owners(source)
+    if not owners:
+        return body
+    facts = source.get('facts') or {}
+    out = {}
+    for fact_id, secret in owners.items():
+        fact = facts.get(fact_id) or {}
+        words = _word_list(fact.get('text'))
+        for i in range(len(words) - 2):
+            run = ' '.join(words[i:i + 3])
+            if run in runs:
+                out.setdefault(run, secret)
+    return {**body, 'hidden_fact_secrets': out} if out else body
+
+
 def hidden_fact_words(source, state, body=None):
     """The three-content-word runs of every fact here still hidden once
     this turn lands: its text and its magic object's description. Runs the player can see
@@ -7247,16 +7277,22 @@ def speakable_texts(source, state):
     return [t for t in texts if t]
 
 
-def check_hidden_facts(spoken, runs):
+def check_hidden_facts(spoken, runs, owners=None):
     """HARD (secrecy, pr150d T15): no performance describes a fact still hidden after this
-    turn. A found thing comes out through the engine (a passed check, declared handles),
-    which marks it revealed, so state and story agree."""
+    turn. A found thing comes out through the engine (a passed check, declared handles, her
+    reveal), which marks it revealed, so state and story agree. When the fact belongs to a
+    secret, the refusal names it and how to reveal it (Book A table test)."""
     text = ' '.join(_word_list(spoken))
     for run in runs or ():
         if run in text:
+            secret = (owners or {}).get(run)
+            how = (f' This is the secret "{secret}". If the player earned it this turn (a passed roll, a careful '
+                   f'search, something the fiction gives him), say so in your decision: reveals [{{"secret": '
+                   f'"{secret}", "how": "judged", "why": "<what earned it>"}}]; or let a roll find it with '
+                   f'roll_call.secret "{secret}".') if secret else ''
             raise InvalidChange(f'The performance describes something still hidden (not found yet; your words: "{run}"). Only what '
-                                'the player can perceive: if the PC finds it, it comes out through a passed check '
-                                "or declared handles, and the engine marks it found.")
+                                'the player can perceive: if the PC finds it, it comes out through a passed check, '
+                                'declared handles or your reveal, and the engine marks it found.' + how)
 
 
 def check_hidden_actors(spoken, words):
@@ -7429,7 +7465,7 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
             if str(exc) not in notes:
                 notes.append(str(exc))
     kinded(check_hidden_actors, spoken, body.get('hidden_actors'))
-    kinded(check_hidden_facts, spoken, body.get('hidden_facts'))
+    kinded(check_hidden_facts, spoken, body.get('hidden_facts'), body.get('hidden_fact_secrets'))
     kinded(check_threshold_contents, ' '.join(seg.get('text') or '' for seg in speech.get('segments') or ()),
            body.get('threshold_hidden'))
     kinded(check_sealed, spoken, body.get('sealed'))
