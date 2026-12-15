@@ -8024,6 +8024,9 @@ def first_try_lines(runtime, body, planning_input):
         spine = turn_spine(body.get('action'), after) or {}
         lines += kit_card.lines(runtime.source(), after, body, planning_input,
                                 (spine.get('player_move') or {}).get('kind'), notebook_state=saved)
+        knowing = kit_card.knowledge_line(body.get('knowledge_read'))
+        if knowing:
+            lines.append(knowing)
         lines.append(kit_card.YOUR_TOOLS)
         said = kit_card.player_words(body)
         if said:
@@ -8276,13 +8279,12 @@ class KitChatBridge:
         knowledge_ask = bool(
             action and rolled is None and not in_character and (kit_skim._LOOKUP.search(str(action))
                                              or kit_perform.is_knowledge_question(action)))
+        knowledge_read = None
         if knowledge_ask:
-            # No hop matched. Do not stall. A local baseline is table talk
-            # for the host to answer. A question beyond the baseline calls
-            # one knowledge check, with no DC shown.
-            asked = self._knowledge_lookup_ask(action)
-            if asked is not None:
-                return self._answered(turn_id, 'knowledge_ask', asked)
+            # The player asked the DM what their character knows. Kit answers or calls the roll
+            # herself (roll_call); the engine only reads whether it goes beyond their background
+            # and never calls the roll in her place (Brendon, 2026-12-14: tools, not rules).
+            knowledge_read = self._knowledge_read(action)
             table_talk = True
         elif action and rolled is None and not opening and not in_character and \
                 kit_moves.classify(str(action)) == 'ask_dm':
@@ -8311,7 +8313,9 @@ class KitChatBridge:
                 revision, body, planning_input = prepare_turn(
                     self.runtime, self.adjudicator, action, use_memory, one_pass=one_pass, resolution=ruled)
         if knowledge_answer:
-            body['knowledge_answer'] = knowledge_answer  # the engine line's answer if narration fails
+            body['knowledge_answer'] = knowledge_answer  # what their background covers, for her
+        if knowledge_read:
+            body['knowledge_read'] = knowledge_read
         return self._answered(turn_id, 'kit', self._with_book_ruling(
             self._stage(turn_id, revision, body, planning_input, one_pass, performance_variant, started, clock,
                         stamps),
@@ -8604,8 +8608,20 @@ class KitChatBridge:
         except Exception:
             return None
 
+    def _knowledge_read(self, action):
+        """The engine's read of a knowledge question, for Kit's card: {'beyond': bool, 'skill'}."""
+        from . import kit_perform
+        try:
+            decision = (kit_perform.host_facts_for(self.runtime, action, kind='lookup') or {}).get('knowledge') or {}
+        except Exception:  # noqa: BLE001 - the read informs her; a turn never fails for want of it
+            return None
+        if decision.get('mode') == 'check' and decision.get('skill'):
+            return {'beyond': True, 'skill': decision['skill']}
+        return {'beyond': False, 'skill': decision.get('skill')} if decision else None
+
     def _knowledge_lookup_ask(self, action):
-        """Call one knowledge check when the question goes beyond the baseline."""
+        """Call one knowledge check when the question goes beyond the baseline (no longer used by
+        prepare: Kit calls it herself; kept for direct callers)."""
         from . import kit_perform, pc_sheet
         try:
             facts = kit_perform.host_facts_for(self.runtime, action, kind='lookup')

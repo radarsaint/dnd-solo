@@ -257,6 +257,21 @@ def look_up(source, state, handles):
     return told
 
 
+def knowledge_line(read):
+    """Her card's line when the player asks what their character knows, or None."""
+    if not read:
+        return None
+    skill = str(read.get('skill') or 'a knowledge').replace('_', ' ').title()
+    if read.get('beyond'):
+        return ('The player asked what their character knows, and this most likely goes beyond what their '
+                f'background would teach them. A {skill} check is the book\'s suggestion: calling it '
+                '(roll_call; the DC stays with you) or answering from what they would already know is yours. '
+                'host_facts has what fits the place and what must not be named yet.')
+    return ('The player asked what their character knows, and their background most likely covers it: '
+            'answering in a sentence or two from host_facts, with no roll, usually plays best, and a roll '
+            'is still yours to call if you judge otherwise.')
+
+
 def player_words(body):
     """The top of the card: what the player said, exactly, and that asking them is always open."""
     said = ' '.join(str(body.get('action') or '').split())

@@ -6,6 +6,8 @@ a knowledge question, the host called History itself, and 'I rolled a 12.' came 
 """
 import unittest
 
+from kit_tells import kit_calls_the_roll
+
 from runtime import kit_agent, kit_perform, kit_skills
 from runtime.state_context import InvalidChange
 from test_kit_agent import RecordingModel
@@ -43,8 +45,8 @@ class RolledKnowledgeCheck(unittest.TestCase):
         for total, tier in ((4, 'low'), (12, 'middle'), (18, 'high')):
             with self.subTest(total=total):
                 _db, _runtime, bridge = self._bridge(local=False)
-                called = bridge.prepare(QUESTION, one_pass=True)
-                self.assertEqual(called.get('stage'), 'called_roll', called)
+                asked = bridge.prepare(QUESTION, one_pass=True)
+                called = kit_calls_the_roll(bridge, asked)  # her call, from her card's suggestion
                 self.assertIn('Roll History.', called.get('spoken') or '')
                 rolled = bridge.prepare('I rolled a %d.' % total, one_pass=True)
                 self.assertEqual(rolled.get('stage'), 'one_pass', rolled)

@@ -29,8 +29,11 @@ QUESTION = 'Roll History. What do I know about bandits on this road?'
 from kit_tells import in_her_words
 
 
-def cli_complete(db, prepared, reply_to, text, move='ruling'):
+def cli_complete(db, prepared, reply_to, text, move='ruling', roll_call=None):
     plan = RecordingModel().plan(prepared['input']['private'])
+    if roll_call:
+        plan['roll_call'] = {'skill': roll_call, 'mode': 'normal', 'target': 'none',
+                             'cause': {'kind': 'position', 'ref': 'none', 'roots': []}}
     plan.update(move=move, focus_actor='none', table_presence='brief')
     plan['improv_read'].update(actor_ref='none', actor_basis='none')
     plan['public_brief'].update(reply_to=reply_to, scope='call')
@@ -78,8 +81,11 @@ class RollAnswersThroughTheHostCli(Scene):
         done = cli_complete(db, asked, 'stay hidden if I use my bonus action',
                             'While they look for you, you stay hidden until you attack. What do you do?')
         self.assertIn('spoken', done, done)
-        called = prepare(QUESTION)
-        self.assertEqual(called['stage'], 'called_roll', called)
+        asked = prepare(QUESTION)
+        # The engine suggests; Kit calls the roll in her own line (2026-12-14: tools, not rules).
+        self.assertEqual(asked['stage'], 'one_pass', asked)
+        self.assertTrue(any('A History check is the book' in line for line in asked['first_try']), asked['first_try'])
+        called = cli_complete(db, asked, 'what do I know', 'Roll History.', roll_call='history')
         self.assertIn('Roll History.', called['spoken'])
         answered = prepare('12')
         self.assertEqual(answered['check_outcome']['skill'], 'history', answered)

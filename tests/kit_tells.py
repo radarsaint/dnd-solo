@@ -31,3 +31,27 @@ def in_her_words(untold):
     and never deciding what the player character thinks or feels (the engine's own line may)."""
     told = re.sub(r'\b\d*d\d+(?:\s*[+-]\s*\d+)?\s*', 'extra ', untold)
     return re.sub(r'\bYou (think|feel|decide) back on\b', 'Back come', told)
+
+
+def kit_calls_the_roll(bridge, prepared, skill=None):
+    """Kit's turn on a knowledge question beyond the character's background: she calls the roll
+    herself (roll_call) in her own line. The engine no longer calls it for her (2026-12-14)."""
+    from test_kit_agent import RecordingModel
+    read = None
+    for line in prepared.get('first_try') or ():
+        found = re.search(r'A ([A-Z][a-z]+(?: [A-Z][a-z]+)?) check is the book', line)
+        if found:
+            read = found.group(1)
+    skill = skill or (read or '').casefold().replace(' ', '_')
+    assert skill, 'her card names no knowledge check: %r' % (prepared.get('first_try'),)
+    plan = RecordingModel().plan(prepared['input']['private'])
+    plan.update(move='ruling', focus_actor='none', table_presence='present', turn_mode='meta')
+    plan['improv_read'].update(actor_ref='none', actor_basis='none')
+    action = str((prepared['input'].get('private') or {}).get('player_action') or '')
+    plan['public_brief'].update(reply_to=' '.join(action.split()[:6]) or 'none', scope='call')
+    plan['roll_call'] = {'skill': skill, 'mode': 'normal', 'target': 'none',
+                         'cause': {'kind': 'position', 'ref': 'none', 'roots': []}}
+    said = 'Roll %s.' % skill.replace('_', ' ').title()
+    output = {'decision': plan, 'performance': {'segments': [
+        {'speaker': 'Kit', 'text': said, 'reacts_to': plan['public_brief']['reply_to']}]}}
+    return complete_telling(bridge, prepared['turn_id'], output)
