@@ -219,6 +219,8 @@ def rejection_notice(recent, session_hash):
 # a reason. The degraded and abandon paragraphs also match when an older record cut them short.
 _BOILERPLATE = re.compile(r'\s*(?:No turn was committed\.|Resubmit[^.]*\.|Revise[^.]*and resubmit\.|'
                           r'Degraded mode is available for this turn\..*?(?:still checked\.|$)|'
+                          r'If this turn keeps coming back to you, there is a simpler way to send it\..*?'
+                          r'(?:still checked\.|$)|'
                           r'This turn keeps failing\..*?(?:simpler decision\.|$))\s*', re.S)
 
 

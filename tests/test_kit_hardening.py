@@ -357,7 +357,7 @@ class RetryCapTests(BridgeCase):
             with self.assertRaises(kit_agent.PerformanceRejected) as caught:
                 self.bridge.finish('stuck', RULES_MISS)  # a mechanics miss (style is only a note)
         self.assertTrue(caught.exception.guidance['degraded_available'])
-        self.assertIn('Degraded mode is available', str(caught.exception))
+        self.assertIn('there is a simpler way to send it', str(caught.exception))
         result = self.bridge.finish('stuck', NIK_REPLY, degraded=True)
         self.assertTrue(result['degraded'])
         self.assertIn('Exchange scope', result['soft_warnings'][0])

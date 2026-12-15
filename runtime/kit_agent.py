@@ -3888,12 +3888,13 @@ HOST_RETRY_NOTE = (
     'resubmitting an already committed turn returns the committed result.')
 
 DEGRADED_INSTRUCTION = (
-    'Degraded mode is available for this turn. Resubmit the same decision with a plain, short '
-    'performance and degraded=true (CLI --degraded): one Narrator sentence of visible action, then '
-    'the focus actor answering reply_to in two or three sentences in their own card voice, ending '
-    'on a real choice for the player, and any raise_now speaker raises it. Style floors become '
-    'warnings saved with the turn; secrecy, '
-    'player agency, NPC table talk, presence, and the chosen move are still checked.')
+    'If this turn keeps coming back to you, there is a simpler way to send it. Send the same decision '
+    'again with "degraded": true (the command line takes --degraded) and a short, plain performance: '
+    'one Narrator sentence saying what the player can see happen, then the person the player is '
+    'talking to answering them in two or three sentences in their own voice, ending on a real choice '
+    'for the player; and if someone has something to raise this turn, they raise it. The style '
+    'checks then become notes saved with the turn instead of refusals. Secrets, the player\'s own '
+    'choices, who is present, and the move you chose are still checked.')
 ABANDON_INSTRUCTION = (
     'This turn keeps failing. Run abandon for this turn_id (nothing is committed), then prepare '
     'the same player action again with a new turn_id and a simpler decision.')
@@ -8063,8 +8064,11 @@ def first_try_lines(runtime, body, planning_input):
              + (f"; {_either([h['speaker'] for h in speakers['heard']])} can be heard but is not here"
                 if speakers.get('heard') else '') + '.']
     if body.get('story_due'):
-        lines.append('Due now: ' + ', '.join(f"{item.get('id')} (raised by {item.get('by')})"
-                                             for item in body['story_due']) + ', in character, this turn.')
+        for item in body['story_due']:
+            # Plain words, not the hook's id (Book A table test: "Due now: aldous_1").
+            lines.append('%s has something to raise and has waited long enough%s. It usually plays best as their '
+                         'own move this turn, in their own voice, leaving the player an opening.'
+                         % (item.get('by'), ': "%s"' % item['text'] if item.get('text') else ''))
     if planning_input.get('check_called'):
         lines.append('The engine called the PC\'s roll for this act: say the call in one short line; no outcome yet.')
     if planning_input.get('standing_check'):
@@ -8890,7 +8894,8 @@ class KitChatBridge:
             if back:
                 packet['place_now'] = back
                 packet['first_try'] = list(packet.get('first_try') or []) + [
-                    "Revisit: you're back. Narrate place_now (the changes only). Do not repeat the read-aloud."]
+                    "He is back somewhere he has been before. What has changed since is in place_now; the "
+                    "player has already heard the full description, so the changes are usually enough."]
         manifest = {}
         if one_pass:
             self.runtime.save_kit_packet(turn_id, packet)  # in full, before layering, for rehydrate
