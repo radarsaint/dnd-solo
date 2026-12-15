@@ -655,6 +655,22 @@ class RollTotalsAreNotStarts(Book):
         for line in ('3', '4', 'Room 2', 'Chapter 1: The Millrace Toll'):
             self.assertIsNone(kit_skim.named_start(self.runtime, line), line)
 
+    def test_a_number_after_a_move_is_still_a_turn(self):
+        # Book A table test (2026-12-15): she moved him into a new room and called a roll; the
+        # new room had no turns yet, so his "6" came back as "use start 6".
+        from runtime import kit_skim
+        from runtime.kit_agent import start_session
+        self.assertTrue(start_session(str(self.db), str(SHEET), room=str(self.rooms['1'])).get('committed'))
+        self.runtime = Runtime(str(self.db))
+        fresh = {'room': {'id': 'next-room', 'turns_in': {}}}
+        for played in ({'campaign_log': [{'rooms': [{'areas': ['Mill Yard']}]}]},
+                       {'pending_check': {'skill': 'investigation', 'dc': 10}}):
+            state = {**fresh, **played}
+            self.runtime.load = lambda state=state: (1, state)
+            self.assertIsNone(kit_skim.named_start(self.runtime, '3'), played)
+        self.runtime.load = lambda: (1, fresh)
+        self.assertTrue(kit_skim._played(self.runtime) is False)
+
 
 if __name__ == '__main__':
     unittest.main()

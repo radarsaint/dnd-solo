@@ -3143,8 +3143,13 @@ def _played(runtime):
         _revision, state = load()
     except Exception:
         return False
-    room = (state or {}).get('room') or {}
-    return bool(room.get('opened') or any((room.get('turns_in') or {}).values()))
+    state = state or {}
+    room = state.get('room') or {}
+    # The current room alone is not enough: right after a move into a new room it has no turns
+    # yet, and a roll total answering her call there came back as a start pick (Book A table
+    # test, 2026-12-15). A room left behind (campaign_log) or a roll she is waiting on means play.
+    return bool(room.get('opened') or any((room.get('turns_in') or {}).values())
+                or state.get('campaign_log') or state.get('pending_check'))
 
 
 def named_start(runtime, action):
