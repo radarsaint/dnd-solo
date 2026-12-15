@@ -2,6 +2,7 @@
 its doorstep (kit_acts go). A purchased-book playtest: Kit narrated the PC walking into a
 tunnel; the engine left him at the threshold, where nothing inside could be seen."""
 
+import json
 import unittest
 from pathlib import Path
 
@@ -70,9 +71,9 @@ class GoInto(Book):
         next_packet = bridge.prepare('I go in.', 'inside', one_pass=True)
         self.assertEqual(next_packet['session_manifest'], {'hash': session['hash'], 'cached': True})
         card = '\n'.join(next_packet['first_try'])
-        # The tools read "I go in." as a move: whether he goes is hers to say, in plain words.
+        # The tools read "I go in." as a move: it reaches her as a flag, in plain words.
         self.assertIn("The tools read the player's words as leaving here", card)
-        self.assertIn('Whether he goes is yours to say', card)
+        self.assertIn('A flag you leave unanswered changes nothing', card)
         self.assertNotIn(rule, card)
         self.assertEqual(bridge.rehydrate('inside')['session_manifest'], session)
 
@@ -103,16 +104,52 @@ class TheMoveIsHers(GoInto):
                                                 'The mill yard is a fair walk yet. Before you go, is there anything here you want first?'}]}})
         self.assertEqual(self.runtime.source()['id'], start)
 
-    def test_left_out_it_comes_back_to_her(self):
-        from runtime.state_context import InvalidChange
+    def test_left_unanswered_he_stays_and_nothing_is_refused(self):
         bridge = self.bridge()
         start = self.runtime.source()['id']
         packet = bridge.prepare('I head for the mill yard.', one_pass=True)
-        with self.assertRaises(InvalidChange) as caught:
-            bridge.complete(packet['turn_id'], {'decision': {}, 'performance': SAID})
-        self.assertIn('say whether he goes', str(caught.exception))
+        card = '\n'.join(packet['first_try'])
+        self.assertIn("Flag 1. The tools read the player's words as leaving here.", card)
+        self.assertIn('Ignore this: the tools misread the player', card)
+        bridge.complete(packet['turn_id'], {'decision': {}, 'performance': SAID})
         self.assertEqual(self.runtime.source()['id'], start)
 
+    def flagged(self, answer):
+        bridge = self.bridge()
+        start = self.runtime.source()['id']
+        packet = bridge.prepare('I head for the mill yard.', one_pass=True)
+        flag = packet['input']['private']['flags'][0]
+        if callable(answer):
+            answer = answer(flag)
+        bridge.complete(packet['turn_id'], {'decision': {'flags': {flag['id']: answer}}, 'performance': SAID})
+        return start, flag, self.runtime.committed_kit_turn(packet['turn_id'])
+
+    def test_her_letter_moves_him(self):
+        start, flag, _ = self.flagged('a')
+        self.assertTrue(flag['options'][0]['label'].startswith('He '))
+        self.assertNotEqual(self.runtime.source()['id'], start)
+
+    def test_a_misread_goes_on_the_list(self):
+        start, flag, record = self.flagged(lambda flag: {
+            'pick': next(o['key'] for o in flag['options'] if o.get('ignore') == 'misread'),
+            'why': 'He was only pointing.'})
+        self.assertEqual(self.runtime.source()['id'], start)
+        self.assertEqual(record['flags'][0]['ignore'], 'misread')
+        self.assertEqual(record['flags'][0]['why'], 'He was only pointing.')
+        # The list we read later.
+        import contextlib, io
+        from tools import kit_misreads
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            kit_misreads.main([str(self.runtime.path)])
+        self.assertIn('1 misread marked.', out.getvalue())
+        self.assertIn('Kit: He was only pointing.', out.getvalue())
+
+    def test_a_letter_that_is_not_there_says_which_are(self):
+        from runtime.state_context import InvalidChange
+        with self.assertRaises(InvalidChange) as caught:
+            self.flagged('z')
+        self.assertIn('pick one of a,', str(caught.exception))
 
 if __name__ == '__main__':
     unittest.main()

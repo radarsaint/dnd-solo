@@ -49,6 +49,7 @@ from . import state_context
 from . import kit_attitude
 from . import kit_with_party
 from . import kit_brief
+from . import kit_flags
 from . import kit_reactions
 from . import kit_save
 kit_combat = _lazy.module('.kit_combat', __package__)  # lazy: only combat, attacks and spells need it
@@ -1416,10 +1417,10 @@ class RoomAdjudicator:
     def _offer_go(self, result, action, state):
         """Out of a fight, offer go (kit_acts; docs/rebuild/KIT_NAMES_THE_MOVE.md): Kit says whether
         the PC leaves and by which known exit, however he put it. The engine's read is the hint;
-        at commit her declaration replaces it (declare). When the engine read a move, whether he
-        goes is hers to answer (required): the exit, another exit or none; never a silent default
-        (Book A table test, 2026-12-15: "I step out" moved him into the loft though she left go
-        out and her words kept him where he was)."""
+        at commit her declaration replaces it (declare). When the engine read a move, it reaches
+        her as a flag (runtime/kit_flags.py): she picks the exit, another exit or that he stays,
+        or ignores it; unanswered, he stays (Book A table test, 2026-12-15: "I step out" moved him
+        into the loft though she left go out and her words kept him where he was)."""
         if is_ooc(action) or self.choice or (result.offers or {}).get('go') or _in_a_fight(state, result) or \
                 result.kind == INTERSTITIAL_KIND:
             return result
@@ -1428,8 +1429,6 @@ class RoomAdjudicator:
             return result
         moved = next((e.get('exit') for e in result.events if e.get('type') == 'move'), None)
         offer = {'exits': exits, 'hint': moved if moved in exits else None}
-        if offer['hint']:
-            offer['required'] = True
         return dataclasses.replace(result, offers={**(result.offers or {}), 'go': offer})
 
     def _go_instead(self, exc, action, state):
@@ -3519,6 +3518,8 @@ PLAN_SCHEMA = {
                                                     'ask_dm']},
                 'target': {'type': 'string'},
                 'stance': {'type': 'string', 'enum': ['none', 'hold', 'advance', 'withdraw']}}},
+        # Her answers to this turn's flags (runtime/kit_flags.py): {"<flag number>": "<letter>"}.
+        'flags': kit_flags.SCHEMA,
         # Structured player acts (runtime/kit_acts.py): only when the packet's acts offers one.
         **kit_acts.SCHEMAS,
     },
@@ -3530,11 +3531,11 @@ PLAN_SCHEMA = {
 API_PLAN_SCHEMA = json.loads(json.dumps(PLAN_SCHEMA))
 OPTIONAL_PLAN_KEYS = ('claims', 'agenda', 'salience', 'roll_call', 'pc_state', 'pc_oddity', 'ask_player', 'risk_confirm', 'plan',
                       'open_threads', 'observed_event', 'detail', 'reveal_entry', 'player_move', 'world_response',
-                      'module_ending', 'with_party', 'reveals') + tuple(kit_acts.SCHEMAS)  # the engine fills these when left out (PR3 a, c)
+                      'module_ending', 'with_party', 'reveals', 'flags') + tuple(kit_acts.SCHEMAS)  # the engine fills these when left out (PR3 a, c)
 # Strict mode cannot leave an object out, so the chat-only paths (a PC state change, an
 # oddity reaction, a question to the player) are not offered to the API model at all.
 CHAT_ONLY_PLAN_KEYS = ('pc_state', 'pc_oddity', 'ask_player', 'risk_confirm', 'plan', 'open_threads', 'reveal_entry',
-                       'player_move', 'world_response', 'module_ending', 'reveals')
+                       'player_move', 'world_response', 'module_ending', 'reveals', 'flags')
 for _key in CHAT_ONLY_PLAN_KEYS:
     API_PLAN_SCHEMA['properties'].pop(_key)
 # Strict mode: handles always carries reason ("none" on a declaration; kit_acts.NONE_REASONS on none).
@@ -5612,6 +5613,8 @@ def check_decision(runtime, plan, memory, body, performance=None):
     budget trimmed memory at prepare, only the episodes the model saw can be cited.
     Returns the notes for the host (bookkeeping filled or set aside); raises only for what
     the engine acts on, naming the decision field."""
+    if isinstance(plan, dict):
+        kit_flags.apply(plan, kit_flags.build(body.get('acts')))  # her flag answers become her acts
     if body.get('memory_turn_ids') is not None:
         seen = set(body['memory_turn_ids'])
         memory = {**memory, 'episodes': [e for e in memory['episodes'] if e['turn_id'] in seen]}
@@ -5931,6 +5934,9 @@ def prepare_inputs(runtime, revision, state, action, resolution, use_memory, one
         # Private: what Kit may declare this turn (handles...), validated against this offer.
         body['acts'] = resolution.offers
         planning_input['acts'] = kit_acts.model_view(resolution.offers)
+        flags = kit_flags.build(resolution.offers)
+        if flags:
+            planning_input['flags'] = [{key: flag[key] for key in ('id', 'says', 'options')} for flag in flags]
     # Queued ones too (#150: held while another prepared turn stays current): the player saw
     # them, and a called roll's answer is read with the call in view.
     attempts = (state.get('refused_attempts', []) + runtime.queued_attempts())[-REFUSED_ATTEMPTS_SHOWN:]
@@ -6737,6 +6743,7 @@ def _declare_existing(runtime, adjudicator, body, plan):
     handled feature's line, what it holds, the trigger it sets off; the downed PC's foes'
     turns on her call. Resolved on the state after this turn's adjudicated events, with this
     adjudicator's dice. Every host path (bridge one-pass, staged, API) goes through here."""
+    kit_flags.apply(plan, kit_flags.build(body.get('acts')))  # the same in place; a no-op the second time
     acts = kit_acts.check(plan, body)
     body = _stays_if_she_says(body, plan)
     # E6: a truth an actor who knows it tells this turn is not "still hidden" in the performance.
@@ -7566,6 +7573,10 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
     if body.get('stays'):
         # She said he stays (go none) where the engine read a move: the commit checks the stay.
         record['declared'] = {**(record.get('declared') or {}), 'stays': {'events': len(body['events'])}}
+    chosen = kit_flags.apply(dict(plan or {}), kit_flags.build(body.get('acts')))
+    if chosen:
+        # What she picked for each flag; a "misread" goes on the list of the tools' mistakes.
+        record['flags'] = chosen
     if declared:
         record['declared'] = {**(record.get('declared') or {}), 'acts': declared['acts'], 'kind': declared['kind'],
                               **({'handoff': declared['handoff']} if declared.get('handoff') else {})}
@@ -7694,6 +7705,10 @@ def engine_line_record(body, plan, performance_variant, rejected, rejections):
     if body.get('stays'):
         # She said he stays (go none) where the engine read a move: the commit checks the stay.
         record['declared'] = {**(record.get('declared') or {}), 'stays': {'events': len(body['events'])}}
+    chosen = kit_flags.apply(dict(plan or {}), kit_flags.build(body.get('acts')))
+    if chosen:
+        # What she picked for each flag; a "misread" goes on the list of the tools' mistakes.
+        record['flags'] = chosen
     return record
 
 
@@ -8096,7 +8111,12 @@ def first_try_lines(runtime, body, planning_input):
     if planning_input.get('open_threads'):
         lines.append('Open threads are listed in open_threads: pay off or drop them before the scene ends.')
     if planning_input.get('acts'):
-        lines.append(' '.join(kit_acts.reminder(field, offer) for field, offer in planning_input['acts'].items()))
+        flags = kit_flags.build(planning_input['acts'])
+        flagged = {flag['about'] for flag in flags}
+        reminders = [kit_acts.REMINDERS[field] for field in planning_input['acts'] if field not in flagged]
+        if reminders:
+            lines.append(' '.join(reminders))
+        lines.extend(kit_flags.card_lines(flags))
     held = planning_input.get('held_description')
     if held:
         lines.append(f"The roll is in ({held['roll']}): deliver the held {held['kind']} description now, "

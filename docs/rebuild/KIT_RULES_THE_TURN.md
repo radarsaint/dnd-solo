@@ -141,6 +141,47 @@ a weighted algorithm, so each judgment point stays visible on her card and logge
 check and the remaining style refusals become information she reads; an audit of every tool against
 those three tests.
 
+## The tools are a heads-up display with buttons (Brendon, 2026-12-15)
+
+> think of the py like a heads up display with buttons. theres what it shows her and how she can
+> interact with it. she needs better ways to interact with it. all she needs is simple tools that work
+> reliably to correct the py when its wrong or ask to see what she wants to see if the py gives her the
+> wrong thing.
+
+> correct it or ignore it. it might be flagging something that isnt even relevent to the turn. and make
+> sure you label the buttons in plain english so she knows what they do.
+
+> those ignores can also go to a list we can look at later that she records to help us catch where the
+> py is getting it wrong
+
+What the tools show her is plain English (her card). How she answers is a button: an exact field the
+code acts on the same way every time. She never writes prose for the code to interpret; where she gives
+a reason, it is stored and never parsed.
+
+**Flags.** Everything the tools *think* (a read of the player's words, a roll they settled, who they
+believe is present) reaches her as a numbered flag:
+
+- one plain sentence saying what the tools noticed;
+- a short list of what it might be, best guess first, each labelled by what happens if she picks it
+  ("He goes down the ladder to the grinding floor");
+- then two ignores: "Ignore this: it does not bear on this turn" and "Ignore this: the tools misread
+  the player". Both change nothing at the table. The second goes on the misread list, which we read to
+  find where the tools get it wrong.
+
+She answers with `decision.flags`, for example `{"1": "c"}`. **Silence costs nothing:** an unanswered
+flag means the tools do not act on their guess, and the turn is never refused for it. If the right
+answer is not on the list, the act that does it (go, roll_call, reveals) is still hers to send, and an
+act she sends outright wins over the flag.
+
+**Walls are not flags.** What the tools *guard* (a secret leaking, the player's own choices, who can
+speak) still stops a turn. Those are the screen, not suggestions.
+
+**Show me.** Every look-up answers in one shape: what it found, then the next things she could ask
+for, by name, so she can browse instead of guessing.
+
+Order: the move flag first (the Book A table test's worst moment), then settled rolls, then who is
+present and attitudes, then the show-me shape.
+
 ## Passive scores are armor class (Brendon's strict rule)
 
 In his words (2026-12-13):
