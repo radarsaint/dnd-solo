@@ -248,6 +248,32 @@ class ABareTotalAnswersHerCall(Variant):
         self.assertIn('the roll you called', card)
 
 
+class SneakingIsHersToJudge(Variant):
+    """Book A table test (2026-12-15): "You move without a sound" read as settled, and the standing
+    roll's line was an order ("never call it again")."""
+
+    def card(self, empty=False):
+        if empty:
+            path = self.rooms['3']
+            room = json.loads(path.read_text(encoding='utf-8'))
+            for spec in (room.get('actors') or {}).values():
+                spec['status'] = 'fled'  # still in the book, gone from here
+            path.write_text(json.dumps(room), encoding='utf-8')
+        packet = self.bridge('3').prepare('I creep quietly along the wall.', one_pass=True)
+        return '\n'.join(packet.get('first_try') or ())
+
+    def test_a_standing_roll_is_information(self):
+        card = self.card()
+        self.assertIn("The tools have the character's Stealth at", card)
+        self.assertIn('whether it still holds is yours to judge', card)
+        self.assertNotIn('never call it', card)
+
+    def test_nobody_placed_here_leaves_the_roll_hers(self):
+        card = self.card(empty=True)
+        self.assertIn('nobody here is placed to notice him', card)
+        self.assertIn('a Stealth roll is yours to call', card)
+
+
 class RecordTakesSecrets(Variant):
     def record(self, beat):
         from runtime.kit_agent import record_hand_beat

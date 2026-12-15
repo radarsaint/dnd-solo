@@ -8073,8 +8073,21 @@ def first_try_lines(runtime, body, planning_input):
         lines.append('The engine called the PC\'s roll for this act: say the call in one short line; no outcome yet.')
     if planning_input.get('standing_check'):
         held = planning_input['standing_check']
-        lines.append(f"A standing {held['skill']} {held['total']} holds while the PC keeps at it: never call it "
-                     'again unless circumstances change.')
+        actors = runtime.source().get('actors') or {}
+        against = [str((actors.get(k) or {}).get('name') or k).replace('_', ' ') for k in held.get('against') or ()]
+        lines.append('The tools have the character\'s %s at %s%s, and it stands while he keeps at the same thing '
+                     'here. Calling for it again usually only makes sense when something changes (a new watcher, '
+                     'more light, a noise); whether it still holds is yours to judge.'
+                     % (str(held['skill']).replace('_', ' ').title(), held['total'],
+                        ', against what %s would notice' % (against[0] if len(against) == 1 else
+                                                              ', '.join(against[:-1]) + ' and ' + against[-1])
+                        if against else ''))
+    if body.get('kind') == 'stealth' and not planning_input.get('standing_check') and not any(
+            e.get('type') == 'standing_check' for e in body.get('events') or ()):
+        # Book A table test: "You move without a sound" read as settled. Nobody the book places
+        # here can notice him; someone the book does not place is hers to judge.
+        lines.append('By the book, nobody here is placed to notice him, so the tools did not roll. If you judge '
+                     'that someone could, a Stealth roll is yours to call (roll_call).')
     if planning_input.get('check_request'):
         lines.append('The player asked for a check: one line asks what they focus on and calls the skill in '
                      'roll_call ("Feet or the door? Either way, roll me Perception."), or decline.')
