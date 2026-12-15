@@ -19,6 +19,7 @@ if __name__ == '__main__' and not __package__:
     raise SystemExit(0)
 import argparse
 import contextlib
+import contextvars
 import hashlib
 import copy
 import dataclasses
@@ -3802,7 +3803,8 @@ VALIDATOR_KINDS = {
     'check_kit_tics': 'style', 'check_callback_used': 'style', 'check_voice_style': 'style',
     'check_detail_answer': 'style', 'check_carriers_spoken': 'style', 'check_held_delivered': 'style',
     'check_raised': 'style', 'check_ask_spoken': 'style', 'check_about_brendon': 'mechanics',
-    'check_no_internal_labels': 'mechanics', 'check_not_only_roll': 'style',
+    # An engine label is plumbing, never words for the player: like a secret it never stands.
+    'check_no_internal_labels': 'secrecy', 'check_not_only_roll': 'style',
     # the turn spine's speaking contract (runtime/kit_moves.py)
     'kit_moves.check_turn_shape': 'style', 'kit_moves.check_stance': 'agency',
 }
@@ -3820,6 +3822,20 @@ def failure_kinds(exc):
     return set(getattr(exc, 'kinds', None) or ()) or {'style'}
 
 
+# A "her lines stand" pass (her_lines_stand): misses that are not slips are kept here, not raised.
+_LET_STAND = contextvars.ContextVar('kit_let_stand', default=None)
+
+
+def _stands(exc):
+    """In a her-lines-stand pass, a miss that is not a slip (a secret, the player's agency) is
+    logged, never raised: her words stand and the Python does not speak for her."""
+    kept = _LET_STAND.get()
+    if kept is None or failure_kinds(exc) & SLIP_KINDS:
+        return False
+    kept.append(str(exc))
+    return True
+
+
 def kinded(check, *args, **kwargs):
     """Run one validator; a failure carries the validator's kind."""
     try:
@@ -3827,6 +3843,8 @@ def kinded(check, *args, **kwargs):
     except InvalidChange as exc:
         if not getattr(exc, 'kinds', None):
             exc.kinds = {validator_kind(check)}
+        if _stands(exc):
+            return None
         raise
 
 
@@ -3844,8 +3862,9 @@ def _full_stop(text):
     return text if not text or text[-1] in '.!?' else text + '.'
 
 
-ENGINE_LINE_NOTE = ('If the next narration for this turn is rejected, the engine commits its own '
-                    'public_event sentence as the turn instead of another retry.')
+ENGINE_LINE_NOTE = ('This comes back to you once more. After that, your lines stand as you wrote them, '
+                    'less any sentence that gives a secret away or acts for the player; anything else '
+                    'is noted, not changed.')
 # What a decision establishes only by being voiced: dropped when the engine line commits instead.
 ENGINE_LINE_DROPS = ('claims', 'roll_call', 'agenda', 'open_threads', 'risk_confirm',
                      'pc_state', 'detail', 'plan')
@@ -5226,7 +5245,8 @@ def check_speech(speech, plan, public_view, player_action, action_kind=None, gua
     if hard_problems:
         failed = InvalidChange(all_problems(hard_problems))
         failed.kinds = kinds or {'mechanics'}
-        raise failed
+        if not _stands(failed):
+            raise failed
     return (spoken, notes) if degraded else spoken
 
 
@@ -6403,16 +6423,17 @@ def rejection_fix_line(exc):
         return 'Fix: ' + body
     field = re.search(r"\b(?:performance|decision|acts?|segments)(?:\.[\w\[\]]+|\[\d+\])+", text)
     if field:
-        return f'Fix: change only {field.group(0)} as the reason says and complete this same turn once.'
+        return (f'Fix: what usually works is changing only {field.group(0)} as the reason says, then sending '
+                f'this same turn again.')
     # No field named by the check: name the spoken reply, which is what such checks read.
-    return ('Fix: rewrite only performance.segments so the problem above is gone (keep the decision as it '
-            'was) and complete this same turn once.')
+    return ('Fix: what usually works is saying it again in your own words (performance.segments) without '
+            'the problem above, keeping your decision as it was, then sending this same turn again.')
 
 
 def retry_instruction(exc):
     """Tell the performer exactly which check failed; the reason names no private fact."""
-    return (f'The previous output was rejected: {exc} {rejection_fix_line(exc)} Keep the same brief and use only '
-            'supplied player-visible facts and the accepted event.')
+    return (f'Your last telling came back, and the player has not heard it: {exc} {rejection_fix_line(exc)} '
+            'Your brief stays the same; what the player can see and what happened are as before.')
 
 
 # Refused attempts shown to both stages (they are public: the player saw the ruling).
@@ -7509,6 +7530,27 @@ def _sentence_slips(body, speaker, sentence, guards):
     return False
 
 
+def her_lines_stand(body, plan, speech, performance_variant, source, rejected, rejections):
+    """After her retry, a miss that is not a slip (style, or a procedure or number the engine did
+    not resolve): her lines stand as she said them and the miss is logged (the text is the game).
+    Secrets and the player's agency are still checked; if one slips, None. The Python never
+    speaks in her place (docs/rebuild/KIT_RULES_THE_TURN.md)."""
+    if failure_kinds(rejected) & SLIP_KINDS or not isinstance(speech, dict):
+        return None
+    kept = []
+    token = _LET_STAND.set(kept)
+    try:
+        record = checked_record(body, plan, speech, performance_variant, source, degraded=True,
+                                untold_ok=True)
+    except InvalidChange:
+        return None
+    finally:
+        _LET_STAND.reset(token)
+    record['let_stand'] = {'misses': [miss[:300] for miss in kept[:5]], 'after_rejections': int(rejections),
+                           'kinds': sorted(failure_kinds(rejected)), 'last_rejection': str(rejected)[:500]}
+    return record
+
+
 def said_less(body, plan, speech, performance_variant, source, rejected, rejections, degraded=False):
     """One voice at the table (docs/PROJECT_UNDERSTANDING.md): after her retry, Kit's line without
     the sentences that slip (a secret, the player's agency), when what is left still passes every
@@ -7821,11 +7863,15 @@ class KitAgent:
                             exc = again
                             timing['rejections'].append(str(again))
                     if engine_line_due(len(timing['rejections']), exc):
-                        # The narration failed: the engine's line is the turn (no further call).
-                        record = engine_line_record(body, plan, self.performance_variant, exc,
-                                                    len(timing['rejections']))
-                        timing['engine_line'] = True
-                        break
+                        # After her retry: her line without what slipped, or her lines as said with
+                        # the miss logged. The engine never speaks in her place (exit rule).
+                        record = (said_less(body, plan, speech, self.performance_variant, source, exc,
+                                            len(timing['rejections']))
+                                  or her_lines_stand(body, plan, speech, self.performance_variant, source, exc,
+                                                     len(timing['rejections'])))
+                        if record is not None:
+                            timing['voice'] = 'kit_said_less' if record.get('cut') else 'kit_let_stand'
+                            break
                     if last:
                         raise
                     performance_payload['retry_instruction'] = retry_instruction(exc)
@@ -9136,6 +9182,10 @@ class KitChatBridge:
             result.update(said_less=True, cut_sentences=record['cut']['dropped'],
                           rejected_attempts=record['cut']['after_rejections'],
                           last_rejection=record['cut']['last_rejection'], rejection_kinds=record['cut']['kinds'])
+        elif record.get('let_stand'):
+            result.update(let_stand=True, rejected_attempts=record['let_stand']['after_rejections'],
+                          last_rejection=record['let_stand']['last_rejection'],
+                          rejection_kinds=record['let_stand']['kinds'])
         kind = (record.get('interstitial') or {}).get('kind')
         if record.get('turn_role') == 'interstitial' or kind in ('roll_call', 'clarify', 'risk_confirm'):
             # A short beat is a complete turn (plan update #3). Do not replace a more specific next_step.
@@ -9253,10 +9303,16 @@ class KitChatBridge:
                 if cut is not None:
                     self.runtime.record_kit_timing(turn_id, cut_sentences=cut['cut']['dropped'])
                     return cut
-                # Nothing of hers survives (or the miss was not a slip): the engine's line is
-                # still the floor. A known gap in this family (docs/PROJECT_UNDERSTANDING.md).
-                self.runtime.record_kit_timing(turn_id, engine_line=True)
-                return engine_line_record(body, plan, performance_variant, exc, self._rejections(turn_id))
+                # A miss that is not a slip: her lines stand as she said them, the miss logged.
+                stood = her_lines_stand(body, plan, speech, performance_variant, self.runtime.source(), exc,
+                                        self._rejections(turn_id))
+                if stood is not None:
+                    self.runtime.record_kit_timing(turn_id, voice='kit_let_stand',
+                                                   let_stand=stood['let_stand']['misses'])
+                    return stood
+                # Nothing of hers can go out (a secret or the player's agency in every line): no
+                # words leave that are not hers. It comes back to her, and the guidance moves
+                # toward abandon and prepare again, so the table is never stuck.
             if isinstance(exc, UntoldResults):
                 rejected.untold = exc.untold  # what she has not told yet, for a host that reads it
             raise rejected from exc
@@ -9283,6 +9339,7 @@ class KitChatBridge:
             # One voice at the table: whose words reached the player on this turn.
             fields['voice'] = ('engine_line' if record.get('engine_line') else
                                'said_less' if record.get('cut') else
+                               'kit_let_stand' if record.get('let_stand') else
                                'kit_untold' if record.get('untold') else 'kit')
         if 'prepared_at' in timing:
             # Includes host model time between stages; excludes anything before prepare.
@@ -9384,7 +9441,10 @@ class KitChatBridge:
             self._attempt(turn_id, output, host_stamps, clock, 'window_answered')
             return result
         if not result.get('already_committed'):
-            self._attempt(turn_id, output, host_stamps, clock, 'engine_line' if result.get('engine_line') else 'committed')
+            # A turn that closed only after her retry (her lines stood, or she said less) counts as a streak.
+            self._attempt(turn_id, output, host_stamps, clock,
+                          'engine_line' if result.get('engine_line') else
+                          'stood_after_retry' if result.get('let_stand') or result.get('said_less') else 'committed')
             result['timing'] = self.runtime.kit_timing(turn_id)
         self._with_sheet(result)
         if manifest_note:

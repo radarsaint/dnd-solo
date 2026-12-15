@@ -379,9 +379,11 @@ class OfferAndSchema(unittest.TestCase):
         self.turn(arena, 'I stab the kobold slinger with my dagger, 16 to hit, 3 piercing.')
         self.assertEqual(arena.fight['hp']['archer'], 4)
 
-    def test_her_combat_turn_refused_twice_still_commits_on_the_floor(self):
+    def test_her_combat_turn_refused_twice_comes_back_and_her_clean_telling_commits_the_acts(self):
         # Before 2026-12-13 the engine's line dropped her declared combat acts, the commit refused
-        # it, and the turn hung. Now the floor carries them like her own record does.
+        # it, and the turn hung. Since the exit rule the engine never speaks for her: dice notation in
+        # her only line means nothing of hers can go out, so it comes back; her clean telling commits
+        # her declared acts with the same dice.
         from runtime.kit_agent import PerformanceRejected
         arena = kiln(self, absorber())
         bridge = KitChatBridge(arena.runtime, arena.adjudicator)
@@ -391,9 +393,11 @@ class OfferAndSchema(unittest.TestCase):
             A('reaction', 1, reaction='absorb_elements', roll='!cast absorb elements -l 2', says='Absorb Elements'),
             A('spell', 2, target='archer', spell='fire bolt', roll='19 to hit, 8 fire', says='Fire Bolt the slinger')]
         dice = {'segments': [{'speaker': 'Narrator', 'text': 'Your bolt adds 2d6 fire.'}]}
-        with self.assertRaises(PerformanceRejected):
-            bridge.complete('c9', {'decision': plan, 'performance': dice})
-        result = bridge.complete('c9', {'decision': plan, 'performance': dice})
+        for _ in range(2):
+            with self.assertRaises(PerformanceRejected):
+                bridge.complete('c9', {'decision': plan, 'performance': dice})
+        clean = {'segments': [{'speaker': 'Narrator', 'text': 'Your bolt scorches the slinger.'}]}
+        result = complete_telling(bridge, 'c9', {'decision': plan, 'performance': clean})
         self.assertEqual(result['revision'], arena.runtime.load()[0])
         self.assertLess(arena.fight['hp']['archer'], 7)
 

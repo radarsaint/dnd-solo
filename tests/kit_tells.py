@@ -27,5 +27,7 @@ def complete_telling(bridge, turn_id, output, sent=None):
 
 
 def in_her_words(untold):
-    """The results as she would tell them: the damage and totals, no dice notation (as her note asks)."""
-    return re.sub(r'\b\d*d\d+(?:\s*[+-]\s*\d+)?\s*', 'extra ', untold)
+    """The results as she would tell them: the damage and totals, no dice notation (as her note asks),
+    and never deciding what the player character thinks or feels (the engine's own line may)."""
+    told = re.sub(r'\b\d*d\d+(?:\s*[+-]\s*\d+)?\s*', 'extra ', untold)
+    return re.sub(r'\bYou (think|feel|decide) back on\b', 'Back come', told)

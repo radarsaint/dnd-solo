@@ -160,7 +160,7 @@ class ModuleDiscovery(unittest.TestCase):
 
 
 class EntryEngineLine(unittest.TestCase):
-    def test_the_engine_line_does_not_speak_the_held_layer(self):
+    def test_a_failed_opening_stands_as_hers_and_never_speaks_the_held_layer(self):
         from test_kit_handoffs import plan_for
         from test_kit_monster_initiative import Room
         room = Room(self)
@@ -168,13 +168,13 @@ class EntryEngineLine(unittest.TestCase):
         packet = bridge.prepare(opening=True, one_pass=True, turn_id='open')
         plan = plan_for(packet)
         from kit_policy import RULES_MISS
-        flat = RULES_MISS  # a mechanics miss: one retry, then the engine line
+        flat = RULES_MISS  # a mechanics miss: one retry, then her lines stand (the exit rule)
         with self.assertRaises(PerformanceRejected):
             bridge.complete('open', {'decision': plan, 'performance': flat})
         result = bridge.complete('open', {'decision': plan, 'performance': flat})
-        self.assertTrue(result['engine_line'])
+        self.assertTrue(result['let_stand'], result)
         spoken = result['spoken'].casefold()
-        self.assertIn('basilisk', spoken)
+        self.assertIn(RULES_MISS['segments'][0]['text'].casefold(), spoken)
         self.assertNotIn('coiling serpents', spoken)
         self.assertNotIn('pillars carved', spoken)
 

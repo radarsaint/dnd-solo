@@ -86,18 +86,18 @@ class HardChecksStay(unittest.TestCase):
                               'text': "A milky glass orb is clenched in the basilisk's claw."}]}
         with self.assertRaises(InvalidChange):
             room.complete({'decision': {}, 'performance': leak})  # one retry, naming her words
-        result = room.complete({'decision': {}, 'performance': leak})
-        self.assertTrue(result['engine_line'])  # nothing of hers left without the leak: the floor
-        self.assertNotIn('orb', result['spoken'].casefold())
+        with self.assertRaises(InvalidChange):  # nothing of hers left without the leak: no words leave
+            room.complete({'decision': {}, 'performance': leak})
+        self.assertNotIn('orb', json.dumps(room.runtime.recent_kit_turns()).casefold())
 
     def test_acting_for_the_player_is_still_refused(self):
         room = Room(self, 'carcass.json')
         pushy = {'segments': [{'speaker': 'Narrator', 'text': 'You decide to search the carcass at once.'}]}
         with self.assertRaises(InvalidChange):
             room.complete({'decision': {}, 'performance': pushy})
-        result = room.complete({'decision': {}, 'performance': pushy})
-        self.assertTrue(result['engine_line'])
-        self.assertIn('agency', result['rejection_kinds'])
+        with self.assertRaises(InvalidChange) as again:  # her only line acts for him: no words leave
+            room.complete({'decision': {}, 'performance': pushy})
+        self.assertIn('Player agency', str(again.exception))
 
     def test_a_decision_refusal_names_its_field_not_the_narration(self):
         room = Room(self, 'carcass.json')
