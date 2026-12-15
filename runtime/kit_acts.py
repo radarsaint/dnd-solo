@@ -105,7 +105,13 @@ GO_RULE = ('go: when the player leaves here this turn by one of the listed exits
            'way he reaches at its threshold, seeing only what the doorway shows. Add "into": true when your words '
            'carry him through that threshold in the same move. From a threshold, the exit labelled "Into ..." is '
            'the way in. Before you describe a place he walks into, look_up its name (for example "the grinding '
-           'floor") and the tools tell you what anyone there can see, so your words match the book.')
+           'floor") and the tools tell you what anyone there can see, so your words match the book. When the '
+           'tools read his words as leaving, your card shows it as a flag: a short list of what it might be, '
+           'each a letter. Answer with flags, for example {"1": "a"}, or {"1": {"pick": "a", "why": "..."}} to '
+           'give a reason. A flag you leave unanswered changes nothing (he stays where he is). The two ignores '
+           'change nothing either; "the tools misread the player" also goes on the list of their mistakes. '
+           'Picking "his words were unclear" means your question goes in ask_player. An exit you send in go '
+           'yourself wins over the flag.')
 RULES = {'handles': HANDLES_RULE, 'downed': DOWNED_RULE, 'combat_acts': _combat_acts_rule(), 'go': GO_RULE}
 REMINDERS = {
     'handles': 'This turn offers handles: if the player works a listed feature, you can record it (see act_rules).',

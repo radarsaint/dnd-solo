@@ -13,7 +13,7 @@ from .state_context import require
 
 LETTERS = 'abcdefgh'
 IGNORE_NOW = 'Ignore this: it does not bear on this turn.'
-IGNORE_MISREAD = 'Ignore this: the tools misread the player (it goes on the list of their mistakes).'
+IGNORE_MISREAD = 'Ignore this: the tools misread the player.'
 MOST_EXITS = 3
 
 SCHEMA = {
@@ -46,6 +46,8 @@ def build(acts):
         options = [{'label': _way(exits.get(key) or key), 'act': {'go': {'exit': key}}}
                    for key in order[:MOST_EXITS]]
         options.append({'label': 'He stays where he is: the words were not a move.', 'act': {'go': {'exit': 'none'}}})
+        options.append({'label': 'His words were unclear: you ask him what he means (your question goes in '
+                                 'ask_player).', 'ask': True})
         options += [{'label': IGNORE_NOW, 'ignore': 'not_relevant'},
                     {'label': IGNORE_MISREAD, 'ignore': 'misread'}]
         for letter, option in zip(LETTERS, options):
@@ -57,20 +59,23 @@ def build(acts):
 
 
 def card_lines(flags):
-    """Her card's lines for the flags: plain sentences she can skim."""
-    if not flags:
-        return []
+    """Her card's lines for the flags: plain sentences she can skim. How to answer is in the
+    session's act rules (read once), not on every card."""
     out = []
-    for flag in flags:
-        out.append('Flag %s. %s What it might be: %s' % (
-            flag['id'], flag['says'],
-            ' '.join('%s) %s' % (option['key'], option['label']) for option in flag['options'])))
-    out.append('To answer a flag, put its number and your letter in flags, for example "flags": {"%s": "%s"}; '
-               'you can add a reason as {"pick": "%s", "why": "..."}. A flag you leave unanswered changes '
-               'nothing: the tools do not act on their guess (left unanswered, flag %s keeps him where he '
-               'is). If the right answer is not listed, the act that does it is still yours to send.'
-               % (flags[0]['id'], flags[0]['options'][0]['key'], flags[0]['options'][0]['key'], flags[0]['id']))
+    for flag in flags or ():
+        out.append('Flag %s. %s What it might be: %s Answer in flags, for example {"%s": "%s"}; left '
+                   'unanswered, it changes nothing.' % (
+                       flag['id'], flag['says'],
+                       ' '.join('%s) %s' % (option['key'], option['label']) for option in flag['options']),
+                       flag['id'], flag['options'][0]['key']))
     return out
+
+
+def packet_view(flags):
+    """The flags in the private packet: each letter and what it does, without the card's words."""
+    return [{'id': flag['id'], 'about': flag['about'],
+             'letters': {option['key']: option.get('act') or ('ask' if option.get('ask') else option.get('ignore'))
+                         for option in flag['options']}} for flag in flags or ()]
 
 
 def _pick(answer):
@@ -102,10 +107,15 @@ def apply(plan, flags):
         option = next((o for o in flag['options'] if o['key'] == letter), None)
         require(option is not None, 'Flag %s has no option %r: pick one of %s.' % (
             flag['id'], letter, ', '.join(o['key'] for o in flag['options'])))
-        if field not in plan:
+        if option.get('ask'):
+            # She asks first: the question is the whole turn, so no act is filled in.
+            require(plan.get('ask_player'), 'Flag %s %s means you ask the player what he means: put your question '
+                    'in ask_player as {"about": "...", "question": "..."}.' % (flag['id'], letter))
+        elif field not in plan:
             plan.update(option.get('act') or flag['silence'])
         chosen.append({'flag': flag['id'], 'about': flag['about'], 'pick': letter, 'label': option['label'],
                        **({'ignore': option['ignore']} if option.get('ignore') else {}),
+                       **({'asked': True} if option.get('ask') else {}),
                        **({'why': why[:300]} if why else {})})
     return chosen
 

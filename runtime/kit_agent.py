@@ -5936,7 +5936,7 @@ def prepare_inputs(runtime, revision, state, action, resolution, use_memory, one
         planning_input['acts'] = kit_acts.model_view(resolution.offers)
         flags = kit_flags.build(resolution.offers)
         if flags:
-            planning_input['flags'] = [{key: flag[key] for key in ('id', 'says', 'options')} for flag in flags]
+            planning_input['flags'] = kit_flags.packet_view(flags)
     # Queued ones too (#150: held while another prepared turn stays current): the player saw
     # them, and a called roll's answer is read with the call in view.
     attempts = (state.get('refused_attempts', []) + runtime.queued_attempts())[-REFUSED_ATTEMPTS_SHOWN:]

@@ -73,7 +73,7 @@ class GoInto(Book):
         card = '\n'.join(next_packet['first_try'])
         # The tools read "I go in." as a move: it reaches her as a flag, in plain words.
         self.assertIn("The tools read the player's words as leaving here", card)
-        self.assertIn('A flag you leave unanswered changes nothing', card)
+        self.assertIn('left unanswered, it changes nothing', card)
         self.assertNotIn(rule, card)
         self.assertEqual(bridge.rehydrate('inside')['session_manifest'], session)
 
@@ -111,6 +111,7 @@ class TheMoveIsHers(GoInto):
         card = '\n'.join(packet['first_try'])
         self.assertIn("Flag 1. The tools read the player's words as leaving here.", card)
         self.assertIn('Ignore this: the tools misread the player', card)
+        self.assertEqual(packet['input']['private']['flags'][0]['letters']['a'], {'go': {'exit': packet['input']['private']['acts']['go']['hint']}})
         bridge.complete(packet['turn_id'], {'decision': {}, 'performance': SAID})
         self.assertEqual(self.runtime.source()['id'], start)
 
@@ -118,7 +119,8 @@ class TheMoveIsHers(GoInto):
         bridge = self.bridge()
         start = self.runtime.source()['id']
         packet = bridge.prepare('I head for the mill yard.', one_pass=True)
-        flag = packet['input']['private']['flags'][0]
+        from runtime import kit_flags
+        flag = kit_flags.build(packet['input']['private']['acts'])[0]
         if callable(answer):
             answer = answer(flag)
         bridge.complete(packet['turn_id'], {'decision': {'flags': {flag['id']: answer}}, 'performance': SAID})
@@ -144,6 +146,27 @@ class TheMoveIsHers(GoInto):
             kit_misreads.main([str(self.runtime.path)])
         self.assertIn('1 misread marked.', out.getvalue())
         self.assertIn('Kit: He was only pointing.', out.getvalue())
+
+    def test_unclear_words_she_asks_and_he_stays(self):
+        def ask(flag):
+            return next(o['key'] for o in flag['options'] if 'ask him what he means' in o['label'])
+        bridge = self.bridge()
+        start = self.runtime.source()['id']
+        packet = bridge.prepare('I head for the mill yard.', one_pass=True)
+        from runtime import kit_flags
+        letter = ask(kit_flags.build(packet['input']['private']['acts'])[0])
+        bridge.complete(packet['turn_id'], {
+            'decision': {'flags': {'1': letter},
+                         'ask_player': {'about': 'where he heads', 'question': 'Now, or once you have looked around here?'}},
+            'performance': {'segments': [{'speaker': 'Kit', 'text': 'Now, or once you have looked around here?'}]}})
+        self.assertEqual(self.runtime.source()['id'], start)
+        self.assertTrue(self.runtime.committed_kit_turn(packet['turn_id'])['flags'][0]['asked'])
+
+    def test_unclear_without_a_question_says_where_it_goes(self):
+        from runtime.state_context import InvalidChange
+        with self.assertRaises(InvalidChange) as caught:
+            self.flagged(lambda flag: next(o['key'] for o in flag['options'] if o.get('ask')))
+        self.assertIn('put your question in ask_player', str(caught.exception))
 
     def test_a_letter_that_is_not_there_says_which_are(self):
         from runtime.state_context import InvalidChange
