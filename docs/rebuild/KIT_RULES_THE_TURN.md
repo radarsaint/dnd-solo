@@ -120,18 +120,26 @@ How every tool works:
 
 | # | Tool | What she gets | Status |
 |---|---|---|---|
-| 1 | One briefing, in the order she decides | The player's words; what is waiting (a roll, her question); what is fixed by the book or rules vs. hers to decide; the character's state; hidden things; suggestions. Session-wide rules once per session, not every packet. | Card built (`runtime/kit_card.py`); "fixed vs. yours" and once-per-session act rules (T5) not yet |
-| 2 | Look things up before committing | `look_up` answers at once, nothing commits: a hidden thing (built), what the book says about a place or person, a rule, the sheet, what she said before. | Hidden things built; the rest is T2 |
-| 3 | Dice she rolls herself | An honest roll she asks for (a monster's Stealth, a random table), logged. | T6 |
-| 4 | Check a draft before it counts | She sends a draft; the tools say what would come back (a hidden name, an untold result) without it counting as a rejection. | T1 |
-| 5 | Declare what happens in plain words | "The goblin takes 7; the door opens; she is frightened": the tools keep the books and say plainly when it conflicts with the rules or the book. | Partly (acts, rulings); grows with T2/T5 |
-| 6 | The player's sheet beside her words | HP, slots and conditions shown to the player after each turn, so she never recites them. | T3 |
-| 7 | Her notebook | Promises, open threads, NPC attitudes, what she has revealed: short on the card, searchable through look-ups. | T7 |
-| 8 | Honest, specific feedback | When something comes back: her sentence quoted, one plain reason, what usually fixes it. Once. | T4 |
+| 1 | One briefing, in the order she decides | The player's words; what is waiting (a roll, her question); what is fixed by the book or rules vs. hers to decide; the character's state; hidden things; suggestions. Session-wide rules once per session, not every packet. | Built: card (`runtime/kit_card.py`) with the player's exact words and "you are free to ask them"; everything on it is information, not orders; act rules once per session (T5, `act_rules`); a knowledge question's read (`knowledge_line`) |
+| 2 | Look things up before committing | `look_up` answers at once, nothing commits: a hidden thing (built), what the book says about a place or person, a rule, the sheet, what she said before. | Built (T2, `runtime/kit_lookup.py`): hidden N, book names, `sheet`, `stats: X`, `said: word`, `notebook[: words]` |
+| 3 | Dice she rolls herself | An honest roll she asks for (a monster's Stealth, a random table), logged. | Built (T6, `decision.roll`, `runtime/kit_dice.py`); her rolls are logged per turn and read by the claims gate (a roll below his passive opens a fingerprint) |
+| 4 | Check a draft before it counts | She sends a draft; the tools say what would come back (a hidden name, an untold result) without it counting as a rejection. | Built (T1, `"draft": true`) |
+| 5 | Declare what happens in plain words | "The goblin takes 7; the door opens; she is frightened": the tools keep the books and say plainly when it conflicts with the rules or the book. | Partly (acts, rulings, world response); results she has not told come back to her, never said for her (no splices) |
+| 6 | The player's sheet beside her words | HP, slots and conditions shown to the player after each turn, so she never recites them. | Built (T3, `result['sheet']`) |
+| 7 | Her notebook | Promises, open threads, NPC attitudes, what she has revealed: short on the card, searchable through look-ups. | Built (T7, `runtime/kit_notebook.py`, searchable through look_up) |
+| 8 | Honest, specific feedback | When something comes back: her sentence quoted, one plain reason, what usually fixes it. Once. | Partly (T4): shared wrappers are plain briefings; single reasons are reworded as real play surfaces them (287 real turns had 8 refusals) |
 
 Build order: T1 draft check, T2 look-ups, T3 sheet line, T4 feedback, T5 act rules once per
 session, T6 dice, T7 notebook. Splices are removed first (an untold result comes back to her once,
 then her lines stand and the gap is logged).
+
+Status, 2026-12-15 (PR #312): T1-T7 built. The engine never speaks in her place: after her retry she
+says less or her lines stand, else the turn comes back to her. Brendon's framing for every tool from
+here (2026-12-15): "its the what. some of the how. she'll get the why later." A tool reports what is
+true and enables what she can do; it never decides. The why comes later from the BFDM lessons through
+a weighted algorithm, so each judgment point stays visible on her card and logged. Next: the callback
+check and the remaining style refusals become information she reads; an audit of every tool against
+those three tests.
 
 ## Passive scores are armor class (Brendon's strict rule)
 
