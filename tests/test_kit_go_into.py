@@ -70,7 +70,9 @@ class GoInto(Book):
         next_packet = bridge.prepare('I go in.', 'inside', one_pass=True)
         self.assertEqual(next_packet['session_manifest'], {'hash': session['hash'], 'cached': True})
         card = '\n'.join(next_packet['first_try'])
-        self.assertIn('This turn offers go: if the player leaves by a listed exit, you can record it', card)
+        # The tools read "I go in." as a move: whether he goes is hers to say, in plain words.
+        self.assertIn("The tools read the player's words as leaving here", card)
+        self.assertIn('Whether he goes is yours to say', card)
         self.assertNotIn(rule, card)
         self.assertEqual(bridge.rehydrate('inside')['session_manifest'], session)
 
@@ -84,6 +86,32 @@ class Inward(unittest.TestCase):
         secret = {**self.ROOM, 'exits': {'w': {'areas': ['here', 'door'], 'secret': True}}}
         self.assertEqual(kit_rooms.inward(secret, 'door'), 'door')
         self.assertEqual(kit_rooms.inward(self.ROOM, 'here'), 'here')
+
+
+
+class TheMoveIsHers(GoInto):
+    """Book A table test (2026-12-15): "I step out" read as leaving, she left go out, her words kept
+    him where he was, and the engine moved him anyway. A read move is now her question to answer."""
+
+    def test_none_keeps_him_where_he_is(self):
+        bridge = self.bridge()
+        start = self.runtime.source()['id']
+        packet = bridge.prepare('I head for the mill yard.', one_pass=True)
+        self.assertTrue(packet['input']['private']['acts']['go'].get('hint'))
+        bridge.complete(packet['turn_id'], {'decision': {'go': {'exit': 'none'}},
+                                            'performance': {'segments': [{'speaker': 'Kit', 'text':
+                                                'The mill yard is a fair walk yet. Before you go, is there anything here you want first?'}]}})
+        self.assertEqual(self.runtime.source()['id'], start)
+
+    def test_left_out_it_comes_back_to_her(self):
+        from runtime.state_context import InvalidChange
+        bridge = self.bridge()
+        start = self.runtime.source()['id']
+        packet = bridge.prepare('I head for the mill yard.', one_pass=True)
+        with self.assertRaises(InvalidChange) as caught:
+            bridge.complete(packet['turn_id'], {'decision': {}, 'performance': SAID})
+        self.assertIn('say whether he goes', str(caught.exception))
+        self.assertEqual(self.runtime.source()['id'], start)
 
 
 if __name__ == '__main__':

@@ -20,6 +20,7 @@ from test_kit_monster_initiative import ROLL, Room, carcass
 from test_kit_short_beats import PERCEPTION, ShortBeat
 from kit_policy import rejections_raise
 from test_kit_declared_go import refused_unless_kit_goes
+from kit_tells import she_goes
 
 ROOT = Path(__file__).resolve().parents[1]
 CARCASS_LOOK = ('A basilisk carcass sprawls across the floor of the hall, grey hide split and stinking, its '
@@ -292,6 +293,7 @@ class BargingIn(ShortBeat):
         self.stall(roll_call=PERCEPTION)
         packet = self.bridge.prepare('I go through the iron door.', 'in', one_pass=True)
         plan = self.plan_for(packet, table_presence='brief')
+        plan.update(she_goes(packet))
         plan['public_brief'].update(reply_to='go through the iron door', scope='feature')
         self.bridge.complete('in', {'decision': plan, 'performance': {'segments': [
             {'speaker': 'Narrator', 'text': 'Lamplight pools on a scarred table where a warden in a dented helm '

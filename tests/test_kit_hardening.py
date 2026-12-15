@@ -21,6 +21,7 @@ from runtime.state_context import (CONTEXT_BUDGET_BYTES, HostSequenceError, Inva
 from test_kit_agent import FIXTURE, NIK_GREETING, NIK_FLAT_REPLY as NIK_REPLY, RecordingModel, exchange_speech
 from kit_policy import RULES_MISS, assert_advised, decision_notes, rejections_raise
 from test_kit_declared_go import no_go_offer
+from kit_tells import she_goes
 
 SOURCE = json.loads(FIXTURE.read_text())
 CARDS = SOURCE['public_performance']['actor_cards']
@@ -738,6 +739,7 @@ class ExitOrderTests(BridgeCase):
 
     def test_exit_event_prints_after_the_reaction(self):
         prepared, plan = self.one_pass('I walk out through the south door.', 'exit')
+        plan.update(she_goes(prepared))
         result = self.bridge.complete('exit', {'decision': plan, 'performance': exchange_speech(4, kit=False)})
         lines = result['spoken'].splitlines()
         # The departure line was an engine echo of the player's own move; it is no longer printed.

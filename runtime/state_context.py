@@ -770,6 +770,14 @@ class Runtime:
                             len(moves) == 1 and moves[0].get('exit') == went['exit'],
                             'Pending Kit event changed: a declared go commits one move, by the exit declared')
                     staged = {**staged, 'events': prepared, 'public_event': kit_record['public_event']}
+                stays = (kit_record.get('declared') or {}).get('stays')
+                if stays and not asked and not fought:
+                    # She said he stays where the word read moved him: her beat replaces the read.
+                    prepared = events[:stays['events']]
+                    require(len(prepared) == 1 and prepared[0].get('type') == 'beat' and
+                            'go_declare' in (prepared[0].get('tags') or ()),
+                            'Pending Kit event changed: a declared stay commits one beat where he is')
+                    staged = {**staged, 'events': prepared, 'public_event': kit_record['public_event']}
                 require(staged['action'] == kit_record['player_input'] and
                         (asked and events == [{'type': 'beat', 'tags': ['asked'],
                                                 'evidence': kit_record['public_event']}] and kit_record['public_event'].startswith(ASKED_EVENT_PREFIX) or

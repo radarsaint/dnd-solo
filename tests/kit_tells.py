@@ -55,3 +55,10 @@ def kit_calls_the_roll(bridge, prepared, skill=None):
     output = {'decision': plan, 'performance': {'segments': [
         {'speaker': 'Kit', 'text': said, 'reacts_to': plan['public_brief']['reply_to']}]}}
     return complete_telling(bridge, prepared['turn_id'], output)
+
+
+def she_goes(packet):
+    """Kit's stand-in confirms the move the tools read in the player's words: whether he goes is
+    hers to say (go), never the engine's default. {} when the tools read no move."""
+    hint = (((packet.get('input') or {}).get('private') or {}).get('acts') or {}).get('go', {}).get('hint')
+    return {'go': {'exit': hint}} if hint else {}

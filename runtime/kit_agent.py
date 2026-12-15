@@ -1416,7 +1416,10 @@ class RoomAdjudicator:
     def _offer_go(self, result, action, state):
         """Out of a fight, offer go (kit_acts; docs/rebuild/KIT_NAMES_THE_MOVE.md): Kit says whether
         the PC leaves and by which known exit, however he put it. The engine's read is the hint;
-        at commit her declaration replaces it (declare). Left out, the engine's read stands."""
+        at commit her declaration replaces it (declare). When the engine read a move, whether he
+        goes is hers to answer (required): the exit, another exit or none; never a silent default
+        (Book A table test, 2026-12-15: "I step out" moved him into the loft though she left go
+        out and her words kept him where he was)."""
         if is_ooc(action) or self.choice or (result.offers or {}).get('go') or _in_a_fight(state, result) or \
                 result.kind == INTERSTITIAL_KIND:
             return result
@@ -1425,6 +1428,8 @@ class RoomAdjudicator:
             return result
         moved = next((e.get('exit') for e in result.events if e.get('type') == 'move'), None)
         offer = {'exits': exits, 'hint': moved if moved in exits else None}
+        if offer['hint']:
+            offer['required'] = True
         return dataclasses.replace(result, offers={**(result.offers or {}), 'go': offer})
 
     def _go_instead(self, exc, action, state):
@@ -6703,12 +6708,28 @@ def arrival_leak_guards(arrival):
     return {'leak_sets': kit_guards.leak_sets(arrival[0]), 'leak_phrases': kit_guards.leak_phrases(arrival[0])}
 
 
+def _stays_if_she_says(body, plan):
+    """She sent go as {"exit": "none"}: he stays, whatever the engine read in his words. The
+    engine's move (and anything it set off on arrival) is replaced by a beat where he is."""
+    go = (plan or {}).get('go')
+    if not (isinstance(go, dict) and str(go.get('exit')).strip().casefold() == kit_acts.NONE):
+        return body
+    if not any(e.get('type') == 'move' for e in body.get('events') or ()):
+        return body
+    event = {'type': 'beat', 'tags': ['go_declare'],
+             'evidence': 'Player declared: %s. Resolution: Kit declared go none; he stays where he is.'
+                         % str(body.get('action') or '')[:300]}
+    return {**body, 'events': [event], 'kind': 'feature_act', 'public_event': act_event(body.get('action') or ''),
+            'stays': True}
+
+
 def _declare_existing(runtime, adjudicator, body, plan):
     """``body`` plus the engine's outcome of the acts Kit declared (runtime/kit_acts.py): the
     handled feature's line, what it holds, the trigger it sets off; the downed PC's foes'
     turns on her call. Resolved on the state after this turn's adjudicated events, with this
     adjudicator's dice. Every host path (bridge one-pass, staged, API) goes through here."""
     acts = kit_acts.check(plan, body)
+    body = _stays_if_she_says(body, plan)
     # E6: a truth an actor who knows it tells this turn is not "still hidden" in the performance.
     told = kit_claims.told_truths(plan.get('claims'), body.get('claims_here'), runtime.source())
     if told:
@@ -7497,6 +7518,9 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
         # Kit's declared go replaced the engine's read (declare): the commit checks the move.
         record['declared'] = {**(record.get('declared') or {}),
                               'go': {'exit': body['go']['exit'], 'how': body['go']['how'], 'events': len(body['events'])}}
+    if body.get('stays'):
+        # She said he stays (go none) where the engine read a move: the commit checks the stay.
+        record['declared'] = {**(record.get('declared') or {}), 'stays': {'events': len(body['events'])}}
     if declared:
         record['declared'] = {**(record.get('declared') or {}), 'acts': declared['acts'], 'kind': declared['kind'],
                               **({'handoff': declared['handoff']} if declared.get('handoff') else {})}
@@ -7622,6 +7646,9 @@ def engine_line_record(body, plan, performance_variant, rejected, rejections):
     if body.get('go') and not ask:
         record['declared'] = {**(record.get('declared') or {}),
                               'go': {'exit': body['go']['exit'], 'how': body['go']['how'], 'events': len(body['events'])}}
+    if body.get('stays'):
+        # She said he stays (go none) where the engine read a move: the commit checks the stay.
+        record['declared'] = {**(record.get('declared') or {}), 'stays': {'events': len(body['events'])}}
     return record
 
 
@@ -8008,7 +8035,7 @@ def first_try_lines(runtime, body, planning_input):
     if planning_input.get('open_threads'):
         lines.append('Open threads are listed in open_threads: pay off or drop them before the scene ends.')
     if planning_input.get('acts'):
-        lines.append(' '.join(kit_acts.REMINDERS[field] for field in planning_input['acts']))
+        lines.append(' '.join(kit_acts.reminder(field, offer) for field, offer in planning_input['acts'].items()))
     held = planning_input.get('held_description')
     if held:
         lines.append(f"The roll is in ({held['roll']}): deliver the held {held['kind']} description now, "

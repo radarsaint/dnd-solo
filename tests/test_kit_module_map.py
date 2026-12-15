@@ -16,6 +16,7 @@ from pathlib import Path
 
 from runtime import kit_adventure, kit_claims, kit_lifecycle, kit_module_map, kit_rooms, kit_skim, kit_situation
 from runtime.state_context import InvalidChange, Runtime
+from kit_tells import she_goes
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / 'tests' / 'fixtures' / 'module_map'
@@ -426,7 +427,7 @@ class MapRoomTurns(Book):
         self.assertEqual(packet.get('stage'), 'one_pass', packet)
         body = json.loads(self.runtime.db.execute('SELECT body FROM kit_pending WHERE turn_id=?',
                                                   (packet['turn_id'],)).fetchone()[0])
-        bridge.complete(packet['turn_id'], {'decision': {}, 'performance': {'segments': [
+        bridge.complete(packet['turn_id'], {'decision': she_goes(packet), 'performance': {'segments': [
             {'speaker': 'Narrator', 'text': 'You do it.'}]}})
         return [e['type'] for e in body.get('events') or ()], self.runtime.load()[1]
 
@@ -507,7 +508,7 @@ class ArrivingInALocation(Book):
     def test_a_check_called_on_the_way_in_crosses_and_the_roll_answers_it(self):
         bridge = self._bridge()
         packet = bridge.prepare('I go to the mill yard and study the cart.', one_pass=True)
-        bridge.complete(packet['turn_id'], {'decision': {'roll_call': {
+        bridge.complete(packet['turn_id'], {'decision': {**she_goes(packet), 'roll_call': {
             'skill': 'Perception', 'mode': 'normal', 'target': 'none',
             'cause': {'kind': 'normal', 'ref': 'cart', 'roots': []},
             'outcomes': {'pass': 'The cart has been moved recently.', 'fail': 'The cart tells you nothing.'}}},
@@ -526,7 +527,7 @@ class ArrivingInALocation(Book):
         # that came back on return and let a second roll answer it again.
         bridge = self._bridge()
         packet = bridge.prepare('I go to the mill yard and study the cart.', one_pass=True)
-        bridge.complete(packet['turn_id'], {'decision': {'roll_call': {
+        bridge.complete(packet['turn_id'], {'decision': {**she_goes(packet), 'roll_call': {
             'skill': 'Perception', 'mode': 'normal', 'target': 'none',
             'cause': {'kind': 'normal', 'ref': 'cart', 'roots': []},
             'outcomes': {'pass': 'The cart has been moved recently.', 'fail': 'The cart tells you nothing.'}}},
@@ -534,7 +535,7 @@ class ArrivingInALocation(Book):
         self.assertEqual(bridge.prepare('17', one_pass=True).get('stage'), 'prepared_committed')
         for line in ('I go into the mill yard.', 'I go back to the toll bridge.'):  # doorstep model
             packet = bridge.prepare(line, one_pass=True)
-            bridge.complete(packet['turn_id'], {'decision': {}, 'performance': {'segments': [
+            bridge.complete(packet['turn_id'], {'decision': she_goes(packet), 'performance': {'segments': [
                 {'speaker': 'Narrator', 'text': 'You walk on.'}]}})
         self.assertEqual(self.runtime.source()['id'], self.room('1')['id'])
         _, state = self.runtime.load()
@@ -558,7 +559,7 @@ class ArrivingInALocation(Book):
                     self.runtime = None
                 bridge = self._bridge(fresh=True)
                 packet = bridge.prepare('I go to the mill yard.', one_pass=True)
-                output = {'decision': {}, 'performance': {'segments': [{'speaker': 'Narrator', 'text': line}]}}
+                output = {'decision': she_goes(packet), 'performance': {'segments': [{'speaker': 'Narrator', 'text': line}]}}
                 if leaks:
                     with self.assertRaises(InvalidChange):
                         bridge.complete(packet['turn_id'], output)  # one retry, naming her words
@@ -578,7 +579,7 @@ class ArrivingInALocation(Book):
         packet = bridge.prepare('I go to the mill yard and study the cart.', one_pass=True)
         # dm_3 is the toll bridge's secret in room 1; the call is checked against the room
         # arrived in, so it is not aimed at room 1's fact.
-        result = bridge.complete(packet['turn_id'], {'decision': {'roll_call': {
+        result = bridge.complete(packet['turn_id'], {'decision': {**she_goes(packet), 'roll_call': {
             'skill': 'Perception', 'mode': 'normal', 'target': 'dm_3',
             'cause': {'kind': 'normal', 'ref': 'cart', 'roots': []},
             'outcomes': {'pass': 'The cart has been moved recently.', 'fail': 'The cart tells you nothing.'}}},

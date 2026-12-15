@@ -15,6 +15,7 @@ from runtime.kit_agent import (FEATURE_MIN_WORDS, FEATURE_MIN_SEGMENTS, KitChatB
                                PRIVATE_INSTRUCTIONS, PerformanceRejected, check_scope, private_parts,
                                start_session)
 from runtime.state_context import InvalidChange
+from kit_tells import she_goes
 
 ROOT = Path(__file__).resolve().parents[1]
 WATCH = ROOT / 'tests/fixtures/rooms/watchroom.json'
@@ -286,7 +287,7 @@ class EightTurnPackets(unittest.TestCase):
                 {'speaker': speaker, 'text': text,
                  **({'reacts_to': (turn.get('line') or 'the landing')[:40]} if speaker == 'Kit' else {})}
                 for speaker, text in turn['speech']]}
-            decision = replay.kit_decision(expanded(packet), turn)
+            decision = {**she_goes(expanded(packet)), **replay.kit_decision(expanded(packet), turn)}
             output = {'decision': decision, 'performance': speech}
             if 'session_manifest' in packet:
                 output['manifest'] = {'session': packet['session_manifest']['hash'],

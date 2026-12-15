@@ -114,6 +114,17 @@ REMINDERS = {
 }
 
 
+def reminder(field, offer):
+    """Her card's line for one offered act. A go the tools read as a move is a question for her."""
+    if field == 'go' and (offer or {}).get('hint'):
+        label = str(((offer.get('exits') or {}).get(offer['hint'])) or offer['hint']).rstrip('.')
+        label = label[:1].lower() + label[1:]
+        return ('The tools read the player\'s words as leaving here (%s). Whether he goes is yours to say: '
+                'confirm it in go, pick another listed exit, or send go as {"exit": "none"} if he stays '
+                '(see act_rules).' % label)
+    return REMINDERS[field]
+
+
 def _is_none(value):
     return isinstance(value, dict) and set(value) in ({'target', 'act'}, {'target', 'act', 'reason'}) and \
         str(value.get('target')).strip().casefold() == NONE and str(value.get('act')).strip().casefold() == NONE
@@ -284,6 +295,9 @@ def check(plan, body):
                        'listed).' if field == 'handles' else
                        ': the engine did not read this message, so declare every act in it (an object or '
                        'environment act as kind object).' if field == 'combat_acts' else
+                       ': the tools read his words as leaving by %s; say whether he goes ({"exit": "%s"}), '
+                       'by another listed exit, or stays ({"exit": "none"}).' % (
+                           offers[field].get('hint'), offers[field].get('hint')) if field == 'go' else
                        ' ({"act": "attack"} or {"act": "turn_away"}).'))
         value = declared(plan, field)
         if value is None:
