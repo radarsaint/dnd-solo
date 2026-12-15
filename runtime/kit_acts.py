@@ -104,7 +104,8 @@ GO_RULE = ('go: when the player leaves here this turn by one of the listed exits
            'as at the table: an open place (a yard, a road) he walks straight into; a building, door or guarded '
            'way he reaches at its threshold, seeing only what the doorway shows. Add "into": true when your words '
            'carry him through that threshold in the same move. From a threshold, the exit labelled "Into ..." is '
-           'the way in.')
+           'the way in. Before you describe a place he walks into, look_up its name (for example "the grinding '
+           'floor") and the tools tell you what anyone there can see, so your words match the book.')
 RULES = {'handles': HANDLES_RULE, 'downed': DOWNED_RULE, 'combat_acts': _combat_acts_rule(), 'go': GO_RULE}
 REMINDERS = {
     'handles': 'This turn offers handles: if the player works a listed feature, you can record it (see act_rules).',

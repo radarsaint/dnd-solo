@@ -229,6 +229,25 @@ class HerCardSeparatesFindsFromNotes(Variant):
             self.assertNotIn('no notes', kit_lookup.look_up(self.runtime, source, state, ['notes'])['notes'])
 
 
+class ABareTotalAnswersHerCall(Variant):
+    """Book A table test (2026-12-15): she called Perception with no target number and the player's
+    "18" reached her card as plain chat."""
+
+    def test_the_card_says_the_total_answers_her_call(self):
+        bridge = self.bridge('3')
+        packet = bridge.prepare('I look the room over carefully.', one_pass=True)
+        bridge.complete(packet['turn_id'], {'decision': {'roll_call': {
+            'skill': 'Perception', 'mode': 'normal', 'target': 'none',
+            'cause': {'kind': 'normal', 'ref': 'none', 'roots': []}}},
+            'performance': {'segments': [{'speaker': 'Kit', 'text': 'Roll me Perception.'}]}})
+        answered = bridge.prepare('18', one_pass=True)
+        card = '\n'.join(answered.get('first_try') or ())
+        # The fixture's book route finds the trapdoor on this roll; either way her card names the
+        # total as the answer to her call.
+        self.assertIn('Perception 18', card)
+        self.assertIn('the roll you called', card)
+
+
 class RecordTakesSecrets(Variant):
     def record(self, beat):
         from runtime.kit_agent import record_hand_beat

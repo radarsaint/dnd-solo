@@ -367,9 +367,15 @@ def lines(source, state, body, planning_input, move_kind=None, notebook_state=No
                    'pass, what this roll could find; on a fail, only what anyone would see. The target number '
                    '(DC) is best kept behind your screen; a line that says it comes back to you.'
                    % ('passed' if outcome['result'] == 'pass' else 'failed'))
+    elif outcome.get('result') == 'found':
+        out.append('The player\'s %s answers the roll you called, and the book has that roll find something: '
+                   'the player will most likely want to hear what it found, in your own words.' % outcome['rolled'])
     elif outcome.get('result') == 'kit_rules':
-        out.append('The player rolled, and the book gives no target number for this, so what the roll finds is '
-                   'your call.')
+        rolled = outcome.get('rolled')
+        out.append('The player rolled%s for the roll you called, and there is no target number for it, so what '
+                   'the roll finds is your call. If it finds one of the hidden things here, the lines about them '
+                   'say how the book has each found; reveal what it finds in your decision (reveals).'
+                   % (' %s' % rolled if rolled else ''))
     if kind == 'kit_ruling':
         out.append('Nothing is decided yet: what happens is your call. If the outcome is uncertain and it '
                    'matters, a roll is probably the right move (roll_call, with a line for a pass and a line for '

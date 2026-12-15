@@ -5777,6 +5777,14 @@ def prepare_inputs(runtime, revision, state, action, resolution, use_memory, one
         beat = next((e for e in resolution.events if e.get('type') == 'beat' and 'check' in (e.get('tags') or ())), None)
         if beat and 'DM only' in beat.get('evidence', ''):
             planning_input['check_outcome'] = {'result': 'kit_rules', 'evidence': beat['evidence']}
+    called = state.get('pending_check') or {}
+    total = re.fullmatch(r'\s*(\d{1,2})\s*\.?\s*', action or '')
+    if called.get('skill') and total and not planning_input.get('check_outcome'):
+        # A bare total answering the roll she called (Book A table test: "18" reached her card as
+        # plain chat). Say so; and when the book's own route already found something, say that.
+        rolled = '%s %s' % (str(called['skill']).replace('_', ' ').title(), total.group(1))
+        found = any(e.get('type') in ('reveal_fact', 'secret_revealed', 'claim_learned') for e in resolution.events)
+        planning_input['check_outcome'] = {'result': 'found' if found else 'kit_rules', 'rolled': rolled}
     oracle = detail_oracle(runtime, state, action, resolution.kind)
     if oracle:
         # Private: the slot, canon, texture, and a seeded deal for the detail decision.
