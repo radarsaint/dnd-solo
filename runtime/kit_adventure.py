@@ -1418,13 +1418,28 @@ def _cut(text):
     return text[:FACT_MAX_CHARS].rsplit(' ', 1)[0]
 
 
+# DM text that hands over what follows as writing or speech: "The last entry reads:", "It says:",
+# "the following is written:". Only a line that ends on the colon.
+_HANDOUT_CUE = re.compile(r'\b(?:reads?|says?|said|written|inscribed|inscription|carved|following|message|letter|'
+                          r'note|entry|scrawled|states?)\b[^:]{0,40}:\s*$', re.I)
+
+
 def _split(span, base):
     """(read_aloud, dm) lists of (offset, sentence) from a location's body."""
     from . import kit_labels
     read, dm, at = [], [], 0
+    last_dm, handout = '', False
     for line in span.split('\n'):
         stripped = line.strip()
-        target = read if stripped.startswith('>') else dm
+        if stripped.startswith('>'):
+            # A boxed or italic passage the DM text introduces as writing or speech ("The last entry
+            # reads:") is a handout the player earns, not what anyone there sees (Book A table test:
+            # the diary's words showed as the loft's visible description).
+            if not handout and _HANDOUT_CUE.search(last_dm):
+                handout = True
+        elif stripped:
+            last_dm, handout = stripped, False
+        target = read if stripped.startswith('>') and not handout else dm
         content = stripped.lstrip('>').strip()
         if content:
             inner = line.find(content)
