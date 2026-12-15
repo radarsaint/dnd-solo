@@ -12,7 +12,8 @@ import re
 
 from . import kit_card, kit_notebook
 
-WHAT_WORKS = ('What you can look up: "hidden 1" (what a hidden thing on your card is); the name of a place, '
+WHAT_WORKS = ('What you can look up: "hidden 1" (what a hidden thing on your card is); "notes" (the book\'s notes '
+              'for you about this place); the name of a place, '
               'person or thing in the book (for example "the sarcophagus" or "the nave"); "sheet" (the '
               'character\'s whole sheet); "stats: <name or hidden N>" (a creature\'s numbers); "said: '
               '<word>" (what you have already told the player that mentions it); and "notebook" or "notebook: <words>" '
@@ -35,11 +36,25 @@ def look_up(runtime, source, state, queries):
             told[asked] = stats(source, state, asked.split(':', 1)[1].strip(), hidden)
         elif low == 'notebook' or low.startswith('notebook:'):
             told[asked] = kit_notebook.look_up(source, state, asked.split(':', 1)[1].strip() if ':' in asked else '')
+        elif low in ('notes', 'book notes', 'the notes', 'my notes'):
+            told[asked] = notes(source, state, hidden)
         elif low.startswith('said:'):
             told[asked] = said(runtime, asked.split(':', 1)[1].strip())
         else:
             told[asked] = book(source, state, asked, hidden)
     return told
+
+
+def notes(source, state, hidden):
+    """The book's hidden DM notes for this spot that are not things to be found, word for word."""
+    findable = {key for kind, key in hidden.values() if kind == 'thing'}
+    known = set(state.get('known_facts') or ())
+    lines = [str(fact.get('text') or '').strip() for key, fact in (source.get('facts') or {}).items()
+             if isinstance(fact, dict) and not fact.get('visible') and key not in known
+             and fact.get('area') == state.get('area') and key not in findable and fact.get('text')]
+    if not lines:
+        return 'The book has no notes here that the player has not learned.'
+    return ' | '.join(lines)
 
 
 def _plain(text):

@@ -206,6 +206,29 @@ class SheSaysWhatSheReveals(Variant):
         self.assertIn('roll_call.secret', said)
 
 
+class HerCardSeparatesFindsFromNotes(Variant):
+    """Book A table test (2026-12-15): the mill yard's card listed 29 "hidden things", the book's DM
+    notes among them (who the miller is, a sidebar heading, a plain exit), while the real secret
+    and how to find it were off the card. Hidden things are what can be found; notes are notes."""
+
+    def test_hidden_things_are_findable_and_the_notes_are_counted(self):
+        from runtime import kit_card, kit_lookup
+        source, state = self.play('3')
+        hidden = kit_card.hidden_things(source, state)
+        owners = kit_secrets.fact_owners(source)
+        for handle, kind, key, how in hidden:
+            if kind == 'thing':
+                self.assertTrue(key in owners or kit_card._findable(source, source.get('triggers') or [], key), key)
+        trapdoor = [h for h in hidden if h[2] == source['claims'][TRAPDOOR]['fact']]
+        self.assertEqual(len(trapdoor), 1)
+        self.assertNotIn(TRAPDOOR, trapdoor[0][3])  # her card says that, not what
+        told = kit_card.look_up(source, state, [trapdoor[0][0]])[trapdoor[0][0]]
+        self.assertIn('roll_call.secret "%s"' % TRAPDOOR, told)  # her own look-up says what
+        notes = kit_card.book_notes(source, state)
+        if notes:
+            self.assertNotIn('no notes', kit_lookup.look_up(self.runtime, source, state, ['notes'])['notes'])
+
+
 class RecordTakesSecrets(Variant):
     def record(self, beat):
         from runtime.kit_agent import record_hand_beat

@@ -177,6 +177,12 @@ def hidden_things(source, state):
     things = [key for key, fact in facts.items()
               if isinstance(fact, dict) and not fact.get('visible') and key not in known
               and fact.get('area') == state.get('area')]
+    if source.get('_module_map'):
+        # A Module Map book: its hidden DM text is her book notes, not things to find (Book A table
+        # test: 29 "hidden things" in the mill yard, a sidebar heading and a plain exit among them).
+        # A hidden thing is one a secret uncovers, one held inside another, one a trigger brings out,
+        # or magic. The notes stay guarded as before; book_notes counts them for her card.
+        things = [key for key in things if _findable(source, triggers, key)]
     handle = {key: 'hidden %d' % (n + 1) for n, key in enumerate(creatures + things)}
     found = []
     for key in creatures:
@@ -225,13 +231,66 @@ def hidden_things(source, state):
                 woken = [handle[a] for a in trigger.get('actors') or () if a in handle]
                 if woken:
                     how.append('Disturbing it wakes %s.' % ' and '.join(woken))
+        how += _secret_ways(source, state, key)
         if fact.get('magic'):
             how.append('Detect Magic would sense it.')
-        if not any(line.startswith(('It is in', 'It is inside', 'It comes out')) for line in how):
+        if not any(line.startswith(('It is in', 'It is inside', 'It comes out', 'A ', 'An ', 'Anyone', 'Someone'))
+                   for line in how):
             how.append('The book does not say how it is found; a careful search of the right spot, with an '
                        'Investigation or Perception roll you call, is fair.')
         found.append(('thing', key, ' '.join(how)))
     return [(handle[key], kind, key, how) for kind, key, how in found]
+
+
+def _secret_of(source, key):
+    """The book secret that uncovers fact ``key``, or None."""
+    from . import kit_secrets
+    return kit_secrets.fact_owners(source).get(key) if source.get('_module_map') else None
+
+
+def _findable(source, triggers, key):
+    facts = source.get('facts') or {}
+    if _secret_of(source, key) or (facts.get(key) or {}).get('magic'):
+        return True
+    for held in facts.values():
+        holds = (held.get('handling') or {}).get('holds') if isinstance(held, dict) else None
+        if key == holds or (isinstance(holds, list) and key in holds):
+            return True
+    return any(key in (t.get('reveals') or ()) or (t.get('on') or {}).get('disturb') == key for t in triggers)
+
+
+def _secret_ways(source, state, key):
+    """How the book says its secret is found from here, in plain sentences."""
+    from . import kit_secrets
+    secret = _secret_of(source, key)
+    record = kit_secrets.table(source).get(secret) if secret else None
+    if not record:
+        return []
+    out = []
+    for route in kit_secrets.routes(record, source, state):
+        if route['route'] == 'notice':
+            out.append('Anyone looking here would see it.')
+        elif route['route'] in ('check', 'passive'):
+            skills = ' or '.join(str(s).capitalize() for s in route.get('skills') or ()) or 'a'
+            dc = route.get('dc')
+            out.append('%s %s roll you call finds it%s.' % (
+                'An' if skills[:1] in 'AEIOU' else 'A', skills, ' (the book suggests %s)' % (dc.get('value') if isinstance(dc, dict) else dc) if dc else ''))
+        elif route['route'] == 'told':
+            out.append('Someone here knows it and could tell it.')
+    if out:
+        out.append('Look it up to learn its secret\'s name for roll_call.secret.')
+    return out
+
+
+def book_notes(source, state):
+    """How many of the book's hidden DM notes for this spot are not things to be found."""
+    if not source.get('_module_map'):
+        return 0
+    known = set(state.get('known_facts') or ())
+    findable = {key for _, kind, key, _ in hidden_things(source, state) if kind == 'thing'}
+    return sum(1 for key, fact in (source.get('facts') or {}).items()
+               if isinstance(fact, dict) and not fact.get('visible') and key not in known
+               and fact.get('area') == state.get('area') and key not in findable)
 
 
 def look_up(source, state, handles):
@@ -254,6 +313,11 @@ def look_up(source, state, handles):
                                                    'It wants: %s' % spec['motive'] if spec.get('motive') else '')))
         else:
             told[handle] = str(((source.get('facts') or {}).get(key) or {}).get('text') or key.replace('_', ' '))
+            secret = _secret_of(source, key)
+            if secret:
+                told[handle] += (' This is the book\'s secret "%s": a roll you call with roll_call.secret "%s" '
+                                 'reveals it on a pass; when the fiction earns it another way, decision.reveals '
+                                 'records it.' % (secret, secret))
     return told
 
 
@@ -337,6 +401,12 @@ def lines(source, state, body, planning_input, move_kind=None, notebook_state=No
             else:
                 names = ', '.join(handles[:-1]) + ' and ' + handles[-1]
                 out.append('%s (%ss): %s' % (names[0].upper() + names[1:], kind, how.replace('It ', 'Each ', 1)))
+    notes = book_notes(source or {}, state)
+    if notes:
+        out.append('The book has %d note%s for you about this place that the player has not learned (who people '
+                   'really are, what they hide, how things work). %s yours to read with look_up "notes"; they '
+                   'are not things to be found, and they stay unsaid until the player learns them.'
+                   % (notes, '' if notes == 1 else 's', 'It is' if notes == 1 else 'They are'))
     craft = MOVE_CRAFT.get(move_kind or '')
     if craft:
         out.append('What usually works well here: ' + craft)
