@@ -90,7 +90,7 @@ class BrendonsLinesAreTableTalk(TableTalkCase):
         assert_advised(self, 'turn_mode must be meta',
                        decision_notes(self.runtime, 'annoyed', json.loads(json.dumps({**plan, 'turn_mode': 'banter'}))))
         self.bridge.decide('annoyed', plan)
-        with self.assertRaisesRegex(InvalidChange, 'no NPC hears or answers'):
+        with self.assertRaisesRegex(InvalidChange, 'no one in the room hears it or answers'):
             self.bridge.finish('annoyed', {'segments': KIT_ANSWER['segments'] + [
                 {'speaker': 'Dealer', 'text': 'Tests? We only test our luck here, friend.'}]})
         self.assertEqual(self.bridge.finish('annoyed', KIT_ANSWER)['revision'], 1)

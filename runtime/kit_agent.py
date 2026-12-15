@@ -5252,7 +5252,8 @@ def check_speech(speech, plan, public_view, player_action, action_kind=None, gua
 
 def check_table_talk_unheard(segments):
     require(not any(is_npc_speaker(segment['speaker']) for segment in segments),
-            'Table talk is the player talking to Kit; no NPC hears or answers it')
+            'Table talk is the player talking to you, Kit, out of the scene, so no one in the room hears it '
+            'or answers. What usually works is answering him yourself, as Kit.')
 
 
 def check_claimed_numbers(segments, plan, guards, player_action, game_terms=()):
