@@ -143,5 +143,19 @@ class SheReadsAhead(Variant):
                 self.assertNotIn(secret['player_text'], answer)
 
 
+class TouchIsNotAFeeling(unittest.TestCase):
+    """Book A rerun (2026-12-15): "You feel under the stern seat" came back as deciding his feelings."""
+
+    def test_feeling_for_something_is_touch(self):
+        from runtime.kit_guards import check_player_agency
+        from runtime.state_context import InvalidChange
+        for line in ('You feel under the stern seat for the plug.', 'You felt along the wall.',
+                     'You feel cold water over your boots.'):
+            check_player_agency([{'speaker': 'Narrator', 'text': line}])
+        for line in ('You feel afraid.', 'You feel relieved.', 'You feel the weight of every stare.'):
+            with self.assertRaises(InvalidChange):
+                check_player_agency([{'speaker': 'Narrator', 'text': line}])
+
+
 if __name__ == '__main__':
     unittest.main()

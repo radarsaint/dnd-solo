@@ -1420,8 +1420,8 @@ def _cut(text):
 
 # DM text that hands over what follows as writing or speech: "The last entry reads:", "It says:",
 # "the following is written:". Only a line that ends on the colon.
-_HANDOUT_CUE = re.compile(r'\b(?:reads?|says?|said|written|inscribed|inscription|carved|following|message|letter|'
-                          r'note|entry|scrawled|states?)\b[^:]{0,40}:\s*$', re.I)
+_HANDOUT_CUE = re.compile(r'\b(?:reads?|says?|said|written|inscribed|inscription|carved|following|messages?|letters?|'
+                          r'notes?|entry|entries|lines?|scrawled|states?|this one)\b[^:]{0,40}:\s*$', re.I)
 
 
 def _split(span, base):

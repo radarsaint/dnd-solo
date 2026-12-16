@@ -369,6 +369,22 @@ class AHandoutIsNotWhatAnyoneSees(unittest.TestCase):
             self.assertIn('Sacks of grain', shown)
             self.assertNotIn('new silver', shown)
 
+    def test_book_a_nook_shows_the_room_not_the_ledger(self):
+        # Book A rerun (2026-12-15): "Among its entries, repeated every month, is this one:" did not
+        # read as a cue, so the ledger line inside the locked strongbox was what anyone there sees.
+        from runtime import kit_adventure
+        book = Path(__file__).resolve().parent / 'fixtures' / 'books' / 'book_a_millrace_hollow.pdf'
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / 'kit.sqlite'
+            kit_adventure.import_adventure(db, pdf=str(book))
+            index, _ = kit_adventure._load(db)
+            key = next(k for k, item in index['locations'].items() if 'Nook' in str(item.get('name')))
+            done = kit_adventure.compile_location(db, key, neighbours=False)
+            room = json.loads(Path(done['room']).read_text(encoding='utf-8'))
+            shown = ' '.join(f['text'] for f in room['facts'].values() if f.get('visible'))
+            self.assertIn('camp bed', shown)
+            self.assertNotIn('chute door and silence', shown)
+
 
 if __name__ == '__main__':
     unittest.main()
