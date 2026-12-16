@@ -13,7 +13,7 @@ import re
 from . import kit_card, kit_notebook
 
 WHAT_WORKS = ('What you can look up: "hidden 1" (what a hidden thing on your card is); "notes" (the book\'s notes '
-              'for you about this place); the name of a place, '
+              'for you about this place); the name of a place (here, or one way on, to read ahead), '
               'person or thing in the book (for example "the sarcophagus" or "the nave"); "sheet" (the '
               'character\'s whole sheet); "stats: <name or hidden N>" (a creature\'s numbers); "said: '
               '<word>" (what you have already told the player that mentions it); and "notebook" or "notebook: <words>" '
@@ -201,7 +201,54 @@ def book(source, state, query, hidden):
         if state_context.unperceived(live):
             return 'Nobody the player has met goes by that name.'
         return _person(state, key, live)
+    ahead = _ahead(source, state, low)
+    if ahead:
+        return ahead
     return 'Nothing in the book matches "%s". %s' % (query, WHAT_WORKS)
+
+
+def _ahead(source, state, low):
+    """A place one way on from here (an area's room_link), read ahead the way a DM turns the page
+    (Book A rerun, 2026-12-15: she could not read the landing before the player walked into it).
+    Its description and the book's notes for it; what is to be found there stays hidden."""
+    from . import kit_rooms
+    from .kit_adventure import resolved_arrival
+    exits = [e for e in (source.get('exits') or {}).values() if isinstance(e, dict)]
+    for key, area in (source.get('areas') or {}).items():
+        link = area.get('room_link') if isinstance(area, dict) else None
+        if not isinstance(link, dict) or not link.get('room'):
+            continue
+        ways = [str(e.get('name') or '') for e in exits if key in (e.get('areas') or ())]
+        names = set().union(*(_words(re.sub(r'^the way (?:to|into|back to)\s+', '', w, flags=re.I)) for w in ways)) \
+            if ways else set()
+        if low not in names:
+            continue
+        name = ways[0] if ways else ''
+        try:
+            other = kit_rooms.load_link(link)
+        except Exception:  # an unreadable room ahead is no answer, never a crash
+            return None
+        arrival = resolved_arrival(link, other)
+        inside = [k for k in kit_rooms.room_areas(other) if k in other['areas']] or [arrival]
+        known = set(state.get('known_facts') or ())
+        out = []
+        for spot in inside:
+            there = {'area': spot, 'known_facts': list(known)}
+            try:
+                hidden = {h: (kind, k) for h, kind, k, _ in kit_card.hidden_things(other, there)}
+            except Exception:
+                hidden = {}
+            out.append(_place(other, there, spot, other['areas'][spot], known).replace(' The player is not here now.', ''))
+            told = notes(other, there, hidden)
+            if not told.startswith('The book has no notes'):
+                out.append('The book\'s notes for you there: ' + told)
+            if hidden:
+                out.append('%d hidden thing%s there; you will see %s on your card when he is there.' % (
+                    len(hidden), '' if len(hidden) == 1 else 's', 'it' if len(hidden) == 1 else 'them'))
+        out.append('This is a place ahead of the player, %s; he has not been there.' % (
+            'through %s' % name if name else 'one way on'))
+        return ' '.join(out)
+    return None
 
 
 def _place(source, state, key, area, known):

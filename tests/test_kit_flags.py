@@ -125,5 +125,23 @@ class TheToolsRollIsAFlag(Variant):
         self.assertEqual(self.runtime.load()[1]['pending_check']['skill'], 'stealth')
 
 
+class SheReadsAhead(Variant):
+    """Book A rerun (2026-12-15): the player walked toward the landing and she could not read it.
+    A DM turns the page before the party gets there; what is to be found there stays hidden."""
+
+    def test_a_place_one_way_on_is_hers_to_read(self):
+        from runtime import kit_lookup, kit_rooms, kit_secrets
+        bridge = self.bridge('2')
+        bridge.prepare('I look around the yard.', one_pass=True)
+        answer = kit_lookup.look_up(self.runtime, self.runtime.source(), self.runtime.load()[1],
+                                    ['Grinding Floor'])['Grinding Floor']
+        self.assertIn('This is a place ahead of the player', answer)
+        self.assertIn('hidden thing', answer)
+        ahead = kit_rooms.load_room(self.rooms['3'])
+        for secret in kit_secrets.table(ahead).values():
+            if secret.get('player_text'):
+                self.assertNotIn(secret['player_text'], answer)
+
+
 if __name__ == '__main__':
     unittest.main()
