@@ -173,6 +173,18 @@ flag means the tools do not act on their guess, and the turn is never refused fo
 answer is not on the list, the act that does it (go, roll_call, reveals) is still hers to send, and an
 act she sends outright wins over the flag.
 
+**Built so far (PR #312):**
+
+- *The move.* When the tools read the player's words as leaving, the flag lists the exits; for a way
+  into another place it offers both "he goes to it and stops at the way in" and "he goes on inside"
+  (arrival is contextual), then he stays, his words were unclear (ask him), and the two ignores. The
+  offer is always built from where he stands, also when the rest of his words were read in the new
+  place ("I go into the mill and study the flour").
+- *A roll the tools call.* "The tools think this needs a Stealth roll from the player": call it, no
+  roll is needed (she says what happens), or the two ignores. Left unanswered, her own words decide
+  (the text is the game): if she told the player to roll, the roll stands; if not, there is none and
+  her lines stand. It is never a refusal.
+
 **Walls are not flags.** What the tools *guard* (a secret leaking, the player's own choices, who can
 speak) still stops a turn. Those are the screen, not suggestions.
 

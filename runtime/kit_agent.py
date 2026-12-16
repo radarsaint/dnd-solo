@@ -1364,7 +1364,20 @@ class RoomAdjudicator:
                 result = dataclasses.replace(result, events=list(result.events) + [
                     {'type': 'pc_position', 'at_exit': key,
                      'evidence': f'Player declared: {action[:200]}. Resolution: the PC stands at that doorway.'}])
-        return self._offer_go(self._offer_combat_acts(self._offer_downed(result), action, state), action, state)
+        return self._offer_roll(self._offer_go(self._offer_combat_acts(self._offer_downed(result), action, state),
+                                               action, state))
+
+    @staticmethod
+    def _offer_roll(result):
+        """A roll the tools called for the player's act reaches Kit as a flag (runtime/kit_flags.py):
+        call it, rule without it, or ignore it (Book A rerun, 2026-12-15: "Roll Stealth for it"
+        came back to her as a line she had to say)."""
+        if result.kind != 'check_called':
+            return result
+        called = next((e.get('check') for e in result.events if e.get('type') == 'pending_check' and e.get('check')), None)
+        if not called or not called.get('skill'):
+            return result
+        return dataclasses.replace(result, offers={**(result.offers or {}), 'roll': {'skill': called['skill']}})
 
     # What main's parser says when it cannot read a deed: in a running fight on his turn these
     # become Kit's declaration (combat_acts), not a pending ruling (#122). A missing roll stays an ask.
@@ -1421,14 +1434,28 @@ class RoomAdjudicator:
         her as a flag (runtime/kit_flags.py): she picks the exit, another exit or that he stays,
         or ignores it; unanswered, he stays (Book A table test, 2026-12-15: "I step out" moved him
         into the loft though she left go out and her words kept him where he was)."""
-        if is_ooc(action) or self.choice or (result.offers or {}).get('go') or _in_a_fight(state, result) or \
+        moved = next((e.get('exit') for e in result.events if e.get('type') == 'move'), None)
+        had = (result.offers or {}).get('go')
+        if had and moved and had.get('from', state.get('area')) != state.get('area'):
+            # "I go into the mill and study the flour": the rest of the words were read in the
+            # new place, and that read offered the new place's exits, so the engine's own move
+            # was never put to her (Book A rerun, 2026-12-15). The move is from here.
+            had = None
+        if is_ooc(action) or self.choice or had or _in_a_fight(state, result) or \
                 result.kind == INTERSTITIAL_KIND:
             return result
         exits = self._go_offer(state)
         if not exits:
             return result
-        moved = next((e.get('exit') for e in result.events if e.get('type') == 'move'), None)
-        offer = {'exits': exits, 'hint': moved if moved in exits else None}
+        offer = {'exits': exits, 'hint': moved if moved in exits else None, 'from': state.get('area')}
+        areas = (self.source or {}).get('areas') or {}
+        doors = [key for key in exits
+                 if any(area != state.get('area') and (areas.get(area) or {}).get('room_link')
+                        for area in (((self.source or {}).get('exits') or {}).get(key) or {}).get('areas', ()))]
+        if doors:
+            # These lead into another place: whether he stops at its way in or goes on inside is
+            # hers to say (arrival is contextual), so the flag offers both.
+            offer['doors'] = doors
         return dataclasses.replace(result, offers={**(result.offers or {}), 'go': offer})
 
     def _go_instead(self, exc, action, state):
@@ -5852,8 +5879,8 @@ def prepare_inputs(runtime, revision, state, action, resolution, use_memory, one
     if resolution.kind == 'check_called':
         # Private: the engine called the PC's roll for this act; nothing is resolved yet.
         planning_input['check_called'] = {
-            'rule': 'The act needs the player\'s roll and none was stated. Say the call in one short line '
-                    '(the skill named in the event); resolve nothing, describe no outcome. The player rolls in Avrae.'}
+            'rule': 'The tools think the act needs the player\'s roll (see the flag on your card). If you call '
+                    'it, say the call in one short line and describe no outcome yet; the player rolls in Avrae.'}
     # Private, and only when live state establishes a pinned situation.
     # The player sentence is not consulted. Never copied into the performer packet.
     judgment = kit_judgment.select(source, post_event_state, resolution.kind)
@@ -6738,6 +6765,32 @@ def _stays_if_she_says(body, plan):
             'stays': True}
 
 
+def _said(performance):
+    """Her lines as one text, for checking what she told (no length rule: that is the window's)."""
+    return '\n'.join(str(segment.get('text') or '') for segment in (performance or {}).get('segments') or ())
+
+
+def _no_roll_unless_she_keeps(body, plan, spoken=None):
+    """The tools called a roll for the player's act (offers roll). Her letter on its flag decides:
+    "Call it" keeps the roll; any other answer means no roll, and what happens is hers to say.
+    Left unanswered, her own words decide (the text is the game): if she told the player to roll,
+    the roll stands; if not, there is none. ``spoken`` None: her words are not in yet, so an
+    unanswered flag waits for them."""
+    if not ((body.get('acts') or {}).get('roll')) or (plan or {}).get('ask_player') or body.get('no_roll'):
+        return body
+    chosen = kit_flags.apply(dict(plan or {}), kit_flags.build(body.get('acts')))
+    if kit_flags.keeps_roll(chosen):
+        return body
+    unanswered = any(item.get('about') == 'roll' and item.get('pick') is None for item in chosen)
+    if unanswered and (spoken is None or not untold_sentences(spoken, body.get('public_event') or '')):
+        return body
+    event = {'type': 'beat', 'tags': ['no_roll'],
+             'evidence': 'Player declared: %s. Resolution: the tools called a roll; Kit ruled without it.'
+                         % str(body.get('action') or '')[:300]}
+    return {**body, 'events': [event], 'kind': 'kit_ruling', 'public_event': act_event(body.get('action') or ''),
+            'no_roll': True}
+
+
 def _declare_existing(runtime, adjudicator, body, plan):
     """``body`` plus the engine's outcome of the acts Kit declared (runtime/kit_acts.py): the
     handled feature's line, what it holds, the trigger it sets off; the downed PC's foes'
@@ -6746,6 +6799,7 @@ def _declare_existing(runtime, adjudicator, body, plan):
     kit_flags.apply(plan, kit_flags.build(body.get('acts')))  # the same in place; a no-op the second time
     acts = kit_acts.check(plan, body)
     body = _stays_if_she_says(body, plan)
+    body = _no_roll_unless_she_keeps(body, plan)
     # E6: a truth an actor who knows it tells this turn is not "still hidden" in the performance.
     told = kit_claims.told_truths(plan.get('claims'), body.get('claims_here'), runtime.source())
     if told:
@@ -7573,6 +7627,9 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
     if body.get('stays'):
         # She said he stays (go none) where the engine read a move: the commit checks the stay.
         record['declared'] = {**(record.get('declared') or {}), 'stays': {'events': len(body['events'])}}
+    if body.get('no_roll'):
+        # She ruled without the roll the tools called: the commit checks her one beat.
+        record['declared'] = {**(record.get('declared') or {}), 'no_roll': {'events': len(body['events'])}}
     chosen = kit_flags.apply(dict(plan or {}), kit_flags.build(body.get('acts')))
     if chosen:
         # What she picked for each flag; a "misread" goes on the list of the tools' mistakes.
@@ -7705,6 +7762,9 @@ def engine_line_record(body, plan, performance_variant, rejected, rejections):
     if body.get('stays'):
         # She said he stays (go none) where the engine read a move: the commit checks the stay.
         record['declared'] = {**(record.get('declared') or {}), 'stays': {'events': len(body['events'])}}
+    if body.get('no_roll'):
+        # She ruled without the roll the tools called: the commit checks her one beat.
+        record['declared'] = {**(record.get('declared') or {}), 'no_roll': {'events': len(body['events'])}}
     chosen = kit_flags.apply(dict(plan or {}), kit_flags.build(body.get('acts')))
     if chosen:
         # What she picked for each flag; a "misread" goes on the list of the tools' mistakes.
@@ -8084,8 +8144,6 @@ def first_try_lines(runtime, body, planning_input):
             lines.append('%s has something to raise and has waited long enough%s. It usually plays best as their '
                          'own move this turn, in their own voice, leaving the player an opening.'
                          % (item.get('by'), ': "%s"' % item['text'] if item.get('text') else ''))
-    if planning_input.get('check_called'):
-        lines.append('The engine called the PC\'s roll for this act: say the call in one short line; no outcome yet.')
     if planning_input.get('standing_check'):
         held = planning_input['standing_check']
         actors = runtime.source().get('actors') or {}
@@ -9245,7 +9303,8 @@ class KitChatBridge:
         if pending['plan'] is None:
             raise HostSequenceError('Complete private decision before performance: call decide '
                                     'with the private decision first, then finish.', 'decide')
-        body = self._declared(turn_id, pending['body'], pending['plan'])
+        body = _no_roll_unless_she_keeps(self._declared(turn_id, pending['body'], pending['plan']), pending['plan'],
+                                         _said(speech))
         self._check_degraded_allowed(turn_id, degraded)
         variant = (self.runtime.kit_timing(turn_id) or {}).get('performance_variant', 'current')
         record = self._checked_or_log(turn_id, body, pending['plan'], speech, variant, degraded)
@@ -9792,7 +9851,8 @@ class KitChatBridge:
         else:
             plan = self._same_fixed_plan(pending['plan'], plan, state, body)
         self.runtime.save_kit_plan(turn_id, revision, plan, replace=True)
-        body = self._declared(turn_id, body, plan)
+        body = _no_roll_unless_she_keeps(self._declared(turn_id, body, plan), plan,
+                                         _said(output['performance']))
         unread = read_ahead_needed(self.runtime, revision, body.get('events') or [])
         if unread:
             raise ReadAhead(unread)

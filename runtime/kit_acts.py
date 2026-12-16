@@ -328,7 +328,10 @@ def model_view(offers):
         elif field == 'combat_acts' and offer:
             view['combat_acts'] = {key: list(offer.get(key) or ()) for key in ('targets', 'weapons', 'spells', 'reactions')}
         elif field == 'go' and offer:
-            view['go'] = {'exits': dict(offer['exits']), **({'hint': offer['hint']} if offer.get('hint') else {})}
+            view['go'] = {'exits': dict(offer['exits']), **({'hint': offer['hint']} if offer.get('hint') else {}),
+                          **({'doors': list(offer['doors'])} if offer.get('doors') else {})}
+        elif field == 'roll' and offer:
+            view['roll'] = {'skill': offer['skill']}
         elif field == 'downed' and offer:
             view['downed'] = {'foes': list(offer.get('names') or offer.get('foes') or ())}
             if offer.get('companions'):

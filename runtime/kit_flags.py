@@ -35,6 +35,16 @@ def _way(label):
     return 'He goes this way: %s.' % text
 
 
+def _place(label):
+    """The place an exit label leads to: "The way to Grinding Floor." -> "the Grinding Floor"."""
+    text = str(label).strip().rstrip('.')
+    for lead in ('The way to ', 'the way to ', 'Into ', 'into '):
+        if text.startswith(lead):
+            text = text[len(lead):].split(' (')[0]
+            break
+    return text if text.lower().startswith('the ') else 'the ' + text
+
+
 def build(acts):
     """The turn's flags from its act offers: [{id, about, says, options: [{key, label, act?, ignore?}],
     silence}]. Today one kind: the tools read the player's words as a move."""
@@ -43,8 +53,16 @@ def build(acts):
     if go.get('hint'):
         exits = go.get('exits') or {}
         order = [go['hint']] + [key for key in exits if key != go['hint']]
-        options = [{'label': _way(exits.get(key) or key), 'act': {'go': {'exit': key}}}
-                   for key in order[:MOST_EXITS]]
+        options = []
+        for key in order[:MOST_EXITS]:
+            if key in (go.get('doors') or ()) and key == go['hint']:
+                # Another place: he can stop at its way in or go on inside (arrival is contextual).
+                place = _place(exits.get(key) or key)
+                options.append({'label': 'He goes to %s and stops at the way in, seeing only what shows '
+                                         'from there.' % place, 'act': {'go': {'exit': key}}})
+                options.append({'label': 'He goes on into %s.' % place, 'act': {'go': {'exit': key, 'into': True}}})
+            else:
+                options.append({'label': _way(exits.get(key) or key), 'act': {'go': {'exit': key}}})
         options.append({'label': 'He stays where he is: the words were not a move.', 'act': {'go': {'exit': 'none'}}})
         options.append({'label': 'His words were unclear: you ask him what he means (your question goes in '
                                  'ask_player).', 'ask': True})
@@ -55,7 +73,24 @@ def build(acts):
         flags.append({'id': str(len(flags) + 1), 'about': 'go',
                       'says': "The tools read the player's words as leaving here.",
                       'options': options, 'silence': {'go': {'exit': 'none'}}})
+    roll = (acts or {}).get('roll') or {}
+    if roll.get('skill'):
+        name = str(roll['skill']).replace('_', ' ').title()
+        options = [{'label': 'Call it: tell the player to roll %s, in your own words.' % name, 'keep': True},
+                   {'label': 'No roll is needed: you say what happens.'},
+                   {'label': IGNORE_NOW, 'ignore': 'not_relevant'},
+                   {'label': IGNORE_MISREAD, 'ignore': 'misread'}]
+        for letter, option in zip(LETTERS, options):
+            option['key'] = letter
+        flags.append({'id': str(len(flags) + 1), 'about': 'roll',
+                      'says': 'The tools think this needs a %s roll from the player.' % name,
+                      'options': options, 'silence': None})
     return flags
+
+
+def keeps_roll(chosen):
+    """Whether she kept the roll the tools called (picked "Call it")."""
+    return any(item.get('about') == 'roll' and item.get('keep') for item in chosen or ())
 
 
 def card_lines(flags):
@@ -74,7 +109,8 @@ def card_lines(flags):
 def packet_view(flags):
     """The flags in the private packet: each letter and what it does, without the card's words."""
     return [{'id': flag['id'], 'about': flag['about'],
-             'letters': {option['key']: option.get('act') or ('ask' if option.get('ask') else option.get('ignore'))
+             'letters': {option['key']: option.get('act') or ('ask' if option.get('ask') else 'keep' if option.get('keep')
+                                                             else option.get('ignore') or 'no_roll')
                          for option in flag['options']}} for flag in flags or ()]
 
 
@@ -96,10 +132,10 @@ def apply(plan, flags):
             key, ' (the flags are %s)' % ', '.join(sorted(by_id)) if by_id else ''))
     chosen = []
     for flag in flags or ():
-        field = next(iter(flag['silence']))
+        field = next(iter(flag['silence'])) if flag.get('silence') else None
         answer = answers.get(flag['id'])
         if answer is None:
-            if field not in plan and not plan.get('ask_player'):
+            if field and field not in plan and not plan.get('ask_player'):
                 plan.update(flag['silence'])
             chosen.append({'flag': flag['id'], 'about': flag['about'], 'pick': None, 'label': 'left unanswered'})
             continue
@@ -111,11 +147,12 @@ def apply(plan, flags):
             # She asks first: the question is the whole turn, so no act is filled in.
             require(plan.get('ask_player'), 'Flag %s %s means you ask the player what he means: put your question '
                     'in ask_player as {"about": "...", "question": "..."}.' % (flag['id'], letter))
-        elif field not in plan:
+        elif field and field not in plan:
             plan.update(option.get('act') or flag['silence'])
         chosen.append({'flag': flag['id'], 'about': flag['about'], 'pick': letter, 'label': option['label'],
                        **({'ignore': option['ignore']} if option.get('ignore') else {}),
                        **({'asked': True} if option.get('ask') else {}),
+                       **({'keep': True} if option.get('keep') else {}),
                        **({'why': why[:300]} if why else {})})
     return chosen
 

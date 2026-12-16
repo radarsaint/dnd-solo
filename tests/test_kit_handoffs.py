@@ -163,7 +163,7 @@ class RevealFixes(unittest.TestCase):
         plan = RecordingModel().plan(packet['input']['private'])
         plan['improv_read'].update(actor_ref='none', actor_basis='none')
         plan.update(move='world_description', focus_actor='none', handles=ROLL,
-                    reveal_entry={'mode': 'directed', 'relevant': []})
+                    reveal_entry={'mode': 'directed', 'relevant': []}, **she_goes(packet))  # she rules he goes in
         for key in ('objective', 'visible_cue', 'player_opening'):
             plan['public_brief'].pop(key, None)
         plan['public_brief']['scope'] = 'call'

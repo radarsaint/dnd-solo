@@ -770,13 +770,15 @@ class Runtime:
                             len(moves) == 1 and moves[0].get('exit') == went['exit'],
                             'Pending Kit event changed: a declared go commits one move, by the exit declared')
                     staged = {**staged, 'events': prepared, 'public_event': kit_record['public_event']}
-                stays = (kit_record.get('declared') or {}).get('stays')
+                stays = (kit_record.get('declared') or {}).get('stays') or \
+                    (kit_record.get('declared') or {}).get('no_roll')
                 if stays and not asked and not fought:
-                    # She said he stays where the word read moved him: her beat replaces the read.
+                    # She said he stays where the word read moved him, or that the roll the tools
+                    # called is not needed (runtime/kit_flags.py): her beat replaces the read.
                     prepared = events[:stays['events']]
                     require(len(prepared) == 1 and prepared[0].get('type') == 'beat' and
-                            'go_declare' in (prepared[0].get('tags') or ()),
-                            'Pending Kit event changed: a declared stay commits one beat where he is')
+                            {'go_declare', 'no_roll'} & set(prepared[0].get('tags') or ()),
+                            'Pending Kit event changed: her ruling commits one beat in place of the read')
                     staged = {**staged, 'events': prepared, 'public_event': kit_record['public_event']}
                 require(staged['action'] == kit_record['player_input'] and
                         (asked and events == [{'type': 'beat', 'tags': ['asked'],

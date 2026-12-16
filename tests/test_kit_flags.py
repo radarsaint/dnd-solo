@@ -1,0 +1,108 @@
+"""Flags (runtime/kit_flags.py) at the table, on the millrace fixture.
+
+Book A rerun, 2026-12-15: the tools still acted without putting it to Kit. A move made while reading
+the rest of the player's words was never flagged; every way into another room landed him at its
+door with no say from her; and a roll the tools called came back to her as a line she had to say.
+"""
+
+import json
+import unittest
+
+from test_kit_secrets_reveals import Variant
+
+from runtime import kit_flags
+
+SAID = {'segments': [{'speaker': 'Kit', 'text': 'Flour lies over every board like a light snow.'}]}
+
+
+def where(runtime):
+    revision, state = runtime.load()
+    return runtime.source()['id'], state.get('area')
+
+
+class AMoveWithMoreWordsIsFlagged(Variant):
+
+    def packet(self):
+        bridge = self.bridge('2')
+        return bridge, bridge.prepare('I go into the grinding floor and study the flour on the floor.', one_pass=True)
+
+    def test_the_move_reaches_her_as_a_flag_with_door_or_inside(self):
+        _, packet = self.packet()
+        acts = packet['input']['private']['acts']
+        self.assertEqual(acts['go']['hint'], 'way_3')
+        card = '\n'.join(packet['first_try'])
+        self.assertIn('He goes to the Grinding Floor and stops at the way in', card)
+        self.assertIn('He goes on into the Grinding Floor.', card)
+
+    def pick(self, label, roll=False):
+        bridge, packet = self.packet()
+        flag = kit_flags.build(packet['input']['private']['acts'])[0]
+        letter = next(o['key'] for o in flag['options'] if o['label'].startswith(label))
+        decision = {'flags': {flag['id']: letter}}
+        if roll:
+            decision['roll_call'] = {'skill': 'Investigation', 'mode': 'normal', 'target': 'none', 'dc': 10,
+                                     'cause': {'kind': 'normal', 'ref': 'none', 'roots': []},
+                                     'outcomes': {'pass': 'Boot shapes under the dust.', 'fail': 'Only flour.'}}
+        bridge.complete(packet['turn_id'], {'decision': decision, 'performance': SAID})
+        return bridge
+
+    def test_inside_takes_him_inside(self):
+        self.pick('He goes on into')
+        self.assertEqual(where(self.runtime), ('adv-14f9a2c7-3', 'here'))
+
+    def test_the_door_stops_him_at_the_door(self):
+        self.pick('He goes to the Grinding Floor and stops')
+        room, area = where(self.runtime)
+        self.assertEqual(room, 'adv-14f9a2c7-3')
+        self.assertNotEqual(area, 'here')
+
+    def test_inside_and_a_roll_in_one_turn(self):
+        bridge = self.pick('He goes on into', roll=True)
+        self.assertEqual(where(self.runtime), ('adv-14f9a2c7-3', 'here'))
+        answered = bridge.prepare('14', one_pass=True)
+        self.assertEqual(answered.get('stage'), 'prepared_committed')
+        self.assertIn('Boot shapes under the dust.', answered.get('spoken') or '')
+
+
+class TheToolsRollIsAFlag(Variant):
+    LINE = 'I creep down the stair, shutter my lantern and listen before I show myself.'
+
+    def packet(self):
+        # As in real play: the engine has no dice of its own for the player, so it calls the roll.
+        from runtime.kit_agent import KitChatBridge, RoomAdjudicator
+        self.bridge('3')
+        bridge = KitChatBridge(self.runtime, RoomAdjudicator())
+        packet = bridge.prepare(self.LINE, one_pass=True)
+        self.assertEqual(packet['input']['public'].get('action_kind'), 'check_called')
+        return bridge, packet
+
+    def test_unanswered_no_roll_is_called_and_her_words_stand(self):
+        bridge, packet = self.packet()
+        card = '\n'.join(packet['first_try'])
+        self.assertIn('The tools think this needs a Stealth roll from the player.', card)
+        line = 'There is no stair yet. Where do you look?'
+        result = bridge.complete(packet['turn_id'], {'decision': {},
+                                                    'performance': {'segments': [{'speaker': 'Kit', 'text': line}]}})
+        self.assertIn(line, result.get('spoken') or '')
+        self.assertFalse(self.runtime.load()[1].get('pending_check'))
+        record = self.runtime.committed_kit_turn(packet['turn_id'])
+        self.assertEqual(record['declared']['no_roll'], {'events': 1})
+
+    def test_unanswered_but_she_called_it_in_her_words_the_roll_stands(self):
+        bridge, packet = self.packet()
+        bridge.complete(packet['turn_id'], {'decision': {},
+                                            'performance': {'segments': [{'speaker': 'Kit',
+                                                                          'text': 'Give me a Stealth roll for that.'}]}})
+        self.assertEqual(self.runtime.load()[1]['pending_check']['skill'], 'stealth')
+
+    def test_call_it_keeps_the_roll(self):
+        bridge, packet = self.packet()
+        flag = kit_flags.build(packet['input']['private']['acts'])[0]
+        bridge.complete(packet['turn_id'], {'decision': {'flags': {flag['id']: 'a'}},
+                                            'performance': {'segments': [{'speaker': 'Kit',
+                                                                          'text': 'Roll Stealth for it.'}]}})
+        self.assertEqual(self.runtime.load()[1]['pending_check']['skill'], 'stealth')
+
+
+if __name__ == '__main__':
+    unittest.main()
