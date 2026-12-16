@@ -83,7 +83,8 @@ def build(acts):
         for letter, option in zip(LETTERS, options):
             option['key'] = letter
         flags.append({'id': str(len(flags) + 1), 'about': 'roll',
-                      'says': 'The tools think this needs a %s roll from the player.' % name,
+                      'says': 'The tools think this needs %s %s roll from the player.' % (
+                          'an' if name[:1] in 'AEIOU' else 'a', name),
                       'options': options, 'silence': None})
     return flags
 

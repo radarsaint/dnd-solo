@@ -42,7 +42,7 @@ class CheckRhythm(Stalls):
     def _call(self):
         packet = self.bridge.prepare('Can I make a check?', 'ask', one_pass=True)
         plan = self.plan_for(packet, move='ruling', table_presence='brief', roll_call={
-            'skill': 'perception', 'mode': 'normal', 'target': 'none',
+            'skill': 'perception', 'mode': 'normal', 'target': 'none', 'dc': 12,  # a target number settles it in one call
             'cause': {'kind': 'position', 'ref': 'none', 'roots': []},
             'outcomes': {'pass': 'Scuffs lead to the door.', 'fail': 'The floor tells you nothing.'}})
         plan['public_brief'].update(reply_to='Can I make a check', scope='call')

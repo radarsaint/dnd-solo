@@ -509,7 +509,7 @@ class ArrivingInALocation(Book):
         bridge = self._bridge()
         packet = bridge.prepare('I go to the mill yard and study the cart.', one_pass=True)
         bridge.complete(packet['turn_id'], {'decision': {**she_goes(packet), 'roll_call': {
-            'skill': 'Perception', 'mode': 'normal', 'target': 'none',
+            'skill': 'Perception', 'mode': 'normal', 'target': 'none', 'dc': 12,  # a target number settles it in one call
             'cause': {'kind': 'normal', 'ref': 'cart', 'roots': []},
             'outcomes': {'pass': 'The cart has been moved recently.', 'fail': 'The cart tells you nothing.'}}},
             'performance': {'segments': [{'speaker': 'Kit', 'text': 'Roll me Perception.'}]}})
@@ -528,7 +528,7 @@ class ArrivingInALocation(Book):
         bridge = self._bridge()
         packet = bridge.prepare('I go to the mill yard and study the cart.', one_pass=True)
         bridge.complete(packet['turn_id'], {'decision': {**she_goes(packet), 'roll_call': {
-            'skill': 'Perception', 'mode': 'normal', 'target': 'none',
+            'skill': 'Perception', 'mode': 'normal', 'target': 'none', 'dc': 12,  # a target number settles it in one call
             'cause': {'kind': 'normal', 'ref': 'cart', 'roots': []},
             'outcomes': {'pass': 'The cart has been moved recently.', 'fail': 'The cart tells you nothing.'}}},
             'performance': {'segments': [{'speaker': 'Kit', 'text': 'Roll me Perception.'}]}})

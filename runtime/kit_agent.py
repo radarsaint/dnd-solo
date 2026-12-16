@@ -3364,9 +3364,16 @@ class RoomAdjudicator:
         told = (edge.get('go_text') or {}).get(area)
         if told and how == 'go':
             return told
-        name = edge.get('name') or 'the way out'
         there = next((a for a in edge.get('areas', ()) if a != area), None)
-        place = ((source.get('areas') or {}).get(there) or {}).get('called')
+        areas = source.get('areas') or {}
+        generic = not edge.get('name') or str(edge['name']).casefold().startswith('the way to')
+        if generic and (areas.get(area) or {}).get('outside') and (areas.get(there) or {}).get('name') and \
+                not (areas.get(there) or {}).get('outside'):
+            # From the way in, the exit leads inside (Book A rerun, 2026-12-15: "You slip out
+            # through the way to Grinding Floor" as he stepped down into the smugglers' cave).
+            return 'You go into %s%s.' % (areas[there]['name'], ' unnoticed' if how == 'unseen' else '')
+        name = edge.get('name') or 'the way out'
+        place = (areas.get(there) or {}).get('called')
         if how in ('slip', 'unseen'):
             return f'You slip out through {name}' + (' unnoticed.' if how == 'unseen' else '.')
         into = place and _bare_name({'name': place}) != _bare_name(edge)  # not "the gate into the gate"
@@ -5428,7 +5435,7 @@ def turn_events(runtime, body, plan, turn_id, record=None):
                 passed = f'{passed} {cited}'
         bands = {'fail': f"Kit: {told['fail'].strip()}", 'pass': f'Kit: {passed}', 'high': f'Kit: {passed}'}
         events.append({'type': 'prepared_roll', 'roll': {
-            'skill': skill, 'dc': pending['check'].get('dc') or 12,
+            'skill': skill, 'dc': pending['check'].get('dc'),  # none: the roll comes back to her
             'called_turn': pending['check'].get('called_turn'),
             **({'secret': secret} if secret else {}),
             'bands': bands}, 'evidence': 'The outcome of this %s check is prepared for the roll.' % name})
@@ -8625,7 +8632,11 @@ class KitChatBridge:
                 [{'type': 'prepared_roll', 'clear': True,
                   'evidence': 'The player did something else. The prepared check outcome is stale.'}])
             return None
-        dc = prepared.get('dc') or 12
+        if not prepared.get('dc'):
+            # She called it with no target number: what the roll finds is hers to rule, not a
+            # default DC's (Book A rerun, 2026-12-15: Persuasion 10 settled as a fail on its own).
+            return None
+        dc = prepared['dc']
         result = kit_rolls.roll_outcome(total, dc)
         band = 'high' if total >= dc + 5 else result
         spoken = (prepared.get('bands') or {}).get(band) or (prepared.get('bands') or {}).get(result)

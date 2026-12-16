@@ -11,6 +11,7 @@ import unittest
 from test_kit_secrets_reveals import Variant
 
 from runtime import kit_flags
+from runtime.kit_agent import RoomAdjudicator
 
 SAID = {'segments': [{'speaker': 'Kit', 'text': 'Flour lies over every board like a light snow.'}]}
 
@@ -50,6 +51,16 @@ class AMoveWithMoreWordsIsFlagged(Variant):
         self.pick('He goes on into')
         self.assertEqual(where(self.runtime), ('adv-14f9a2c7-3', 'here'))
 
+    def test_from_the_way_in_he_goes_inside_not_out(self):
+        # Book A rerun (2026-12-15): stepping from the way in into the place read "You slip out
+        # through the way to <a room beyond it>": the way in's exit is named from inside.
+        self.pick('He goes to the Grinding Floor and stops')
+        state = self.runtime.load()[1]
+        tools = RoomAdjudicator()
+        tools.source = self.runtime.source()
+        self.assertEqual(tools._exit_text('way_2', state, 'go'), 'You go into Grinding Floor.')
+        self.assertEqual(tools._exit_text('way_2', state, 'unseen'), 'You go into Grinding Floor unnoticed.')
+
     def test_the_door_stops_him_at_the_door(self):
         self.pick('He goes to the Grinding Floor and stops')
         room, area = where(self.runtime)
@@ -69,7 +80,7 @@ class TheToolsRollIsAFlag(Variant):
 
     def packet(self):
         # As in real play: the engine has no dice of its own for the player, so it calls the roll.
-        from runtime.kit_agent import KitChatBridge, RoomAdjudicator
+        from runtime.kit_agent import RoomAdjudicator, KitChatBridge, RoomAdjudicator
         self.bridge('3')
         bridge = KitChatBridge(self.runtime, RoomAdjudicator())
         packet = bridge.prepare(self.LINE, one_pass=True)
@@ -87,6 +98,16 @@ class TheToolsRollIsAFlag(Variant):
         self.assertFalse(self.runtime.load()[1].get('pending_check'))
         record = self.runtime.committed_kit_turn(packet['turn_id'])
         self.assertEqual(record['declared']['no_roll'], {'events': 1})
+
+    def test_a_roll_she_called_with_no_target_number_comes_back_to_her(self):
+        # Book A rerun (2026-12-15): Persuasion 10 against no DC settled itself as a fail.
+        bridge, packet = self.packet()
+        bridge.complete(packet['turn_id'], {'decision': {'flags': {'1': 'a'}},
+                                            'performance': {'segments': [{'speaker': 'Kit',
+                                                                          'text': 'Roll Stealth for it.'}]}})
+        answered = bridge.prepare('10', one_pass=True)
+        self.assertEqual(answered.get('stage'), 'one_pass', answered)
+        self.assertIn('what the roll finds is your call', json.dumps(answered, ensure_ascii=False))
 
     def test_unanswered_but_she_called_it_in_her_words_the_roll_stands(self):
         bridge, packet = self.packet()
