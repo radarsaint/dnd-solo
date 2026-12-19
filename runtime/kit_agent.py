@@ -1474,8 +1474,10 @@ class RoomAdjudicator:
                              'nothing changed from the words alone.'}
         fallback = {'message': str(exc), 'attempt': bool(exc.attempt),
                     'player_line': getattr(exc, 'player_line', None)}
+        places = self._known_places(state)
         return Resolution('feature_act', act_event(action), [event],
-                          offers={'go': {'exits': exits, 'hint': None, 'fallback': fallback}})
+                          offers={'go': {'exits': exits, 'hint': None, 'fallback': fallback,
+                                         **({'places': places} if places else {})}})
 
     def _go_declared(self, decl, action, revision, state):
         """Kit declared the PC leaves by a known exit (kit_acts go, checked against the offer): he

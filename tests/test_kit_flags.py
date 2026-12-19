@@ -184,6 +184,14 @@ class AWalkHomeIsOneMove(Variant):
         self.assertIn('through Mill Yard', places['adv-14f9a2c7-1'])
         self.assertNotIn('adv-14f9a2c7-2', places)  # one way on is an exit, offered as one
 
+    def test_words_the_tools_cannot_read_still_offer_the_walk(self):
+        # Book A rerun: "I bring Wren out into the mill yard to her father" was unread, and that go
+        # offer listed exits only.
+        bridge = self.walk_to_the_floor()
+        packet = bridge.prepare('I take her home.', one_pass=True)
+        go = packet['input']['private']['acts'].get('go') or {}
+        self.assertIn('adv-14f9a2c7-1', go.get('places') or {}, go)
+
     def test_go_to_walks_him_all_the_way(self):
         bridge = self.walk_to_the_floor()
         packet, done = self.go(bridge, 'I head all the way back the way I came.', {'go': {'to': 'adv-14f9a2c7-1'}})
