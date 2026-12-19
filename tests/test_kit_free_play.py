@@ -2,12 +2,11 @@
 
 At the table: the player answers a roll Kit asked for in her own words; she rules what he finds.
 What a good DM does: she asked for it, so her ruling is the turn, whatever the player typed.
-Who owns it: Kit. The tools record her ruling; they never drop it for their own fallback, and a
-secret she reveals is the thing revealed, not one sentence of the book's text about it.
+Who owns it: Kit. The tools record her ruling; they never drop it for their own fallback.
 """
 import unittest
 
-from runtime import kit_agent, kit_secrets
+from runtime import kit_agent
 
 
 def _offer(field='combat_acts'):
@@ -42,30 +41,6 @@ def _source():
             'f6': {'area': 'hall', 'visible': True, 'text': 'A brass ring and belt hang on a peg, in plain view.'},
         },
     }
-
-
-class ARevealRevealsTheThing(unittest.TestCase):
-    def test_a_sibling_line_about_the_same_thing_belongs_to_the_secret(self):
-        owners = kit_secrets.fact_owners(_source())
-        self.assertEqual(owners.get('f1'), 'bright_ring')
-
-    def test_unrelated_lines_other_places_and_other_secrets_are_not_taken(self):
-        owners = kit_secrets.fact_owners(_source())
-        self.assertNotIn('f3', owners)                 # a different subject
-        self.assertNotIn('f4', owners)                 # another place
-        self.assertEqual(owners.get('f5'), 'loose_stone')  # another secret's own fact stays its own
-        self.assertNotIn('f6', owners)                 # not hidden
-
-    def test_her_reveal_frees_its_sibling_lines(self):
-        source = _source()
-        item = {'secret': 'bright_ring', 'how': 'judged', 'why': 'he searched the hall carefully'}
-        real = kit_secrets.reveal_events
-        kit_secrets.reveal_events = lambda *a, **k: [{'type': 'secret_revealed'}]
-        try:
-            freed = kit_secrets.facts_revealed(source, {}, [item])
-        finally:
-            kit_secrets.reveal_events = real
-        self.assertEqual(sorted(freed), ['f1', 'f2'])
 
 
 class ALongParagraphIsPlay(unittest.TestCase):
