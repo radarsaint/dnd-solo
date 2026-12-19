@@ -464,6 +464,7 @@ def _duration(seconds):
     return f'{seconds} seconds'
 
 
+PLAYER_LINE_MAX = 4000  # characters in one player message
 UNSUPPORTED_RULING = 'This physical action needs a room/rules ruling beyond the test slice.'
 
 
@@ -2705,7 +2706,9 @@ class RoomAdjudicator:
             # (attempt): the roll that answers it is read by Kit, who sees what was called for and
             # declares the blow (combat_acts) with the weapon and target the player meant.
             fight.fight = before
-            raise PendingRuling(f'{public.replace(" Roll initiative.", "")} No turn was committed.', attempt=True)
+            exc = PendingRuling(f'{public.replace(" Roll initiative.", "")} No turn was committed.', attempt=True)
+            exc.rules_roll = True  # the rules ask the player for this roll: not a question for Kit
+            raise exc
         if not public:
             return None
         return self._fight_resolution(fight, public, events, action, state)
@@ -2766,8 +2769,10 @@ class RoomAdjudicator:
             passive = passive if passive is not None else 10 + modifier
         if modifier is None:
             name = skill.replace('_', ' ').title()
-            raise PendingRuling(f'Load a character sheet or state the {name} roll '
+            exc = PendingRuling(f'Load a character sheet or state the {name} roll '
                                 f'(e.g. "{name} 16") before this check. No turn was committed.')
+            exc.host_input = True  # the host's setup, not the player's words
+            raise exc
         return modifier, passive
 
     def _check(self, skill, dc, state, revision, label, action):
@@ -6066,8 +6071,10 @@ def detail_oracle(runtime, state, action, action_kind):
 
 def prepare_turn(runtime, adjudicator, action, use_memory=True, one_pass=False, table_talk=False, choice=None,
                  resolution=None):
-    require(isinstance(action, str) and 0 < len(action.strip()) <= 1000,
-            'Player action must be 1–1000 characters')
+    # A long in-character paragraph is play, not an error (free play, 2026-12-18: nine turns died on
+    # a 1000-character cap). 4000 still fits the packet budget.
+    require(isinstance(action, str) and 0 < len(action.strip()) <= PLAYER_LINE_MAX,
+            f'Player action must be 1–{PLAYER_LINE_MAX} characters')
     revision, state = runtime.load()
     if table_talk:
         # The host decided this is not a game turn: nothing is adjudicated.
@@ -8776,11 +8783,22 @@ class KitChatBridge:
         card; never a canned refusal. None leaves it a pending ruling: a roll the rules already ask
         for (an attack, initiative), a question about the player's input, or a fight, where
         combat_acts already brings the act to her."""
-        if not getattr(exc, 'unsettled', False) or getattr(exc, 'host_error', None):
+        if getattr(exc, 'host_error', None) or getattr(exc, 'host_input', False) or getattr(exc, 'rules_roll', False):
             return None
         state = self.runtime.load()[1]
-        if state_context.in_combat(state):
+        if state_context.in_combat(state) or kit_combat.pc_incapacitated(state):
             return None
+        if not getattr(exc, 'unsettled', False):
+            # The tools could not read him (which way, whose words, what with): out of a fight the
+            # question is hers to ask in her own voice, or to rule past, never the tools' line to
+            # the player (free play, 2026-12-18: "The way to the grinding floor or the way to the
+            # wheel pit?" reached the player with Kit never seeing the turn).
+            asked = player_message(str(exc))
+            event = {'type': 'beat', 'tags': ['attempt', 'kit_ruling', 'tools_unsure'],
+                     'evidence': f'Player says: {str(action)[:300]}. The tools could not tell what he means '
+                                 f'({asked}). Kit asks him in her own words (ask_player) or rules what he most '
+                                 'likely meant. Nothing hidden is learned unless a called check succeeds.'}
+            return Resolution('kit_ruling', asked, [event])
         event = {'type': 'beat', 'tags': ['attempt', 'kit_ruling'],
                  'evidence': f'Player attempts: {str(action)[:300]}. Nothing rolled yet; Kit rules the outcome '
                              'as an ordinary turn and may call a check (roll_call). Nothing hidden is learned '

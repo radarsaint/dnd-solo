@@ -68,5 +68,26 @@ class ARevealRevealsTheThing(unittest.TestCase):
         self.assertEqual(sorted(freed), ['f1', 'f2'])
 
 
+class ALongParagraphIsPlay(unittest.TestCase):
+    """A player who writes a long in-character paragraph is heard, not refused."""
+
+    def test_a_long_message_reaches_her(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from test_kit_agent import FIXTURE
+        from runtime.kit_agent import KitChatBridge, RoomAdjudicator
+        from runtime.state_context import Runtime
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        runtime = Runtime(Path(temp.name) / 'kit.sqlite')
+        self.addCleanup(runtime.close)
+        runtime.initialize(json.loads(FIXTURE.read_text()), 'area_06c')
+        bridge = KitChatBridge(runtime, RoomAdjudicator(perception=0, insight=0, roll=lambda: 20))
+        line = ('I lean on the doorframe and tell the whole story of my road here, slowly. ' * 30).strip()
+        self.assertGreater(len(line), 1000)
+        packet = bridge.prepare(line, 'long', one_pass=True)
+        self.assertEqual(packet.get('turn_id'), 'long')
+
 if __name__ == '__main__':
     unittest.main()

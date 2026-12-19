@@ -85,11 +85,13 @@ class TryPrepareNeverRaises(unittest.TestCase):
         self.assertTrue(done.get('committed') or done.get('revision'), done)
         self.assertGreater(runtime.load()[0], before)
 
-    def test_a_clarifying_ruling_becomes_a_result(self):
+    def test_a_clarifying_question_is_her_turn(self):
+        # Out of a fight, what the tools cannot read is Kit's to ask in her own voice or to rule
+        # past (free play, 2026-12-18), never the tools' question sent to the player.
         runtime, bridge = crypt_bridge(self)
         out = bridge.try_prepare('I roll initiative: 14.', 'i', one_pass=True)
-        self.assertEqual(out['stage'], 'pending_ruling')
-        self.assertNotIn('attempt_recorded', out)
+        self.assertEqual(out['stage'], 'one_pass')
+        self.assertEqual(out['turn_id'], 'i')
 
     def test_an_ordinary_turn_passes_through(self):
         runtime, bridge = crypt_bridge(self)
