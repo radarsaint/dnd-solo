@@ -459,11 +459,14 @@ def load_room(ref):
         raise RoomMountError(ref, [f'malformed room data ({type(exc).__name__}: {exc})']) from None
 
 
-def load_link(link):
+def load_link(link, db=None):
     """The room an area's ``room_link`` leads to, checked down to its arrival area. A link
     into an imported adventure location that is not compiled yet is compiled first
-    (runtime/kit_adventure.py), so moving on needs no host step."""
+    (runtime/kit_adventure.py), so moving on needs no host step. ``db`` is this save: the
+    link is read against it, never against the save a cached room file was made for."""
     if isinstance(link, dict) and link.get('adventure'):
+        from .kit_adventure import local_link
+        link = local_link(link, db)
         from .kit_adventure import ensure_compiled
         ensure_compiled(link)
     source = load_room(link['room'])
@@ -488,10 +491,77 @@ def inward(source, area):
     return start if ways else area
 
 
-def arrive(old_source, state, link, inside=False):
+def _same_place(a, b):
+    try:
+        return room_path(a).resolve() == room_path(b).resolve()
+    except (OSError, ValueError):
+        return False
+
+
+def known_routes(source, state):
+    """The places he has been that lie more than one way on, and the known way to each, for a
+    walk told in one breath ("back up the stair, through the mill, out to the yard"): {room id:
+    {"name", "hops": [{"exit", "into"?}, ...], "through": [names of the places passed]}}.
+
+    Only rooms he has been in (state["rooms"]) and exits he knows are walked; nothing new is
+    loaded from the book or compiled. Each hop into another room goes inside it (Book A rerun,
+    2026-12-15: Kit walked the player and Wren home in one telling and the tools moved him one place).
+    """
+    archive = state.get('rooms') or {}
+    kept = {rid: ((value.get('state') or {}).get('room') or {}).get('path') for rid, value in archive.items()}
+    sources = {source.get('id'): source}
+    here = source.get('id')
+    queue = [(here, state.get('area'), [], [])]
+    reached = {here}
+    out = {}
+    while queue:
+        rid, start, hops, through = queue.pop(0)
+        src = sources[rid]
+        known = state.get('known_exits') if rid == here else (archive[rid].get('state') or {}).get('known_exits')
+        exits = src.get('exits') or {}
+        inner, frontier = {start: hops}, [start]
+        while frontier:
+            area = frontier.pop(0)
+            for key in known or ():
+                ends = (exits.get(key) or {}).get('areas') or ()
+                if area in ends:
+                    other = next((a for a in ends if a != area), None)
+                    if other and other not in inner:
+                        inner[other] = inner[area] + [{'exit': key}]
+                        frontier.append(other)
+        name = ((src.get('areas') or {}).get(src.get('starting_area')) or {}).get('name') or rid
+        for area, path in inner.items():
+            link = ((src.get('areas') or {}).get(area) or {}).get('room_link')
+            if not link or len(path) == len(hops):
+                continue
+            target = next((r for r, p in kept.items() if p and _same_place(p, link['room'])), None)
+            if not target or target in reached:
+                continue
+            try:
+                other_source = load_room(kept[target])
+            except (InvalidChange, OSError, ValueError):
+                continue
+            from .kit_adventure import resolved_arrival
+            arrival = inward(other_source, resolved_arrival(link, other_source))
+            if arrival not in (other_source.get('areas') or {}):
+                continue
+            reached.add(target)
+            sources[target] = other_source
+            walked = path[:-1] + [{**path[-1], 'into': True}]
+            passed = through + ([name] if rid != here else [])
+            out[target] = {'name': ((other_source.get('areas') or {}).get(other_source.get('starting_area')) or {})
+                           .get('name') or (other_source['areas'][arrival] or {}).get('name') or target,
+                           'hops': walked, 'through': passed}
+            queue.append((target, arrival, walked, passed))
+    return out
+
+
+def arrive(old_source, state, link, inside=False, db=None):
     """(the linked room, the state on arrival in it): the room loaded and checked, the room
     left archived, the arrival area observed, and the new room's context within its caps."""
     from .state_context import Runtime
+    from .kit_adventure import local_link
+    link = local_link(link, db)
     source = load_link(link)
     seen = ((state.get('rooms') or {}).get(source.get('id')) or {}).get('state', {}).get('room', {}).get('path')
     if source.get('id') == old_source.get('id') or seen and _same_file(seen, link['room']) is False:

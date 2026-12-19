@@ -11,6 +11,7 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 
+from kit_tells import complete_telling
 from runtime import kit_handoff, kit_reveal, kit_rooms
 from runtime.kit_agent import KitChatBridge, PendingRuling, WindowAnswer
 from runtime.state_context import InvalidChange
@@ -19,6 +20,7 @@ from test_kit_monster_initiative import ROLL, Room, carcass
 from test_kit_short_beats import PERCEPTION, ShortBeat
 from kit_policy import rejections_raise
 from test_kit_declared_go import refused_unless_kit_goes
+from kit_tells import she_goes
 
 ROOT = Path(__file__).resolve().parents[1]
 CARCASS_LOOK = ('A basilisk carcass sprawls across the floor of the hall, grey hide split and stinking, its '
@@ -161,13 +163,13 @@ class RevealFixes(unittest.TestCase):
         plan = RecordingModel().plan(packet['input']['private'])
         plan['improv_read'].update(actor_ref='none', actor_basis='none')
         plan.update(move='world_description', focus_actor='none', handles=ROLL,
-                    reveal_entry={'mode': 'directed', 'relevant': []})
+                    reveal_entry={'mode': 'directed', 'relevant': []}, **she_goes(packet))  # she rules he goes in
         for key in ('objective', 'visible_cue', 'player_opening'):
             plan['public_brief'].pop(key, None)
         plan['public_brief']['scope'] = 'call'
         speech = {'segments': [{'speaker': 'Narrator', 'text': 'You step into the hall, set your shoulder to '
                                                                'the grey carcass and heave it over.'}]}
-        result = bridge.complete('in', {'decision': plan, 'performance': speech})
+        result = complete_telling(bridge, 'in', {'decision': plan, 'performance': speech})
         self.assertEqual(room.state['triggers_fired'], ['carcass_disturbed'])
         self.assertEqual(room.state['area'], 'hall')
         self.assertTrue(result['spoken'].rstrip().endswith('Roll initiative.'))
@@ -291,6 +293,7 @@ class BargingIn(ShortBeat):
         self.stall(roll_call=PERCEPTION)
         packet = self.bridge.prepare('I go through the iron door.', 'in', one_pass=True)
         plan = self.plan_for(packet, table_presence='brief')
+        plan.update(she_goes(packet))
         plan['public_brief'].update(reply_to='go through the iron door', scope='feature')
         self.bridge.complete('in', {'decision': plan, 'performance': {'segments': [
             {'speaker': 'Narrator', 'text': 'Lamplight pools on a scarred table where a warden in a dented helm '

@@ -8,6 +8,7 @@ from runtime import kit_agent, kit_brief, kit_rooms
 from runtime.kit_agent import KitChatBridge, PendingRuling, RoomAdjudicator
 from runtime.state_context import InvalidChange, encode
 from test_kit_room_review import STUB, WATCH, Base
+from kit_tells import she_goes
 
 NARRATION = ('Lamplight pools on a scarred table where a warden in a dented helm hums over a ledger, a heavy '
              'chest bolted to the floor behind him, a back stair dropping away in the far corner, the air thick '
@@ -277,6 +278,7 @@ class S8EngineLineNeverAfterTheHandoff(Stalls):
     def test_the_entry_line_comes_before_the_performance(self):
         packet = self.bridge.prepare('I go through the iron door.', 'in', one_pass=True)
         plan = self.plan_for(packet, move='npc_reply', focus_actor='warden', table_presence='brief')
+        plan.update(she_goes(packet))
         plan['improv_read'].update(actor_ref='warden', actor_basis='motive')
         result = self.bridge.complete('in', {'decision': plan, 'performance': {'segments': [
             {'speaker': 'Narrator', 'text': NARRATION},
@@ -291,6 +293,7 @@ class S8EngineLineNeverAfterTheHandoff(Stalls):
         self.go_in()
         packet = self.bridge.prepare('I go back through the iron door.', 'out', one_pass=True)
         plan = self.plan_for(packet, move='npc_reply', focus_actor='warden', table_presence='brief')
+        plan.update(she_goes(packet))
         plan['improv_read'].update(actor_ref='warden', actor_basis='motive')
         result = self.bridge.complete('out', {'decision': plan, 'performance': {'segments': [
             {'speaker': 'Narrator', 'text': NARRATION},
@@ -356,15 +359,17 @@ class FirstTryHeader(Stalls):
         self.assertEqual(next(iter(packet)), 'first_try')
         lines = '\n'.join(packet['first_try'])
         # Turn facts only: no bookkeeping enums or tags.
-        self.assertIn('heard only, not here: Watch warden', lines)
+        self.assertIn('Watch warden can be heard but is not here', lines)
         for gone in ('reply_to', 'story_anchor', 'appraisal', 'reacts_to'):
             self.assertNotIn(gone, lines)
-        self.assertLess(len(json.dumps(packet['first_try'])), 500)
+        # 500 before Kit's card joined these lines (runtime/kit_card.py); the opening budget rose
+        # to 50 KB for it (Brendon, 2026-12-13).
+        self.assertLess(len(json.dumps(packet['first_try'])), 2000)
 
     def test_who_may_speak_names_the_actor_here(self):
         self.go_in()
         packet = self.bridge.prepare('I nod to him.', 'n', one_pass=True)
-        self.assertIn('Watch warden', packet['first_try'][0])
+        self.assertIn('Watch warden', next(line for line in packet['first_try'] if line.startswith('You can speak this turn as')))
 
 
 if __name__ == '__main__':

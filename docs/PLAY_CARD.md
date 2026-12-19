@@ -17,6 +17,7 @@ Patter never adds a round trip. A check ask is one line: `Feet or the door? Eith
 1. Player's words to `a.txt`; `python3 -m runtime.kit_agent prepare --one-pass --db kit.sqlite --action-file a.txt` (add `--table-talk` when they talk to you, not the room).
 2. If it returns `spoken`, show it and stop (a bare `Yes.` on the waiting opening does this).
 3. Else write `o.json`; `python3 -m runtime.kit_agent complete --db kit.sqlite --turn-id <turn_id> --input-file o.json`; show only `spoken`. Read any `notes`; they are advice.
+4. If the result has `sheet`, show it on its own line below `spoken`: it is the player's own HP, spell slots and conditions, so they never need Kit to recite them. Never put it inside her words.
 
 Every decision key is optional. Both of these are accepted as they stand:
 

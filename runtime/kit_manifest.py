@@ -26,7 +26,7 @@ import re
 
 from .state_context import InvalidChange, encode
 
-SESSION_KEYS = ('performance_variant', 'instructions', 'schema', 'performance_limits', 'host_retry')
+SESSION_KEYS = ('performance_variant', 'instructions', 'act_rules', 'schema', 'performance_limits', 'host_retry')
 SESSION_PRIVATE_KEYS = ('personality_core', 'available_reactions')
 ROOM_DM_KEYS = ('source_id', 'source_ref', 'map_ref', 'fixture_only', 'level_context', 'campaign_context',
                 'constraints', 'dm_only', 'missing_production_layers')
@@ -200,9 +200,10 @@ def rejection_notice(recent, session_hash):
     rows = list(recent)
     if not rows:
         return None
-    attempts = [a for a in rows[-1].get('attempts') or () if a.get('outcome') in ('rejected', 'engine_line')]
-    # A turn the engine line closed (its narration rejected) counts as the streak by itself (#127).
-    if len(attempts) < REJECT_STREAK and not any(a.get('outcome') == 'engine_line' for a in attempts):
+    closers = ('engine_line', 'stood_after_retry')
+    attempts = [a for a in rows[-1].get('attempts') or () if a.get('outcome') in ('rejected',) + closers]
+    # A turn that closed only after her retry counts as the streak by itself (#127; the exit rule).
+    if len(attempts) < REJECT_STREAK and not any(a.get('outcome') in closers for a in attempts):
         return None
     reasons = _distinct_reasons(a.get('reason') for a in attempts)
     return {'rejections': len(attempts), 'reasons': reasons, 'session_hash': session_hash,
@@ -218,6 +219,8 @@ def rejection_notice(recent, session_hash):
 # a reason. The degraded and abandon paragraphs also match when an older record cut them short.
 _BOILERPLATE = re.compile(r'\s*(?:No turn was committed\.|Resubmit[^.]*\.|Revise[^.]*and resubmit\.|'
                           r'Degraded mode is available for this turn\..*?(?:still checked\.|$)|'
+                          r'If this turn keeps coming back to you, there is a simpler way to send it\..*?'
+                          r'(?:still checked\.|$)|'
                           r'This turn keeps failing\..*?(?:simpler decision\.|$))\s*', re.S)
 
 

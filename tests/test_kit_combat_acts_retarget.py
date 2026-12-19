@@ -12,6 +12,7 @@ import unittest
 from runtime import kit_acts, kit_combat_acts
 from runtime.kit_agent import API_PLAN_SCHEMA, ONE_PASS_SCHEMA, KitChatBridge
 from runtime.state_context import InvalidChange
+from kit_tells import complete_telling
 from test_kit_agent import RecordingModel
 from test_kit_review101c import (Arena, KILN_OPEN, clause_log, rogue, warlock, without_shield, wizard)
 
@@ -322,7 +323,7 @@ class OfferAndSchema(unittest.TestCase):
         if combat_acts is not None:
             plan['combat_acts'] = combat_acts
         speech = {'segments': [{'speaker': 'Narrator', 'text': 'You move.'}]}
-        return packet, bridge.complete(turn_id, {'decision': plan, 'performance': speech})
+        return packet, complete_telling(bridge, turn_id, {'decision': plan, 'performance': speech})
 
     def test_a_called_roll_is_answered_by_kits_reading_not_a_word_list(self):
         # A purchased-book playtest: the engine called for a weapon's attack roll; the bare roll
@@ -351,7 +352,7 @@ class OfferAndSchema(unittest.TestCase):
         self.assertEqual(view['targets'], ['archer', 'imp'])
         self.assertIn('fire bolt', view['spells'])
         self.assertIn('absorb_elements', view['reactions'])
-        self.assertTrue(any(line.startswith('acts.combat_acts:') for line in packet['first_try']))
+        self.assertTrue(any(line.startswith('This turn offers combat_acts') for line in packet['first_try']))
 
     def test_absorb_elements_then_fire_bolt_through_prepare_and_complete(self):
         arena = kiln(self, absorber())
@@ -377,6 +378,28 @@ class OfferAndSchema(unittest.TestCase):
         arena = kiln(self, without_shield(wizard(hp=60)))
         self.turn(arena, 'I stab the kobold slinger with my dagger, 16 to hit, 3 piercing.')
         self.assertEqual(arena.fight['hp']['archer'], 4)
+
+    def test_her_combat_turn_refused_twice_comes_back_and_her_clean_telling_commits_the_acts(self):
+        # Before 2026-12-13 the engine's line dropped her declared combat acts, the commit refused
+        # it, and the turn hung. Since the exit rule the engine never speaks for her: dice notation in
+        # her only line means nothing of hers can go out, so it comes back; her clean telling commits
+        # her declared acts with the same dice.
+        from runtime.kit_agent import PerformanceRejected
+        arena = kiln(self, absorber())
+        bridge = KitChatBridge(arena.runtime, arena.adjudicator)
+        packet = bridge.prepare('Absorb Elements, then Fire Bolt the slinger, 19 to hit, 8 fire.', 'c9', one_pass=True)
+        plan = RecordingModel().plan(packet['input']['private'])
+        plan['combat_acts'] = [
+            A('reaction', 1, reaction='absorb_elements', roll='!cast absorb elements -l 2', says='Absorb Elements'),
+            A('spell', 2, target='archer', spell='fire bolt', roll='19 to hit, 8 fire', says='Fire Bolt the slinger')]
+        dice = {'segments': [{'speaker': 'Narrator', 'text': 'Your bolt adds 2d6 fire.'}]}
+        for _ in range(2):
+            with self.assertRaises(PerformanceRejected):
+                bridge.complete('c9', {'decision': plan, 'performance': dice})
+        clean = {'segments': [{'speaker': 'Narrator', 'text': 'Your bolt scorches the slinger.'}]}
+        result = complete_telling(bridge, 'c9', {'decision': plan, 'performance': clean})
+        self.assertEqual(result['revision'], arena.runtime.load()[0])
+        self.assertLess(arena.fight['hp']['archer'], 7)
 
     def test_no_fight_no_offer_and_a_declaration_is_rejected(self):
         arena = Arena(self, 'kiln', sheet=without_shield(wizard(hp=60)))

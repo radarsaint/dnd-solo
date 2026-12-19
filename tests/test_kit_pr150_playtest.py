@@ -6,6 +6,8 @@ import copy
 import json
 import unittest
 
+from unittest import mock
+
 from runtime import kit_agent, kit_manifest
 from runtime.kit_agent import PendingRuling, RoomAdjudicator
 from runtime.state_context import InvalidChange
@@ -197,8 +199,11 @@ class InputWhileATurnWaits(Stalls):
         self.assertIn('go', packet['input']['private']['acts'])
         plan = plan_for(packet)
         plan.pop('go', None)
-        self.bridge.complete('smash', {'decision': plan, 'performance': {'segments': [
-            {'speaker': 'Narrator', 'text': 'You hold.'}]}})
+        # The refusal stands only in a fight now (out of one, her telling is the turn): the queue
+        # it feeds is what is under test here.
+        with mock.patch.object(kit_agent.state_context, 'in_combat', return_value=True):
+            self.bridge.complete('smash', {'decision': plan, 'performance': {'segments': [
+                {'speaker': 'Narrator', 'text': 'You hold.'}]}})
 
     def test_the_waiting_turn_stays_current(self):
         self.go_in()

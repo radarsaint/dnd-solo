@@ -12,6 +12,7 @@ from runtime.kit_agent import KitChatBridge, PendingRuling, RoomAdjudicator, sta
 from runtime.state_context import InvalidChange, Runtime
 from kit_policy import rejections_raise
 from test_kit_agent import RecordingModel
+from kit_tells import complete_telling
 
 ROOT = Path(__file__).resolve().parents[1]
 ROOM = ROOT / 'tests/fixtures/rooms/bunkroom.json'
@@ -95,7 +96,7 @@ class BunkRoom(unittest.TestCase):
         self.turns = getattr(self, 'turns', 0) + 1
         packet = self.bridge.prepare(line, f'turn-{self.turns}', one_pass=True)
         public = packet['input']['public']
-        result = self.bridge.complete(packet['turn_id'], {'decision': plan_for(packet['input']['private']),
+        result = complete_telling(self.bridge, packet['turn_id'], {'decision': plan_for(packet['input']['private']),
                                                           'performance': narration(*texts, variant=self.turns)})
         return public, packet['input']['private'], result
 

@@ -7,6 +7,8 @@ carcass room. No model; dice pinned."""
 import json
 import tempfile
 import unittest
+
+from test_kit_agent import RecordingModel
 from pathlib import Path
 from unittest import mock
 
@@ -60,19 +62,36 @@ class LooksAreNotPhysicalRulings(unittest.TestCase):
 
 class TryPrepareNeverRaises(unittest.TestCase):
     @no_go_offer  # the subject is try_prepare's conversion of main's refusal
-    def test_a_real_pending_ruling_becomes_a_result(self, _):
+    def test_an_attempt_the_tools_cannot_settle_is_hers_to_rule(self, _):
+        # Before: a canned refusal, recorded as a refused attempt. Now the DM rules it
+        # (docs/rebuild/KIT_RULES_THE_TURN.md); the tools' line is a hint on her card.
         runtime, bridge = crypt_bridge(self)
+        before = runtime.load()[0]
         out = bridge.try_prepare('I steal everything in the crypt.', 'j', one_pass=True)
-        self.assertEqual(out['stage'], 'pending_ruling')
-        self.assertFalse(out['committed'])
-        self.assertTrue(out['message'])
-        self.assertTrue(out.get('attempt_recorded'))
+        self.assertEqual(out['stage'], 'one_pass')
+        self.assertEqual(out['turn_id'], 'j')
+        self.assertNotIn('spoken', out)
+        self.assertEqual(runtime.load()[0], before, 'nothing commits before she answers')
+        card = '\n'.join(out['first_try'])
+        self.assertIn('Nothing is decided yet: what happens is your call.', card)
+        self.assertIn('This is only a suggestion', card)
+        # Her ruling commits through the real complete: the turn never hangs on it.
+        plan = RecordingModel().plan(out['input']['private'])
+        plan.update(move='ruling', table_presence='brief', focus_actor='none')
+        plan['improv_read'].update(actor_ref='none', actor_basis='none')
+        plan['public_brief'].update(reply_to='none', scope='feature')
+        done = bridge.complete('j', {'decision': plan, 'performance': {'segments': [
+            {'speaker': 'Kit', 'text': 'Everything? The crypt holds more stone than loot. What do you actually reach for?'}]}})
+        self.assertTrue(done.get('committed') or done.get('revision'), done)
+        self.assertGreater(runtime.load()[0], before)
 
-    def test_a_clarifying_ruling_becomes_a_result(self):
+    def test_a_clarifying_question_is_her_turn(self):
+        # Out of a fight, what the tools cannot read is Kit's to ask in her own voice or to rule
+        # past (free play, 2026-12-18), never the tools' question sent to the player.
         runtime, bridge = crypt_bridge(self)
         out = bridge.try_prepare('I roll initiative: 14.', 'i', one_pass=True)
-        self.assertEqual(out['stage'], 'pending_ruling')
-        self.assertNotIn('attempt_recorded', out)
+        self.assertEqual(out['stage'], 'one_pass')
+        self.assertEqual(out['turn_id'], 'i')
 
     def test_an_ordinary_turn_passes_through(self):
         runtime, bridge = crypt_bridge(self)

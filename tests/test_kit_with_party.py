@@ -23,7 +23,11 @@ class TravelsWithTheParty(Book):
 
     def turn(self, bridge, line, decision=None):
         packet = bridge.prepare(line, one_pass=True)
-        bridge.complete(packet['turn_id'], {'decision': decision or {}, 'performance': SAID})
+        decision = dict(decision or {})
+        hint = ((packet['input']['private'].get('acts') or {}).get('go') or {}).get('hint')
+        if hint and 'go' not in decision:
+            decision['go'] = {'exit': hint}  # Kit confirms the move the tools read: it is hers to say
+        bridge.complete(packet['turn_id'], {'decision': decision, 'performance': SAID})
         return packet
 
     def here(self):

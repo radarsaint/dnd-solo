@@ -8,7 +8,7 @@ import unittest
 from runtime import kit_agent
 from runtime.kit_agent import PendingRuling
 from test_kit_watchroom_stalls import Stalls
-from test_kit_declared_go import bridge_refused_unless_kit_goes, refused_unless_kit_goes
+from test_kit_declared_go import bridge_her_turn_without_go, refused_unless_kit_goes
 
 
 class CalledCheck(Stalls):
@@ -40,11 +40,12 @@ class CalledCheck(Stalls):
         line = 'I would rather talk to the warden first and see what he wants, 1d20 (4) + 4 = 8?'
         self.assertNotEqual(self.resolve(self.runtime, line).kind, 'called_check')
 
-    def test_a_refused_attempt_keeps_the_called_check(self):
+    def test_her_turn_on_what_he_did_instead_closes_the_called_check(self):
+        # He ignored the roll and did something else; she ruled on that. The old ask is over, so a
+        # later bare number never answers a roll nobody remembers (free play, 2026-12-18).
         self.call()
-        bridge_refused_unless_kit_goes(self, self.bridge, 'I steal everything in the room.', 'smash')
-        self.assertEqual(self.runtime.load()[1]['pending_check']['skill'], 'investigation')
-        self.assertEqual(self.resolve(self.runtime, '1d20 (1) + 7 = 8').kind, 'called_check')
+        bridge_her_turn_without_go(self, self.bridge, 'I steal everything in the room.', 'smash')
+        self.assertNotIn('pending_check', self.runtime.load()[1])
 
 
 class SimpleActs(Stalls):

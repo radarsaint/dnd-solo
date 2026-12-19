@@ -460,13 +460,21 @@ def definitions(resources):
     return 'Reactions: ' + '; '.join(parts) + '.'
 
 
+def left(resources):
+    """What is left now, as ([(slot level, left, max)], [(use name, left, max)]): one count for
+    every reader (her card, the player's sheet line, the session manifest)."""
+    slots = [(int(k), s['max'] - s['used'], s['max'])
+             for k, s in sorted((resources.get('slots') or {}).items(), key=lambda kv: int(kv[0]))]
+    uses = [(key.replace('_', ' '), use['max'] - use['used'], use['max'])
+            for key, use in sorted((resources.get('uses') or {}).items())]
+    return slots, uses
+
+
 def ready(resources):
     """The live half (per-turn delta, like HP): slots and uses left now."""
-    left = [f"L{k} {s['max'] - s['used']}/{s['max']}" for k, s in sorted((resources.get('slots') or {}).items(),
-                                                                       key=lambda kv: int(kv[0]))]
-    for key, use in sorted((resources.get('uses') or {}).items()):
-        left.append(f"{key.replace('_', ' ')} {use['max'] - use['used']}/{use['max']}")
-    return ('Left: ' + ', '.join(left) + '.') if left else 'Left: no slots or limited uses.'
+    slots, uses = left(resources)
+    shown = [f"L{level} {now}/{most}" for level, now, most in slots] + [f"{name} {now}/{most}" for name, now, most in uses]
+    return ('Left: ' + ', '.join(shown) + '.') if shown else 'Left: no slots or limited uses.'
 
 
 def line(resources):

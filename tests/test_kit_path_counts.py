@@ -5,7 +5,7 @@ import sys
 import unittest
 from pathlib import Path
 
-from runtime.kit_agent import KitChatBridge
+from runtime.kit_agent import KitChatBridge, PerformanceRejected
 from test_kit_agent import RecordingModel
 from test_kit_monster_initiative import Room
 
@@ -25,7 +25,12 @@ class PathCounts(unittest.TestCase):
             plan['public_brief'].pop(key, None)
         plan['public_brief']['scope'] = 'call'
         speech = {'segments': [{'speaker': 'Narrator', 'text': narration}]}
-        bridge.complete('t1', {'decision': plan, 'performance': speech})
+        for _ in range(2):  # an untold result comes back to her once; the same lines again stand
+            try:
+                bridge.complete('t1', {'decision': plan, 'performance': speech})
+                break
+            except PerformanceRejected as shown:
+                self.assertTrue(shown.untold, shown)
         return room, room.runtime.kit_timing('t1')
 
     def test_a_staged_turn_records_kit_its_kind_and_her_voice(self):
@@ -35,9 +40,9 @@ class PathCounts(unittest.TestCase):
         self.assertTrue(timing['kind'])
         self.assertEqual(timing['voice'], 'kit')
 
-    def test_an_untold_outcome_is_counted_as_the_engine_speaking(self):
+    def test_an_outcome_she_left_untold_twice_is_counted_not_said_for_her(self):
         _, timing = self.turn('You kneel by the grey claw. Roll initiative.')
-        self.assertEqual(timing['voice'], 'engine_said')
+        self.assertEqual(timing['voice'], 'kit_untold')
 
     def test_an_act_kit_rules_on_is_not_recorded_as_speech(self):
         # One voice / honest notes: prying a claw is an act, not the PC speaking to the room.
@@ -51,7 +56,7 @@ class PathCounts(unittest.TestCase):
         room, _ = self.turn('You kneel by the grey claw. Roll initiative.')
         save = next(Path(row[2]) for row in room.runtime.db.execute('PRAGMA database_list') if row[2])
         totals = kit_paths.counts([save])
-        self.assertEqual((totals['games'], totals['answered_by']['kit'], totals['voice']['engine_said']),
+        self.assertEqual((totals['games'], totals['answered_by']['kit'], totals['voice']['kit_untold']),
                          (1, 1, 1))
         self.assertIn('answered_by:', kit_paths.report(totals))
 

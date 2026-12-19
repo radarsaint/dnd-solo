@@ -11,6 +11,7 @@ P2: a player-safe message on a pending ruling; a look into the next area by its 
 Room-agnostic: the from-scratch crypt (tests/fixtures/rooms/crypt.json) and a bell tower
 written here. Dice are pinned (``roll`` the monsters' d20s, ``npc_roll`` their Stealth).
 """
+import json
 import copy
 import unittest
 
@@ -160,12 +161,14 @@ class PendingRulingMessageTests(unittest.TestCase):
                 self.assertTrue(safe.strip())
 
     @no_go_offer  # the subject is the refusal's player message
-    def test_a_bridge_ruling_carries_it(self, _):
+    def test_a_bridge_ruling_reaches_her_curtain_safe(self, _):
+        # Out of a fight it is her turn (free play, 2026-12-18); the tools' line on her card still
+        # carries no engine wording.
         room = Room(self, source=belfry())
         result = kit_agent.KitChatBridge(room.runtime, room.adjudicator).try_prepare(
             'I cast Fire Bolt at the nearest figure.', 'p', one_pass=True)
-        self.assertEqual(result['stage'], 'pending_ruling')
-        self.assertNotIn('slice', result['player_message'])
+        self.assertEqual(result['stage'], 'one_pass')
+        self.assertNotIn('slice', json.dumps(result.get('first_try')).casefold())
 
 
 class ThresholdByAreaNameTests(unittest.TestCase):

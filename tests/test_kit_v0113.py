@@ -26,9 +26,15 @@ ROOT = Path(__file__).resolve().parents[1]
 QUESTION = 'Roll History. What do I know about bandits on this road?'
 
 
-def cli_complete(db, prepared, reply_to, text):
+from kit_tells import in_her_words
+
+
+def cli_complete(db, prepared, reply_to, text, move='ruling', roll_call=None):
     plan = RecordingModel().plan(prepared['input']['private'])
-    plan.update(move='ruling', focus_actor='none', table_presence='brief')
+    if roll_call:
+        plan['roll_call'] = {'skill': roll_call, 'mode': 'normal', 'target': 'none',
+                             'cause': {'kind': 'position', 'ref': 'none', 'roots': []}}
+    plan.update(move=move, focus_actor='none', table_presence='brief')
     plan['improv_read'].update(actor_ref='none', actor_basis='none')
     plan['public_brief'].update(reply_to=reply_to, scope='call')
     reply = {'decision': plan, 'performance': {'segments': [
@@ -37,12 +43,22 @@ def cli_complete(db, prepared, reply_to, text):
     if session.get('hash') and room.get('hash'):
         reply['manifest'] = {'session': session['hash'], 'room': room['hash']}
     out = Path(db).parent / 'o.json'
-    out.write_text(json.dumps(reply))
-    done = subprocess.run([sys.executable, '-m', 'runtime.kit_agent', 'complete', '--db', str(db), '--turn-id',
-                           prepared['turn_id'], '--input-file', str(out)], cwd=ROOT, capture_output=True,
-                          text=True, timeout=30)
-    text_out = done.stdout or done.stderr
-    return json.loads(text_out[text_out.index('{'):])
+
+    def send(body):
+        out.write_text(json.dumps(body))
+        done = subprocess.run([sys.executable, '-m', 'runtime.kit_agent', 'complete', '--db', str(db), '--turn-id',
+                               prepared['turn_id'], '--input-file', str(out)], cwd=ROOT, capture_output=True,
+                              text=True, timeout=30)
+        text_out = done.stdout or done.stderr
+        return json.loads(text_out[text_out.index('{'):])
+
+    result = send(reply)
+    if result.get('stage') == 'rejected' and result.get('untold'):
+        # What happened came back to her untold: the host sends the turn again with it told.
+        reply['performance']['segments'].append(
+            {'speaker': 'Narrator', 'text': in_her_words(' '.join(result['untold']))})
+        result = send(reply)
+    return result
 
 
 class RollAnswersThroughTheHostCli(Scene):
@@ -65,8 +81,11 @@ class RollAnswersThroughTheHostCli(Scene):
         done = cli_complete(db, asked, 'stay hidden if I use my bonus action',
                             'While they look for you, you stay hidden until you attack. What do you do?')
         self.assertIn('spoken', done, done)
-        called = prepare(QUESTION)
-        self.assertEqual(called['stage'], 'called_roll', called)
+        asked = prepare(QUESTION)
+        # The engine suggests; Kit calls the roll in her own line (2026-12-14: tools, not rules).
+        self.assertEqual(asked['stage'], 'one_pass', asked)
+        self.assertTrue(any('A History check is the book' in line for line in asked['first_try']), asked['first_try'])
+        called = cli_complete(db, asked, 'what do I know', 'Roll History.', roll_call='history')
         self.assertIn('Roll History.', called['spoken'])
         answered = prepare('12')
         self.assertEqual(answered['check_outcome']['skill'], 'history', answered)
@@ -240,23 +259,48 @@ class InitiativeNumberBindsWhileTheFightIsOn(Scene):
             return call('prepare', '--one-pass', '--db', db, '--action-file', action)
         return prepare
 
-    def test_initiative_line_binds(self):
-        result = self._session(True)('Initiative 14')
-        self.assertEqual(result['stage'], 'initiative_rolled', result)
-        self.assertNotIn('What is the', result['spoken'])
-        self.assertIn('Initiative 14', result['spoken'])
+    def _comes_to_kit(self, prepared):
+        """The number is Kit's turn: no Python line, nothing committed at prepare."""
+        self.assertEqual(prepared['stage'], 'one_pass', prepared)
+        self.assertFalse(prepared.get('spoken'), prepared)
+        self.assertFalse(prepared.get('committed'), prepared)
+        return '\n'.join(prepared['first_try'])
+
+    def _initiative_binds(self, line):
+        prepare = self._session(True)
+        result = prepare(line)
+        card = self._comes_to_kit(result)
+        self.assertIn('Initiative 14', card)
+        self.assertNotIn('What is the', card)
+        self.assertEqual(self.runtime.load()[1]['encounter']['initiative'], 'pending',
+                         'initiative is recorded only with her turn')
+        done = cli_complete(self.runtime.path, result, line,
+                            'Fourteen on initiative. Boots pound the road toward you. What do you do?')
+        self.assertTrue(done.get('revision'), done)
+        self.assertIn('Fourteen on initiative', done['spoken'])
+        self.assertNotIn('What is the', done['spoken'])
         encounter = self.runtime.load()[1]['encounter']
         self.assertEqual((encounter['initiative'], encounter['initiative_total']), ('rolled', 14))
 
+    def test_initiative_line_binds(self):
+        self._initiative_binds('Initiative 14')
+
     def test_bare_number_binds(self):
-        result = self._session(True)('14')
-        self.assertEqual(result['stage'], 'initiative_rolled', result)
-        self.assertNotIn('What is the', result['spoken'])
+        self._initiative_binds('14')
 
     def test_off_keeps_todays_reply(self):
+        """No fight and no waiting call: the stray number is asked about, by Kit, and binds to nothing."""
         result = self._session(False)('14')
-        self.assertEqual(result['stage'], 'roll_clarify', result)
-        self.assertIn('What is the 14 for?', result['spoken'])
+        card = self._comes_to_kit(result)
+        self.assertIn('What is the 14 for?', card)
+        done = cli_complete(self.runtime.path, result, '14', 'Which roll is that 14 for?',
+                            move='ask_clarification')
+        self.assertTrue(done.get('revision'), done)
+        self.assertIn('Which roll is that 14 for?', done['spoken'])
+        state = self.runtime.load()[1]
+        self.assertFalse(state.get('encounter'))
+        self.assertFalse(state.get('combat'))
+        self.assertFalse(state.get('pending_check'))
 
 
 class ReadyStepTakesAnyClearYes(CachedOpeningStartsLikeACold):

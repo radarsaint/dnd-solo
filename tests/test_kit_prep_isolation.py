@@ -57,3 +57,39 @@ class CacheIsolation(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ALinkIsReadAgainstThisSave(unittest.TestCase):
+    """At the table: five games shared one prepared book, and a room file carried another
+    game's path; the player walked toward the next place and the screen said the room could
+    not be run (or loaded the other game's room). A DM's book is her own copy: a way on
+    always leads to this save's own copy of that location."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.sha = 'b' * 64
+        self.other = self.root / 'other' / 'kit.sqlite'
+        self.this = self.root / 'this' / 'kit.sqlite'
+        self.link = {'room': str(kit_adventure.room_file(self.other, 'book-3', self.sha)), 'area': 'gate',
+                     'adventure': {'db': str(self.other), 'location': 'book-3', 'source_sha256': self.sha}}
+        mine = kit_adventure.folder_for(self.this)
+        mine.mkdir(parents=True)
+        (mine / 'index.json').write_text(json.dumps({'sha256': self.sha}))  # this save has its own copy
+
+    def test_a_link_naming_another_save_leads_into_this_one(self):
+        local = kit_adventure.local_link(self.link, self.this)
+        self.assertEqual(Path(local['room']), kit_adventure.room_file(self.this.resolve(), 'book-3', self.sha))
+        self.assertEqual(Path(local['adventure']['db']), self.this.resolve())
+        self.assertEqual(local['area'], 'gate')
+        self.assertEqual(self.link['adventure']['db'], str(self.other))  # the stored link is not changed
+
+    def test_a_hand_made_link_or_no_save_is_left_alone(self):
+        hand_made = {'room': 'rooms/yard.json', 'area': 'gate'}
+        self.assertIs(kit_adventure.local_link(hand_made, self.this), hand_made)
+        self.assertIs(kit_adventure.local_link(self.link, None), self.link)
+
+    def test_a_save_without_its_own_copy_reads_the_book_where_it_was_prepared(self):
+        elsewhere = self.root / 'session' / 'play.sqlite'
+        self.assertIs(kit_adventure.local_link(self.link, elsewhere), self.link)

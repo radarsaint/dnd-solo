@@ -8,6 +8,8 @@ Synthetic clock-loft fixture only.
 """
 import unittest
 
+from kit_tells import kit_calls_the_roll
+
 from runtime import kit_agent
 from runtime.state_context import InvalidChange
 from test_kit_agent import RecordingModel
@@ -29,12 +31,16 @@ class KnowledgeEchoNeverReachesThePlayer(unittest.TestCase):
         plan['public_brief'].update(reply_to='what do I know about this town', scope='call')
         output = {'decision': plan, 'performance': {'segments': [
             {'speaker': 'Narrator', 'text': 'Table talk to Kit: "%s"' % MIXED, 'reacts_to': 'none'}]}}
-        for _ in range(4):
-            try:
-                return bridge.complete(prepared['turn_id'], output)
-            except InvalidChange:
-                continue
-        self.fail('the engine line never committed')
+        # The echo carries an engine label: it never stands as hers, and the engine no longer
+        # answers in her place (the exit rule). It comes back each time; nothing commits.
+        for _ in range(kit_agent.ABANDON_SUGGEST_AFTER):
+            with self.assertRaises(InvalidChange):
+                bridge.complete(prepared['turn_id'], output)
+        # Her own answer, from the baseline knowledge the packet gave her, is what lands.
+        answer = {**output, 'performance': {'segments': [
+            {'speaker': 'Kit', 'text': 'You grew up in Lampwick; you know its streets and its gossip well. '
+                                       'What do you do?', 'reacts_to': 'what do I know about this town'}]}}
+        return bridge.complete(prepared['turn_id'], answer)
 
     def test_mixed_move_and_local_question_gets_a_baseline_answer(self):
         _db, _runtime, bridge = self._bridge(local=True)
@@ -57,9 +63,10 @@ class KnowledgeEchoNeverReachesThePlayer(unittest.TestCase):
         prepared = bridge.prepare(
             'I follow her up the stairs. What do I know about the old wars that carved this ridge?',
             one_pass=True)
-        self.assertEqual(prepared.get('stage'), 'called_roll', prepared)
-        self.assertIn('Roll History.', prepared.get('spoken') or '')
-        self.assertNotIn('dc', (prepared.get('spoken') or '').casefold())
+        self.assertEqual(prepared.get('stage'), 'one_pass', prepared)
+        called = kit_calls_the_roll(bridge, prepared)
+        self.assertIn('Roll History.', called.get('spoken') or '')
+        self.assertNotIn('dc', (called.get('spoken') or '').casefold())
 
 
 class InternalLabels(unittest.TestCase):

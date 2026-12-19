@@ -1418,13 +1418,28 @@ def _cut(text):
     return text[:FACT_MAX_CHARS].rsplit(' ', 1)[0]
 
 
+# DM text that hands over what follows as writing or speech: "The last entry reads:", "It says:",
+# "the following is written:". Only a line that ends on the colon.
+_HANDOUT_CUE = re.compile(r'\b(?:reads?|says?|said|written|inscribed|inscription|carved|following|messages?|letters?|'
+                          r'notes?|entry|entries|lines?|scrawled|states?|this one)\b[^:]{0,40}:\s*$', re.I)
+
+
 def _split(span, base):
     """(read_aloud, dm) lists of (offset, sentence) from a location's body."""
     from . import kit_labels
     read, dm, at = [], [], 0
+    last_dm, handout = '', False
     for line in span.split('\n'):
         stripped = line.strip()
-        target = read if stripped.startswith('>') else dm
+        if stripped.startswith('>'):
+            # A boxed or italic passage the DM text introduces as writing or speech ("The last entry
+            # reads:") is a handout the player earns, not what anyone there sees (Book A table test:
+            # the diary's words showed as the loft's visible description).
+            if not handout and _HANDOUT_CUE.search(last_dm):
+                handout = True
+        elif stripped:
+            last_dm, handout = stripped, False
+        target = read if stripped.startswith('>') and not handout else dm
         content = stripped.lstrip('>').strip()
         if content:
             inner = line.find(content)
@@ -2534,6 +2549,32 @@ def resolved_arrival(link,source):
     except (IngestError,OSError,KeyError,TypeError):
         pass
     return requested
+
+
+def local_link(link, db):
+    """The link read against this save (``db``).
+
+    A room file names the save it was compiled for. A file that came from the shared prep
+    cache, or from another save, can name a different save; following that path loads (or
+    compiles into) someone else's game, and the move fails. A link into the same pinned book
+    always means this save's own copy of that location, so the path is rebuilt from the save.
+    A link with no adventure (a hand-made room), no save to read it against, or a save that
+    holds no copy of that book (a play session on a book prepared elsewhere) is unchanged."""
+    meta = link.get('adventure') if isinstance(link, dict) else None
+    if not isinstance(meta, dict) or not db or not meta.get('location'):
+        return link
+    try:
+        sha = meta.get('source_sha256') or Path(link['room']).parent.name
+        db = Path(db).resolve()
+        index = folder_for(db) / 'index.json'
+        if not index.is_file() or _read_json(index).get('sha256') != sha:
+            return link
+        room = room_file(db, meta['location'], sha)
+    except (OSError, ValueError, TypeError, IngestError):
+        return link
+    if str(room) == link.get('room') and str(db) == meta.get('db'):
+        return link
+    return {**link, 'room': str(room), 'adventure': {**meta, 'db': str(db)}}
 
 
 def ensure_compiled(link):
