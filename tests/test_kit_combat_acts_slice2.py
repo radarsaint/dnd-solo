@@ -85,10 +85,11 @@ class DeclarationWinsOverAPendingRuling(unittest.TestCase):
         with self.assertRaisesRegex(PendingRuling, 'Roll the attack'):
             turn(arena, 'I stab the ogre.')
 
-    def test_outside_a_fight_an_unread_deed_is_still_a_ruling(self):
+    def test_outside_a_fight_an_unread_deed_is_hers_to_rule(self):
+        # Free play, 2026-12-18: out of a fight the fallback never overrides her telling.
         arena = Arena(self, 'kiln', sheet=without_shield(wizard(hp=60)))
-        with self.assertRaises(PendingRuling):
-            turn(arena, 'I juggle three clay pots.')
+        _, result = turn(arena, 'I juggle three clay pots.')
+        self.assertIn('You move.', result['spoken'])
 
 
 class DeclaredWindowIsInterstitial(unittest.TestCase):

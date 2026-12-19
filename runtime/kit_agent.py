@@ -6676,14 +6676,20 @@ def _entering(source, body):
 KITS_CALLS = ('roll_call', 'ask_player', 'with_party', 'pc_state', 'world_response')
 
 
-def mains_if_undeclared(body, plan):
+def mains_if_undeclared(body, plan, in_fight=True):
     """#122: main's pending ruling for a message offered to Kit as combat_acts when her decision
     declares none: the key omitted, null or []. An omitted required key is no declaration, so it
-    falls back to main's routing like the others (not a rejection). None otherwise."""
+    falls back to main's routing like the others (not a rejection). None otherwise.
+
+    Out of a fight the fallback never overrides her: whatever she ruled is the turn (free play,
+    2026-12-18: the player answered "18" to a search she asked for, she judged the reveal, and the
+    combat_acts fallback dropped her turn for main's "needs the DM's call")."""
     offers = body.get('acts') or {}
     field = 'go' if (offers.get('go') or {}).get('fallback') else 'combat_acts'
     fallback = (offers.get(field) or {}).get('fallback')
     if not fallback or not isinstance(plan, dict) or kit_acts.declared(plan, field) is not None:
+        return None
+    if not in_fight:
         return None
     if field == 'go' and any(plan.get(key) for key in KITS_CALLS):
         # The engine's fallback says the act needs the DM's call; Kit made it (a purchased-book
@@ -8800,7 +8806,7 @@ class KitChatBridge:
         declares none (the key omitted, null or []), the turn is main's entirely: the staged turn is dropped and
         main's pending ruling is raised exactly as prepare would have (_held). Nothing is synthesized."""
         body = pending['body']
-        exc = mains_if_undeclared(body, plan)
+        exc = mains_if_undeclared(body, plan, in_fight=state_context.in_combat(self.runtime.load()[1]))
         if exc is None:
             return
         self.runtime.discard_pending_kit_turn(turn_id)

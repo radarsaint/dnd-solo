@@ -1,0 +1,72 @@
+"""Free play (2026-12-18): a fresh host as Kit against a player who goes off the path.
+
+At the table: the player answers a roll Kit asked for in her own words; she rules what he finds.
+What a good DM does: she asked for it, so her ruling is the turn, whatever the player typed.
+Who owns it: Kit. The tools record her ruling; they never drop it for their own fallback, and a
+secret she reveals is the thing revealed, not one sentence of the book's text about it.
+"""
+import unittest
+
+from runtime import kit_agent, kit_secrets
+
+
+def _offer(field='combat_acts'):
+    return {'acts': {field: {'fallback': {'message': 'This needs the DM\'s call. No turn was committed.',
+                                          'attempt': True}}}}
+
+
+class HerRulingStandsOutOfAFight(unittest.TestCase):
+    def test_out_of_a_fight_the_fallback_never_overrides_her(self):
+        plan = {'player_move': {'kind': 'look'}, 'reveals': [{'secret': 's', 'how': 'judged', 'why': 'a b c d'}]}
+        self.assertIsNone(kit_agent.mains_if_undeclared(_offer(), plan, in_fight=False))
+
+    def test_even_with_nothing_declared_out_of_a_fight(self):
+        self.assertIsNone(kit_agent.mains_if_undeclared(_offer(), {'player_move': {'kind': 'look'}},
+                                                        in_fight=False))
+
+    def test_in_a_fight_an_undeclared_message_is_still_mains(self):
+        exc = kit_agent.mains_if_undeclared(_offer(), {'player_move': {'kind': 'look'}}, in_fight=True)
+        self.assertIsInstance(exc, kit_agent.PendingRuling)
+
+
+def _source():
+    return {
+        '_module_map': {'book': {'secrets': {'bright_ring': {}, 'loose_stone': {}}}},
+        'claims': {'bright_ring': {'fact': 'f2'}, 'loose_stone': {'fact': 'f5'}},
+        'facts': {
+            'f1': {'area': 'hall', 'visible': False, 'text': 'A brass ring hangs from the warden\u2019s belt.'},
+            'f2': {'area': 'hall', 'visible': False, 'text': 'The brass ring on the warden\u2019s belt is newly polished.'},
+            'f3': {'area': 'hall', 'visible': False, 'text': 'The warden fears the reeve.'},
+            'f4': {'area': 'yard', 'visible': False, 'text': 'A brass ring lies on a belt in the mud.'},
+            'f5': {'area': 'hall', 'visible': False, 'text': 'A loose stone hides a brass ring on a belt.'},
+            'f6': {'area': 'hall', 'visible': True, 'text': 'A brass ring and belt hang on a peg, in plain view.'},
+        },
+    }
+
+
+class ARevealRevealsTheThing(unittest.TestCase):
+    def test_a_sibling_line_about_the_same_thing_belongs_to_the_secret(self):
+        owners = kit_secrets.fact_owners(_source())
+        self.assertEqual(owners.get('f1'), 'bright_ring')
+
+    def test_unrelated_lines_other_places_and_other_secrets_are_not_taken(self):
+        owners = kit_secrets.fact_owners(_source())
+        self.assertNotIn('f3', owners)                 # a different subject
+        self.assertNotIn('f4', owners)                 # another place
+        self.assertEqual(owners.get('f5'), 'loose_stone')  # another secret's own fact stays its own
+        self.assertNotIn('f6', owners)                 # not hidden
+
+    def test_her_reveal_frees_its_sibling_lines(self):
+        source = _source()
+        item = {'secret': 'bright_ring', 'how': 'judged', 'why': 'he searched the hall carefully'}
+        real = kit_secrets.reveal_events
+        kit_secrets.reveal_events = lambda *a, **k: [{'type': 'secret_revealed'}]
+        try:
+            freed = kit_secrets.facts_revealed(source, {}, [item])
+        finally:
+            kit_secrets.reveal_events = real
+        self.assertEqual(sorted(freed), ['f1', 'f2'])
+
+
+if __name__ == '__main__':
+    unittest.main()
