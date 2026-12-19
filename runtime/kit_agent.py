@@ -4509,6 +4509,21 @@ class StopAdvice(Exception):
     """Leave an advice block early: the host did not send the field it judges."""
 
 
+# The three things that may send her turn back (docs/rebuild/KIT_FIRST_LOOP.md): the player's
+# agency, what he cannot perceive, and a told result without its roll or act. These are the
+# decision fields whose checks guard one of them; a field checked without a name is an act (a
+# told result's act) and is here too. A miss on any other field is a note: the field is set
+# aside (or, for a question to the player, kept as she sent it) and her turn commits.
+DOOR_FIELDS = frozenset({
+    None, 'decision',                                    # the acts (kit_acts.check) and the whole decision
+    'decision.reveals', 'decision.public_brief', 'decision.detail',        # what he can perceive
+    'decision.roll_call', 'decision.pc_state', 'decision.module_ending',   # a told result and its roll or act
+    'decision.world_response', 'decision.with_party',
+    'decision.risk_confirm',                                               # his agency: a risk is his to take
+})
+KEPT_WHEN_NOTED = frozenset({'decision.ask_player'})  # her question to him: its length and form are hers
+
+
 class DecisionProblems:
     """Collects every problem in one decision so the host fixes them in one correction (a fresh
     host's opening took seven attempts when each rejection named one). Each ``part`` is one
@@ -4524,6 +4539,13 @@ class DecisionProblems:
         self.fixes = []
         self.fields = []
         self.notes = kit_decision.Notes()
+        self.noted = []  # fields outside DOOR_FIELDS that missed: set aside or kept, never a rejection
+
+    def set_aside(self, plan):
+        """Drop the noted fields that missed, except a question to the player, which stands."""
+        for field in self.noted:
+            if field not in KEPT_WHEN_NOTED and isinstance(plan, dict):
+                plan.pop(field.split('.', 1)[1], None)
 
     @contextlib.contextmanager
     def part(self, field=None):
@@ -4532,7 +4554,12 @@ class DecisionProblems:
         except StaleTurn:
             raise
         except InvalidChange as exc:
-            if str(exc) not in self.messages:
+            if field not in DOOR_FIELDS:
+                verb = 'stands as you sent it' if field in KEPT_WHEN_NOTED else 'was set aside'
+                self.notes.add(f'{field} {verb}; your turn counts. A note for next time: {exc}')
+                if field not in self.noted:
+                    self.noted.append(field)
+            elif str(exc) not in self.messages:
                 self.messages.append(str(exc))
                 named = field or kit_decision.field_of(exc)
                 if named not in self.fields:
@@ -4761,6 +4788,7 @@ def check_plan(plan, episodes, public_event, action_kind=None, candidates=None, 
         kit_decision.keep_or_drop(plan, 'plan', lambda: kit_plan.check_plan_block(plan['plan'], source or {},
                                                                                   state or {}), notes)
     if own:
+        problems.set_aside(plan)
         problems.raise_any()
     return notes
 
@@ -5747,6 +5775,7 @@ def check_decision(runtime, plan, memory, body, performance=None):
         # A public invention reaches the performer and the player: same leak checks as the brief.
         for item in kit_detail.public_inventions(plan['detail']):
             check_brief_public({'invention': item['fact']}, body['public_view'], body['action'], sets, phrases)
+    problems.set_aside(plan)
     problems.raise_any()
     return problems.notes
 
@@ -9741,10 +9770,12 @@ class KitChatBridge:
             plan = fixed
         elif fixed is not None:
             plan = corrected_decision(fixed, plan)
+        advice = []  # what her screen says about this decision: notes, never refusals
         if fixed is None or encode(fixed) != encode(plan):
             try:
-                check_decision(self.runtime, plan, kit_memory(self.runtime, state, body['action'], body['use_memory']),
-                               body, performance=performance)
+                advice = check_decision(self.runtime, plan, kit_memory(self.runtime, state, body['action'],
+                                                                       body['use_memory']),
+                                        body, performance=performance)
             except InvalidChange as exc:
                 note(exc)
                 return self._draft_result(turn_id, notes, None)
@@ -9769,6 +9800,8 @@ class KitChatBridge:
                 'and send the turn again', 'and send it'))
         except InvalidChange as exc:
             note(exc)
+        if record is not None and advice:
+            record['notes'] = list(advice) + [n for n in record.get('notes') or () if n not in advice]
         return self._draft_result(turn_id, notes, record)
 
     def _draft_result(self, turn_id, notes, record):

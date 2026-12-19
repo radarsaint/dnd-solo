@@ -388,8 +388,9 @@ class PcStateBySituationTests(unittest.TestCase):
              'sentry, the ante for sentries is doubled; nervous money always bets hard, and I do love nervous money.'},
             {'speaker': 'Kit', 'text': 'Shield up at cards. Bold.', 'reacts_to': 'shield still on my arm'}]}
         # The odd-trigger move fires only when the oddity is recorded, and it must reach the brief.
-        with self.assertRaisesRegex(InvalidChange, 'record it in pc_oddity'):
-            self.bridge.complete(packet['turn_id'], {'decision': plan, 'performance': speech})
+        # Kit-first loop: a miss on the agenda is advice on her screen, never a refusal.
+        drafted = self.bridge.complete(packet['turn_id'], {'decision': plan, 'performance': speech, 'draft': True})
+        self.assertIn('record it in pc_oddity', json.dumps(drafted))
         plan['pc_oddity'] = self.ODD  # its npc_notice carrier is filled by the engine when left out
         plan['public_brief']['npc_notice'] = 'none'
         with self.assertRaisesRegex(InvalidChange, 'present in this area'):
@@ -422,8 +423,11 @@ class PcStateBySituationTests(unittest.TestCase):
         plan = self.ask_plan(packet, ask_player=self.SHIELD_ASK)
         ask = {'segments': [{'speaker': 'Kit', 'text': 'Is your shield on your arm or slung on your back?',
                              'reacts_to': 'I look around the room'}]}
-        with self.assertRaisesRegex(InvalidChange, 'the situation sets it.*Do not ask'):
-            self.bridge.complete(packet['turn_id'], {'decision': plan, 'performance': ask})
+        # Kit-first loop: her question stands; the tools' advice is a note to her.
+        drafted = self.bridge.complete(packet['turn_id'], {'decision': plan, 'performance': ask, 'draft': True})
+        self.assertRegex(json.dumps(drafted), 'the situation sets it.*Do not ask')
+        result = self.bridge.complete(packet['turn_id'], {'decision': plan, 'performance': ask})
+        self.assertIn('shield', result['spoken'])
 
     @unittest.mock.patch.object(kit_agent, 'ENGINE_LINE_AFTER_REJECTIONS', 99)  # validator probe: rejections loop (see test_kit_open_ask)
     def test_the_rare_ask_still_works_and_commits_nothing_mechanical(self):
@@ -432,8 +436,9 @@ class PcStateBySituationTests(unittest.TestCase):
         ask = {'segments': [{'speaker': 'Kit', 'text': 'Quick one first: how much coin do you put down?',
                              'reacts_to': 'I look around the room'}]}
         roll = {'skill': 'perception', 'mode': 'normal', 'cause': {'kind': 'item', 'ref': 'none', 'roots': []}}
-        with self.assertRaisesRegex(InvalidChange, 'commits nothing mechanical; drop roll_call'):
-            self.bridge.complete(packet['turn_id'], {'decision': self.ask_plan(packet, roll_call=roll), 'performance': ask})
+        drafted = self.bridge.complete(packet['turn_id'], {'decision': self.ask_plan(packet, roll_call=roll),
+                                                           'performance': ask, 'draft': True})
+        self.assertIn('commits nothing mechanical; drop roll_call', json.dumps(drafted))  # advice, not a refusal
         plan = self.ask_plan(packet)
         with self.assertRaisesRegex(InvalidChange, 'in those words'):  # advice on the bridge: a note
             kit_agenda.check_ask_spoken([{'speaker': 'Kit', 'text': 'Coin?'}], self.ASK)
