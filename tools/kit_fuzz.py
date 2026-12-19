@@ -164,9 +164,16 @@ def expected(case):
     return [exp] if isinstance(exp, str) else list(exp)
 
 
+RULES_FIRST = 'The rules want this first: '
+
+
 def classify(public):
     event = public.get('accepted_public_event', '')
     kind = public.get('action_kind')
+    if kind == 'kit_ruling' and event.startswith(RULES_FIRST):
+        # Kit-first loop: what the tools once asked the player is a rules warning on her screen.
+        said = event[len(RULES_FIRST):]
+        return 'attack' if ATTACK_ASK.search(said) else 'clarify' if CLARIFY_ASK.search(said) else 'ruling'
     if event.startswith(SIMPLE_ACT_LINE):
         return 'act'
     if kind == 'check' and event.startswith('You roll '):

@@ -193,33 +193,23 @@ class InputWhileATurnWaits(Stalls):
     """#150 retest 4: a refused input while a prepared turn waits does not stale that turn."""
 
     def refuse_while_waiting(self):
-        """Words the engine cannot read, with a way out: the turn offers Kit go (kit_acts). She
-        leaves it out, so the turn is main's refusal, raised at complete as prepare once raised it."""
-        packet = self.bridge.prepare('I steal everything in the room.', 'smash', one_pass=True)
-        self.assertIn('go', packet['input']['private']['acts'])
-        plan = plan_for(packet)
-        plan.pop('go', None)
-        # The refusal stands only in a fight now (out of one, her telling is the turn): the queue
-        # it feeds is what is under test here.
-        with mock.patch.object(kit_agent.state_context, 'in_combat', return_value=True):
-            self.bridge.complete('smash', {'decision': plan, 'performance': {'segments': [
-                {'speaker': 'Narrator', 'text': 'You hold.'}]}})
+        """A refused attempt recorded while a prepared turn waits (the host's held input). In the
+        Kit-first loop nothing in play is refused; the queue still keeps a held input from
+        staling the turn in progress."""
+        return self.runtime.record_refused_attempt('I steal everything in the room.', 'r')
 
     def test_the_waiting_turn_stays_current(self):
         self.go_in()
         self.bridge.prepare('I look around the room.', 'wait', one_pass=True)
         revision, _ = self.runtime.load()
-        with self.assertRaises(PendingRuling) as caught:
-            self.refuse_while_waiting()
-        self.assertIn('once the turn in progress is committed', str(caught.exception))
+        self.assertIsNone(self.refuse_while_waiting())  # queued, not committed
         self.assertEqual(self.runtime.load()[0], revision)  # no bump: 'wait' still current
         self.assertEqual(self.runtime.db.execute('SELECT COUNT(*) FROM queued_attempts').fetchone()[0], 1)
 
     def test_the_queue_flushes_once_nothing_waits(self):
         self.go_in()
         self.bridge.prepare('I look around the room.', 'wait', one_pass=True)
-        with self.assertRaises(PendingRuling):
-            self.refuse_while_waiting()
+        self.refuse_while_waiting()
         self.runtime.db.execute('DELETE FROM kit_pending')
         self.runtime.db.commit()
         revision, _ = self.runtime.load()

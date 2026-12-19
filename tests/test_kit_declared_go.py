@@ -7,8 +7,8 @@ him, and her declaration replaces the router's read. Synthetic: the carcass room
 import unittest
 from unittest import mock
 
-from runtime import kit_acts
-from runtime.kit_agent import KitChatBridge, PendingRuling, RoomAdjudicator, mains_if_undeclared
+from runtime import kit_acts, kit_agent
+from runtime.kit_agent import KitChatBridge, PendingRuling, RoomAdjudicator
 from runtime.state_context import InvalidChange
 from test_kit_combat_acts_slice2 import plan_for
 from test_kit_monster_initiative import Room
@@ -46,7 +46,7 @@ def refused_unless_kit_goes(test, runtime, resolve, line):
             test.assertRaises(PendingRuling) as caught:
         resolve(runtime, line)
     result = resolve(runtime, line)
-    test.assertEqual(result.offers['go']['fallback']['message'], str(caught.exception))
+    test.assertEqual(result.offers['go']['tools_read'], kit_agent.player_message(str(caught.exception)))
     test.assertFalse([event for event in result.events if event.get('type') == 'move'])
     test.assertEqual(runtime.load()[0], revision)
 
@@ -104,10 +104,6 @@ class GoDeclared(unittest.TestCase):
         self.assertEqual(kit_acts.check_go({'exit': 'stair', 'how': 'fly'}, {'exits': {'stair': 'A stair.'}}),
                          {'exit': 'stair', 'how': 'fly'})
 
-    def test_left_undeclared_the_dead_end_is_the_engines(self):
-        body = {'acts': {'go': {'exits': {'stair': 'A stair.'}, 'fallback': {'message': 'No ruling.', 'attempt': True}}}}
-        self.assertIsNotNone(mains_if_undeclared(body, {}))
-        self.assertIsNone(mains_if_undeclared(body, {'go': {'exit': 'stair'}}))
 
 
 if __name__ == '__main__':

@@ -1267,7 +1267,7 @@ class RoomAdjudicator:
                 result = self._kit_ruling(action, state)
             elif (offered := self._go_instead(exc, action, state)):
                 # Words the engine cannot read, with a way out of here: Kit says whether he goes
-                # (kit_acts go). Left undeclared, the engine's own answer stands (mains_if_undeclared).
+                # (kit_acts go). Left undeclared, he stays: her turn stands (docs/rebuild/KIT_FIRST_LOOP.md).
                 return offered
             else:
                 raise
@@ -1388,7 +1388,8 @@ class RoomAdjudicator:
         """A deed main's parser could not read, on his turn in a running fight: nothing is
         resolved from the words; the turn offers combat_acts and Kit must declare it (her
         declaration wins; an object or environment act she declares is the ruling). Declaring
-        none, or leaving the key out, hands the turn back to main (mains_if_undeclared)."""
+        none, or leaving the key out, means nothing is resolved: her turn stands as she told it
+        (docs/rebuild/KIT_FIRST_LOOP.md)."""
         if is_ooc(action) or (self.choice or {}).get('combat_acts') is not None or \
                 not str(exc).startswith(self.UNREAD):
             return None
@@ -1401,12 +1402,10 @@ class RoomAdjudicator:
         event = {'type': 'beat', 'tags': ['combat_declare'],
                  'evidence': f'Player declared: {action}. Resolution: Kit declares the combat acts '
                              '(combat_acts); nothing changed from the words alone.'}
-        # If she declares nothing, the turn says what main says for this message (its pending
-        # line), never a bare echo; her declaration replaces it at commit (declare).
-        fallback = {'message': str(exc), 'attempt': bool(exc.attempt),
-                    'player_line': getattr(exc, 'player_line', None)}
+        # What the tools made of his words is a reading on her screen; declaring nothing resolves
+        # nothing and her turn stands (docs/rebuild/KIT_FIRST_LOOP.md).
         return Resolution('feature_act', act_event(action), [event],
-                          offers={'combat_acts': {**offer, 'required': True, 'fallback': fallback}})
+                          offers={'combat_acts': {**offer, 'tools_read': player_message(str(exc))}})
 
     def _go_offer(self, state):
         """The known exits from where the PC stands, {id: label}, or None. Standing at a threshold
@@ -1473,11 +1472,9 @@ class RoomAdjudicator:
         event = {'type': 'beat', 'tags': ['go_declare'],
                  'evidence': f'Player declared: {action}. Resolution: Kit says whether he leaves (go); '
                              'nothing changed from the words alone.'}
-        fallback = {'message': str(exc), 'attempt': bool(exc.attempt),
-                    'player_line': getattr(exc, 'player_line', None)}
         places = self._known_places(state)
         return Resolution('feature_act', act_event(action), [event],
-                          offers={'go': {'exits': exits, 'hint': None, 'fallback': fallback,
+                          offers={'go': {'exits': exits, 'hint': None, 'tools_read': player_message(str(exc)),
                                          **({'places': places} if places else {})}})
 
     def _go_declared(self, decl, action, revision, state):
@@ -6684,32 +6681,6 @@ def _entering(source, body):
 KITS_CALLS = ('roll_call', 'ask_player', 'with_party', 'pc_state', 'world_response')
 
 
-def mains_if_undeclared(body, plan, in_fight=True):
-    """#122: main's pending ruling for a message offered to Kit as combat_acts when her decision
-    declares none: the key omitted, null or []. An omitted required key is no declaration, so it
-    falls back to main's routing like the others (not a rejection). None otherwise.
-
-    Out of a fight the fallback never overrides her: whatever she ruled is the turn (free play,
-    2026-12-18: the player answered "18" to a search she asked for, she judged the reveal, and the
-    combat_acts fallback dropped her turn for main's "needs the DM's call")."""
-    offers = body.get('acts') or {}
-    field = 'go' if (offers.get('go') or {}).get('fallback') else 'combat_acts'
-    fallback = (offers.get(field) or {}).get('fallback')
-    if not fallback or not isinstance(plan, dict) or kit_acts.declared(plan, field) is not None:
-        return None
-    if not in_fight:
-        return None
-    if field == 'go' and any(plan.get(key) for key in KITS_CALLS):
-        # The engine's fallback says the act needs the DM's call; Kit made it (a purchased-book
-        # playtest: "I feed it some dried meat", she declared the creature joins). Leaving go out
-        # only says the PC stays. Her call stands; the engine checks what she declared.
-        return None
-    exc = PendingRuling(fallback['message'], attempt=fallback['attempt'])
-    if fallback.get('player_line'):
-        exc.player_line = fallback['player_line']
-    return exc
-
-
 def arrival_preview(runtime, revision, events):
     """(the room, the PC's state on arrival) when this turn's events move the PC into an area
     linked to another room file (a Module Map way), mounted exactly as the commit will mount it;
@@ -8040,9 +8011,6 @@ class KitAgent:
             plan = self.model.plan(planning_input)
             timing['model_calls'] += 1
             timing['plan_s'] = round(time.monotonic() - call_started, 3)
-            held = mains_if_undeclared(body, plan)
-            if held is not None:
-                raise held  # main's prepare_turn would have raised it
             # Checks use the full memory, as the bridge does; the packet's episodes are a
             # slimmed view (episode_views).
             check_decision(self.runtime, plan, kit_memory(self.runtime, self.runtime.load()[1],
@@ -8184,10 +8152,10 @@ def compute_tier(runtime, body, planning_input):
                             important_speakers(runtime.source()), body.get('story_due') or (),
                             threads_due=bool(threads.get('due')) if isinstance(threads, dict) else False,
                             held=bool(body.get('held_description')),
-                            # A standing go offer (no hint, no fallback) is on nearly every turn out of a
-                            # fight: Kit may leave it out and nothing changes, so it is not router work.
+                            # A standing go offer (no hint, no tools reading) is on nearly every turn out
+                            # of a fight: Kit may leave it out and nothing changes, so it is not router work.
                             offered=tuple(key for key, offer in (body.get('acts') or {}).items() if offer and not
-                                          (key == 'go' and not offer.get('hint') and not offer.get('fallback'))))
+                                          (key == 'go' and not offer.get('hint') and not offer.get('tools_read'))))
 
 
 def _either(names):
@@ -8805,11 +8773,21 @@ class KitChatBridge:
             return Resolution('kit_ruling', f'The tools cannot load the place {way} leads to, so he cannot '
                               'arrive there this turn and stays where he is. Tell him in the world (blocked, '
                               'flooded, not open yet) and let him choose what to do instead.', [event])
-        if getattr(exc, 'host_error', None) or getattr(exc, 'host_input', False) or getattr(exc, 'rules_roll', False):
-            return None
+        if getattr(exc, 'host_input', False):
+            return None  # a setup step for the host (no sheet loaded), not a moment of play
         state = self.runtime.load()[1]
-        if state_context.in_combat(state) or kit_combat.pc_incapacitated(state):
-            return None
+        if getattr(exc, 'rules_roll', False) or getattr(exc, 'host_error', None) or \
+                state_context.in_combat(state) or kit_combat.pc_incapacitated(state):
+            # The rules want something first (an attack roll, initiative, a death save, whose turn
+            # it is), or the tools hit a fault. The screen warns her; she tells him, calls the roll
+            # herself, or rules otherwise. The Python never says it to the player (Kit-first loop,
+            # Brendon 2026-12-19: it can warn her of rules; it never speaks for her).
+            said = player_message(str(exc))
+            event = {'type': 'beat', 'tags': ['attempt', 'kit_ruling', 'tools_rules'],
+                     'evidence': f'Player says: {str(action)[:300]}. Your tools say the rules want this first: '
+                                 f'{said} Tell him in your own words, call the roll yourself (roll_call), or rule '
+                                 'it another way. Nothing hidden is learned unless a called check succeeds.'}
+            return Resolution('kit_ruling', f'The rules want this first: {said}', [event])
         if not getattr(exc, 'unsettled', False):
             # The tools could not read him (which way, whose words, what with): out of a fight the
             # question is hers to ask in her own voice, or to rule past, never the tools' line to
@@ -8840,17 +8818,6 @@ class KitChatBridge:
                                              'is committed; that turn is still current.'), attempt=True)
         ruling.recorded_revision = recorded
         raise ruling from exc
-
-    def _mains_if_undeclared(self, turn_id, pending, plan):
-        """#122: a message main's parser could not read was offered to Kit as combat_acts. If she
-        declares none (the key omitted, null or []), the turn is main's entirely: the staged turn is dropped and
-        main's pending ruling is raised exactly as prepare would have (_held). Nothing is synthesized."""
-        body = pending['body']
-        exc = mains_if_undeclared(body, plan, in_fight=state_context.in_combat(self.runtime.load()[1]))
-        if exc is None:
-            return
-        self.runtime.discard_pending_kit_turn(turn_id)
-        self._held(body['action'], exc)
 
     def _with_book_ruling(self, packet, action):
         """Hand the host the book's own ruling when the action matches one."""
@@ -9366,7 +9333,6 @@ class KitChatBridge:
         body = pending['body']
         if body['host_mode'] != 'staged':
             raise HostSequenceError('Use complete for a one-pass turn', 'complete')
-        self._mains_if_undeclared(turn_id, pending, plan)
         revision, state = self.runtime.load()
         if revision != pending['revision']:
             raise StaleTurn(f"Expected revision {pending['revision']}; current is {revision}")
@@ -9765,10 +9731,6 @@ class KitChatBridge:
         revision, state = self.runtime.load()
         if revision != pending['revision']:
             raise StaleTurn(f"Expected revision {pending['revision']}; current is {revision}")
-        if mains_if_undeclared(body, plan) is not None:
-            notes.append('Sent as it is, this turn would go back to the engine: the player\'s move was offered to '
-                         'you as combat_acts and this draft declares none.')
-            return self._draft_result(turn_id, notes, None)
         performance = output['performance']
         try:
             performance = _validate_sourced_performance(self.runtime, body, plan, performance)
@@ -9918,7 +9880,6 @@ class KitChatBridge:
         if pending['body'].get('window_stage'):
             return self._complete_window(turn_id, pending, output)
         body, plan = pending['body'], output['decision']
-        self._mains_if_undeclared(turn_id, pending, plan)
         output = dict(output)
         output['performance'] = _validate_sourced_performance(
             self.runtime, body, plan, output.get('performance'))

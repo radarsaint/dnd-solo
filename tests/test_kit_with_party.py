@@ -82,7 +82,7 @@ class TravelsWithTheParty(Book):
         # refusal as the fallback; Kit made the call (with_party) and left go out. Her call stands.
         bridge = self.bridge()
         packet = bridge.prepare('I steal everything in the room.', one_pass=True)
-        self.assertTrue(bridge.runtime.pending_kit_turn(packet['turn_id'])['body']['acts']['go'].get('fallback'))
+        self.assertTrue(bridge.runtime.pending_kit_turn(packet['turn_id'])['body']['acts']['go'].get('tools_read'))
         bridge.complete(packet['turn_id'], {'decision': {'with_party': {'joins': ['brannoc_vey']}},
                                             'performance': SAID})
         self.assertIn('brannoc_vey', kit_with_party.travelling(self.runtime.load()[1]))

@@ -329,12 +329,10 @@ class OfferAndSchema(unittest.TestCase):
         # A purchased-book playtest: the engine called for a weapon's attack roll; the bare roll
         # that answered it landed as an unarmed strike (on another foe, here). The call is in
         # the public history, so Kit reads the answer and declares the blow the player meant.
-        from runtime.kit_agent import PendingRuling
+        # Kit-first loop: the rules warning is on her screen and she asks for the roll herself.
         arena = kiln(self, without_shield(wizard(hp=60)))
-        bridge = KitChatBridge(arena.runtime, arena.adjudicator)
-        with self.assertRaises(PendingRuling) as called:
-            bridge.prepare('I stab the imp with my dagger.', 'c0', one_pass=True)
-        self.assertIn('dagger', str(called.exception))
+        asked, _ = self.turn(arena, 'I stab the imp with my dagger.', None, turn_id='c0')
+        self.assertIn('dagger', ' '.join(asked['first_try']))
         before = dict(arena.fight['hp'])
         packet, _ = self.turn(arena, '15 to hit, 3 damage.', [
             A('attack', 1, target='imp', weapon='dagger', roll='15 to hit, 3 piercing', says='the dagger, at the imp')])

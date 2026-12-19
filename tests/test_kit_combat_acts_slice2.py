@@ -45,20 +45,19 @@ class DeclarationWinsOverAPendingRuling(unittest.TestCase):
         self.assertIn('fall back out of reach', result['spoken'])
         self.assertGreater(arena.fight['pc_damage'], before)
 
-    def test_leaving_it_out_is_mains_turn(self):
-        # The #122 audit (2026-10-18): an omitted required key declares nothing, so the turn falls
-        # back to main's pending ruling like null and [] (test_kit_combat_acts_fallback), not a rejection.
+    def test_leaving_it_out_is_her_turn(self):
+        # The #122 audit (2026-10-18): an omitted required key declares nothing, like null and []
+        # (test_kit_combat_acts_fallback), not a rejection. Kit-first loop: her turn stands.
         arena = kiln(self, warlock(hp=60, gear=['dagger']))
         bridge = KitChatBridge(arena.runtime, arena.adjudicator)
         packet = bridge.prepare('I back away 10 feet.', 'm', one_pass=True)
         plan = plan_for(packet)
         self.assertNotIn('combat_acts', plan)
-        with self.assertRaises(PendingRuling) as caught:
-            bridge.complete('m', {'decision': plan, 'performance': {'segments': [
-                {'speaker': 'Narrator', 'text': 'You step back.'}]}})
-        self.assertNotIsInstance(caught.exception, InvalidChange)
-        with self.assertRaises(HostSequenceError):
-            arena.runtime.pending_kit_turn('m')
+        before = copy.deepcopy(arena.fight)
+        result = bridge.complete('m', {'decision': plan, 'performance': {'segments': [
+            {'speaker': 'Narrator', 'text': 'You step back.'}]}})
+        self.assertIn('You step back.', result['spoken'])
+        self.assertEqual(arena.fight, before)
 
     def test_an_object_act_she_declares_is_the_ruling_and_nothing_commits(self):
         arena = kiln(self, warlock(hp=60, gear=['dagger']))
@@ -80,10 +79,14 @@ class DeclarationWinsOverAPendingRuling(unittest.TestCase):
                                                     A('spell', 2, target='adept', spell='fire bolt', roll='17 to hit, 7 fire')])
         self.assertEqual([c['outcome'] for c in exc.clauses], ['ruling', 'waits'])
 
-    def test_a_missing_roll_is_still_an_ask_at_prepare(self):
+    def test_a_missing_roll_is_a_rules_warning_on_her_screen(self):
+        # Kit-first loop: the rules want the attack roll first; her screen says so and she asks.
         arena = ud_bridge(self)
-        with self.assertRaisesRegex(PendingRuling, 'Roll the attack'):
-            turn(arena, 'I stab the ogre.')
+        before = copy.deepcopy(arena.fight)
+        packet, result = turn(arena, 'I stab the ogre.')
+        self.assertIn('Roll the attack', ' '.join(packet['first_try']))
+        self.assertIn('You move.', result['spoken'])
+        self.assertEqual(arena.fight, before)  # nothing resolved without the roll
 
     def test_outside_a_fight_an_unread_deed_is_hers_to_rule(self):
         # Free play, 2026-12-18: out of a fight the fallback never overrides her telling.
@@ -148,40 +151,28 @@ class MovementAgainstSpeed(unittest.TestCase):
         self.assertIn('you have only 25 feet of movement left this turn', result.public_event)
 
 
-class NothingDeclaredFallsBackToMain(unittest.TestCase):
+class NothingDeclaredResolvesNothing(unittest.TestCase):
     """Nagatha's playtest: with nothing declared, 'No reaction.', a bare Avrae roll line and 'Nik
-    backs off 30 feet down the hall.' were swallowed. When Kit declares nothing (null or []), the
-    turn is main's: its pending ruling, nothing synthesized (byte-for-byte on her snapshots in
+    backs off 30 feet down the hall.' were swallowed. When Kit declares nothing (null or []), her
+    turn stands as she told it and nothing in the fight is synthesized (byte-for-byte in
     test_kit_combat_acts_nodecl)."""
 
     MESSAGES = ('No reaction.', '1d20 (14) + 3 = `17`', 'Nik backs off 30 feet down the hall.')
 
-    def mains(self, arena, text):
-        from unittest import mock
-        from runtime.kit_agent import RoomAdjudicator, pending_ruling_result
-        bridge = KitChatBridge(arena.runtime, arena.adjudicator)
-        with mock.patch.object(RoomAdjudicator, '_declare_instead', return_value=None), \
-                self.assertRaises(PendingRuling) as caught:
-            bridge.prepare(text, 'm', one_pass=True)
-        return pending_ruling_result(caught.exception)
-
-    def test_null_and_empty_are_mains_pending_ruling(self):
-        from runtime.kit_agent import pending_ruling_result
+    def test_null_and_empty_commit_her_turn_and_change_nothing(self):
         for declared in (None, []):
             for text in self.MESSAGES:
                 with self.subTest(text=text, declared=declared):
-                    expected = self.mains(kiln(self, warlock(hp=60, gear=['dagger'])), text)
                     arena = kiln(self, warlock(hp=60, gear=['dagger']))
                     before = copy.deepcopy(arena.fight)
                     bridge = KitChatBridge(arena.runtime, arena.adjudicator)
                     packet = bridge.prepare(text, 'n', one_pass=True)
                     plan = plan_for(packet)
                     plan['combat_acts'] = declared
-                    with self.assertRaises(PendingRuling) as caught:
-                        bridge.complete('n', {'decision': plan, 'performance': {'segments': [
-                            {'speaker': 'Narrator', 'text': 'You hold.'}]}})
-                    self.assertEqual(pending_ruling_result(caught.exception), expected)
-                    self.assertNotIn('You declare', str(caught.exception))
+                    result = bridge.complete('n', {'decision': plan, 'performance': {'segments': [
+                        {'speaker': 'Narrator', 'text': 'You hold.'}]}})
+                    self.assertIn('You hold.', result['spoken'])
+                    self.assertNotIn('You declare', result['spoken'])
                     self.assertEqual(arena.fight, before)
 
     def test_a_declaration_still_replaces_it(self):

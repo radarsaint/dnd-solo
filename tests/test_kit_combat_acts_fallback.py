@@ -1,5 +1,9 @@
 """Hold undeclared combat acts to the recorded pre-#122 baseline.
 
+Kit-first loop (docs/rebuild/KIT_FIRST_LOOP.md): with nothing declared her turn stands as she told
+it, and the fight (combat and actors) is exactly the recorded baseline: nothing resolved or
+synthesized. The baseline's ruling text is no longer said to anyone.
+
 The four original cases were captured at de442cf; the recording utility is
 preserved in Git history at 2ae5e51ab2516286ba257179e4aaf3a9c7e3364a,
 scripts/combat_acts_main_golden.py. Do not regenerate against current main.
@@ -10,7 +14,7 @@ import json
 import unittest
 from pathlib import Path
 
-from runtime.kit_agent import KitChatBridge, PendingRuling, pending_ruling_result
+from runtime.kit_agent import KitChatBridge
 from test_kit_combat_acts_slice2 import plan_for
 from test_kit_review101c import KILN_OPEN, Arena, rogue, warlock, without_shield, wizard
 
@@ -42,7 +46,7 @@ class FallbackIsRealMains(unittest.TestCase):
         for case in GOLDEN['cases'].values():
             self.assertEqual(case['ruling']['stage'], 'pending_ruling')
 
-    def test_undeclared_is_mains_ruling_and_state(self):
+    def test_undeclared_is_her_turn_and_the_baseline_fight(self):
         for name, case in GOLDEN['cases'].items():
             for declared in ('omitted', None, []):
                 with self.subTest(case=name, declared=declared):
@@ -54,11 +58,12 @@ class FallbackIsRealMains(unittest.TestCase):
                     plan.pop('combat_acts', None)
                     if declared != 'omitted':
                         plan['combat_acts'] = declared
-                    with self.assertRaises(PendingRuling) as caught:
-                        bridge.complete('t', {'decision': plan, 'performance': {'segments': [
-                            {'speaker': 'Narrator', 'text': 'You hold.'}]}})
-                    self.assertEqual(pending_ruling_result(caught.exception), case['ruling'])
-                    self.assertEqual(json.loads(json.dumps(state_view(arena.runtime))), case['after'])
+                    result = bridge.complete('t', {'decision': plan, 'performance': {'segments': [
+                        {'speaker': 'Narrator', 'text': 'You hold.'}]}})
+                    self.assertIn('You hold.', result['spoken'])
+                    view = json.loads(json.dumps(state_view(arena.runtime)))
+                    for part in ('combat', 'actors'):
+                        self.assertEqual(view[part], case['after'][part])
 
 
 if __name__ == '__main__':
