@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 136,
+  "state_revision": 137,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "0cb3dcfff18df358bc65a1d8a8a461d837450cda",
-    "last_reviewed_on": "2026-12-13"
+    "last_semantic_commit": "dc06dc632157a8384fe188eb85e43e680c161a1b",
+    "last_reviewed_on": "2026-12-19"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "646331694cdd6272c382e6538d91a3b33c7aebab",
+      "radarsaint/dnd-solo": "dc06dc632157a8384fe188eb85e43e680c161a1b",
       "radarsaint/bfdm-corpus": "667a8d21616abb156e0cc78f1f572ac2a22debaa"
     },
     "context_inbox": {
@@ -24,10 +24,10 @@
   },
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
-    "completed_on": "2026-12-13",
-    "scope": "Triggered by dnd-solo PR #311 merge (A roll Kit calls is answered in her words or comes back to her, merge commit 646331694cdd6272c382e6538d91a3b33c7aebab). Live main at 646331694cdd6272c382e6538d91a3b33c7aebab. No new #115 comments beyond 6598407850. BFDM main unchanged at 667a8d21616abb156e0cc78f1f572ac2a22debaa.",
-    "result": "Accept #311: with roll_call.outcomes the roll is prepared as before, in her lines; a pass reveals a secret only when the call names it (secret, gated). Without outcomes nothing is prepared and the roll comes back to her as a turn: no engine stand-in and no ungated room fact. Her schema says without them the roll comes back to you as a turn. check_reveal_text stays for legacy skim openings only. Reinforces the existing principles that the Python never writes her judgment (section 1) and that tools must teach Kit how they work and that nothing crosses the screen except through Kit (section 2); reduces one of the engine-voice leaks listed in section 7. No change to the mental model of ownership, turns, or secrets requiring a brain rewrite. No brain edit required. No unresolved semantic contradiction from this pass.",
-    "resulting_brain_commit": "0cb3dcfff18df358bc65a1d8a8a461d837450cda",
+    "completed_on": "2026-12-19",
+    "scope": "Triggered by dnd-solo PR #312 merge (Kit's tools: she judges and speaks; the Python is her screen, merge commit d370c173f7aa4c8115bb804c00e12682dafc8996). Live main advanced to dc06dc632157a8384fe188eb85e43e680c161a1b after brain correction. No new #115 comments beyond 6598407850. BFDM main unchanged at 667a8d21616abb156e0cc78f1f572ac2a22debaa.",
+    "result": "Accept #312: the remaining engine-speaking and deciding paths (legacy skim routes, prepared replies, knowledge answers, pushbacks, splices, engine_line_record) were retired. Kit judges and speaks; the Python is her screen and tools (draft, look_up, her dice, sheet line, notebook, card of suggestions as information). Untold results come back to her; no engine stand-in. Aligns with and reinforces the existing mental model (sections 1, 2, 4); closes the outdated engine-voice gap in section 7. Smallest brain correction committed on main. No unresolved semantic contradiction from this pass.",
+    "resulting_brain_commit": "dc06dc632157a8384fe188eb85e43e680c161a1b",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
