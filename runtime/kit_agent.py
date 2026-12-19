@@ -1448,6 +1448,9 @@ class RoomAdjudicator:
         if not exits:
             return result
         offer = {'exits': exits, 'hint': moved if moved in exits else None, 'from': state.get('area')}
+        places = self._known_places(state)
+        if places:
+            offer['places'] = places
         areas = (self.source or {}).get('areas') or {}
         doors = [key for key in exits
                  if any(area != state.get('area') and (areas.get(area) or {}).get('room_link')
@@ -1477,6 +1480,8 @@ class RoomAdjudicator:
     def _go_declared(self, decl, action, revision, state):
         """Kit declared the PC leaves by a known exit (kit_acts go, checked against the offer): he
         goes, unless the exit is blocked."""
+        if decl.get('to'):
+            return self._go_walk(decl, action, revision, state)
         key = decl['exit']
         require(key in (self._go_offer(state) or {}), f'go.exit {key} does not lead from here')
         blocked = self._exit_blocked(key, state, revision)
@@ -1485,6 +1490,42 @@ class RoomAdjudicator:
         event = {'type': 'move', 'exit': key, **({'into': True} if decl.get('into') is True else {}),
                  'evidence': f'Player declared: {action[:300]}. Kit declared go {key} ({decl.get("how") or "walk"}).'}
         return self._still_sensing(Resolution('exit', self._exit_text(key, state, 'go'), [event]), key, state)
+
+    def _known_places(self, state):
+        """Places he has been, more than one way on, with the known way to each
+        (runtime/kit_rooms.known_routes): {room id: {label, hops}}."""
+        if not state.get('rooms') or not self.source:
+            return {}
+        try:
+            routes = kit_rooms.known_routes(self.source, state)
+        except (InvalidChange, OSError, ValueError, KeyError):
+            return {}
+        places = {}
+        for key, route in routes.items():
+            if len(route['hops']) < 2:
+                continue  # one way on is an exit, offered as one
+            through = route['through']
+            places[key] = {'label': '%s, back the way he knows%s.' % (
+                route['name'], ', through ' + ' and '.join(through) if through else ''), 'hops': route['hops'],
+                'name': route['name'], 'through': through}
+        return places
+
+    def _go_walk(self, decl, action, revision, state):
+        """Kit's words walk him to a place he knows (go "to"): the first step is the move, the rest
+        ride on it and the commit walks them, mounting each room (runtime/state_context.py)."""
+        place = self._known_places(state).get(decl['to'])
+        require(place, f'go.to {decl["to"]} is not a place he knows the way to from here')
+        first, rest = place['hops'][0], place['hops'][1:]
+        blocked = self._exit_blocked(first['exit'], state, revision)
+        if blocked:
+            return blocked
+        event = {'type': 'move', 'exit': first['exit'], **({'into': True} if first.get('into') else {}),
+                 'then': [dict(hop) for hop in rest], 'to': decl['to'],
+                 'evidence': f'Player declared: {action[:300]}. Kit declared go to {place["name"]} '
+                             f'({decl.get("how") or "walk"}), by the way he knows.'}
+        text = 'You go back to %s%s.' % (place['name'], ', through ' + ' and '.join(place['through'])
+                                         if place['through'] else '')
+        return Resolution('exit', text, [event])
 
     def _offer_combat_acts(self, result, action, state):
         """On his turn in a running fight, offer combat_acts (runtime/kit_combat_acts.py): Kit
@@ -6761,7 +6802,7 @@ def _stays_if_she_says(body, plan):
     """She sent go as {"exit": "none"}: he stays, whatever the engine read in his words. The
     engine's move (and anything it set off on arrival) is replaced by a beat where he is."""
     go = (plan or {}).get('go')
-    if not (isinstance(go, dict) and str(go.get('exit')).strip().casefold() == kit_acts.NONE):
+    if not (isinstance(go, dict) and str(go.get('exit') or '').strip().casefold() == kit_acts.NONE):
         return body
     if not any(e.get('type') == 'move' for e in body.get('events') or ()):
         return body
@@ -6843,7 +6884,7 @@ def _declare_existing(runtime, adjudicator, body, plan):
         # Kit named the exit (kit_acts go): unless the engine's own read already took it, the move
         # replaces that read, on the state before this turn (docs/rebuild/KIT_NAMES_THE_MOVE.md).
         went = next((e.get('exit') for e in body['events'] if e.get('type') == 'move'), None)
-        if went == acts['go']['exit'] and acts['go'].get('into') is True:
+        if went == acts['go'].get('exit') and acts['go'].get('into') is True:
             # the engine read the same way; Kit's words say where he stops (inside, not the doorstep)
             body = {**body, 'events': [{**e, 'into': True} if e.get('type') == 'move' else e
                                        for e in body['events']]}
@@ -6852,7 +6893,7 @@ def _declare_existing(runtime, adjudicator, body, plan):
             if arrival:
                 sealed = {**sealed, **({} if acts.get('handles') else sealed_terms(*arrival))}
                 body = {**body, 'arrival_guards': arrival_leak_guards(arrival)}
-        if went != acts['go']['exit']:
+        if acts['go'].get('to') or went != acts['go']['exit']:
             revision, before = runtime.load()
             moved = adjudicator.resolve(body['action'], revision, before, choice={'go': acts['go']})
             body = {**body, 'events': list(moved.events), 'public_event': moved.public_event,
@@ -6867,7 +6908,8 @@ def _declare_existing(runtime, adjudicator, body, plan):
                 body = {**body, 'arrival_guards': arrival_leak_guards(arrival)}
             else:
                 body = {key: value for key, value in body.items() if key != 'arrival_guards'}
-        body = {**body, 'go': acts['go']}
+        walked = next((e.get('exit') for e in body['events'] if e.get('type') == 'move'), None)
+        body = {**body, 'go': {**acts['go'], **({'exit': walked} if acts['go'].get('to') else {})}}
         acts = {field: value for field, value in acts.items() if field != 'go'}
         after = runtime.preview_state(revision, body['events'])
         if not acts:

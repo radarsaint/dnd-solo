@@ -71,9 +71,9 @@ def _combat_acts_schema():
 GO_WAYS = ('walk', 'climb', 'swim', 'fly', 'magic', 'other')
 GO_SCHEMA = {'type': 'object', 'additionalProperties': False,
              'properties': {'exit': {'type': 'string'},
+                            'to': {'type': 'string'},
                             'how': {'type': 'string', 'enum': list(GO_WAYS)},
-                            'into': {'type': 'boolean'}},
-             'required': ['exit']}
+                            'into': {'type': 'boolean'}}}
 SCHEMAS = {'handles': HANDLES_SCHEMA, 'downed': DOWNED_SCHEMA, 'combat_acts': _combat_acts_schema(),
            'go': GO_SCHEMA}
 # Offered fields Kit may leave out: the engine's own read stands (combat_acts, #122; go).
@@ -111,7 +111,10 @@ GO_RULE = ('go: when the player leaves here this turn by one of the listed exits
            'give a reason. A flag you leave unanswered changes nothing (he stays where he is). The two ignores '
            'change nothing either; "the tools misread the player" also goes on the list of their mistakes. '
            'Picking "his words were unclear" means your question goes in ask_player. An exit you send in go '
-           'yourself wins over the flag.')
+           'yourself wins over the flag. When your words walk him back through places he has been, more '
+           'than one way on ("back up the stair and out to the yard"), go {"to": "<one of the listed places>"} '
+           'walks the whole known way in one move, and he arrives inside it; anyone travelling with him '
+           '(with_party) comes along.')
 RULES = {'handles': HANDLES_RULE, 'downed': DOWNED_RULE, 'combat_acts': _combat_acts_rule(), 'go': GO_RULE}
 REMINDERS = {
     'handles': 'This turn offers handles: if the player works a listed feature, you can record it (see act_rules).',
@@ -151,7 +154,7 @@ def declared(plan, field):
     value = (plan or {}).get(field)
     if value in (None, NONE) or (field == 'combat_acts' and value == []):
         return None
-    if field == 'go' and isinstance(value, dict) and str(value.get('exit')).strip().casefold() == NONE:
+    if field == 'go' and isinstance(value, dict) and str(value.get('exit') or '').strip().casefold() == NONE:
         return None
     if field == 'handles' and _is_none(value):
         return None
@@ -270,12 +273,19 @@ def check_combat_acts(value, offer):
 
 def check_go(value, offer):
     """{exit, how, into} for a declared exit that this turn offered."""
-    require(isinstance(value, dict) and 'exit' in value and set(value) <= {'exit', 'how', 'into'},
-            'go is {exit, how, into}, or {"exit": "none"}')
+    require(isinstance(value, dict) and ('exit' in value) != ('to' in value) and
+            set(value) <= {'exit', 'to', 'how', 'into'},
+            'go is {exit, how, into}, {"to": "<a listed place>"}, or {"exit": "none"}')
     require(value.get('into', False) in (True, False), 'go.into is true or false')
     require(offer, 'No exit is offered this turn: leave go out.')
     how = str(value.get('how') or 'walk').strip().casefold()
     require(how in GO_WAYS, f'go.how is one of {", ".join(GO_WAYS)}')
+    if 'to' in value:
+        places = offer.get('places') or {}
+        place = str(value['to']).strip()
+        require(place in places, f'go.to {value["to"]!r} is not a place he knows the way to from here: '
+                                 + (f'one of {", ".join(sorted(places))}.' if places else 'none are listed this turn.'))
+        return {'to': place, 'how': how}
     key = str(value['exit']).strip()
     exits = offer.get('exits') or {}
     require(key in exits, f'go.exit {value["exit"]!r} is not offered here: one of {", ".join(sorted(exits))}, '
@@ -329,7 +339,9 @@ def model_view(offers):
             view['combat_acts'] = {key: list(offer.get(key) or ()) for key in ('targets', 'weapons', 'spells', 'reactions')}
         elif field == 'go' and offer:
             view['go'] = {'exits': dict(offer['exits']), **({'hint': offer['hint']} if offer.get('hint') else {}),
-                          **({'doors': list(offer['doors'])} if offer.get('doors') else {})}
+                          **({'doors': list(offer['doors'])} if offer.get('doors') else {}),
+                          **({'places': {key: place['label'] for key, place in offer['places'].items()}}
+                             if offer.get('places') else {})}
         elif field == 'roll' and offer:
             view['roll'] = {'skill': offer['skill']}
         elif field == 'downed' and offer:

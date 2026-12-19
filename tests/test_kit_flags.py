@@ -157,5 +157,44 @@ class TouchIsNotAFeeling(unittest.TestCase):
                 check_player_agency([{'speaker': 'Narrator', 'text': line}])
 
 
+class AWalkHomeIsOneMove(Variant):
+    """Book A rerun (2026-12-15): Kit walked the player and Wren home in one telling ("up the stair,
+    through the mill, into the yard"), and the tools moved him one place, so the ending never came.
+    A DM tells a walk back through known places as one beat; the world follows her words."""
+
+    def go(self, bridge, line, decision):
+        packet = bridge.prepare(line, one_pass=True)
+        done = bridge.complete(packet['turn_id'], {'decision': decision, 'performance': {'segments': [
+            {'speaker': 'Narrator', 'text': 'You go on.'}]}})
+        return packet, done
+
+    def walk_to_the_floor(self):
+        bridge = self.bridge('1')
+        self.go(bridge, 'I go to the mill yard.', {'go': {'exit': 'way_2', 'into': True}})
+        self.assertEqual(where(self.runtime), ('adv-14f9a2c7-2', 'here'))
+        self.go(bridge, 'I go into the grinding floor.', {'go': {'exit': 'way_3', 'into': True}})
+        self.assertEqual(where(self.runtime), ('adv-14f9a2c7-3', 'here'))
+        return bridge
+
+    def test_where_he_started_is_a_place_he_can_walk_back_to(self):
+        bridge = self.walk_to_the_floor()
+        packet = bridge.prepare('I head all the way back the way I came.', one_pass=True)
+        places = (packet['input']['private']['acts'].get('go') or {}).get('places') or {}
+        self.assertIn('adv-14f9a2c7-1', places, packet['input']['private']['acts'])
+        self.assertIn('through Mill Yard', places['adv-14f9a2c7-1'])
+        self.assertNotIn('adv-14f9a2c7-2', places)  # one way on is an exit, offered as one
+
+    def test_go_to_walks_him_all_the_way(self):
+        bridge = self.walk_to_the_floor()
+        packet, done = self.go(bridge, 'I head all the way back the way I came.', {'go': {'to': 'adv-14f9a2c7-1'}})
+        self.assertNotEqual(done.get('stage'), 'rejected', done)
+        self.assertEqual(where(self.runtime), ('adv-14f9a2c7-1', 'here'))
+
+    def test_a_place_he_has_not_been_is_not_offered(self):
+        bridge = self.bridge('2')
+        packet = bridge.prepare('I go into the grinding floor.', one_pass=True)
+        self.assertNotIn('places', packet['input']['private']['acts'].get('go') or {})
+
+
 if __name__ == '__main__':
     unittest.main()
