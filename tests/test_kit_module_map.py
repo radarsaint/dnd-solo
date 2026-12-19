@@ -342,6 +342,8 @@ class JudgedEndings(Book):
         module = packet['input']['private']['module']
         self.assertFalse(module['complete'])
         self.assertEqual([e['id'] for e in module['judged_endings']], ['grain_returned'])  # barge_gone is a clock
+        # Book A run 7 (2026-12-18): it sat in the module block with no word on her card.
+        self.assertIn('declare module_ending {"id": "grain_returned"', '\n'.join(packet['first_try']))
         refused = ({'id': 'barge_gone', 'why': 'The barge has gone downstream now.'},  # detected, not judged
                    {'id': 'grain_returned', 'why': 'ok'},  # no reason in play
                    {'id': 'grain_returned'})
@@ -360,6 +362,7 @@ class JudgedEndings(Book):
         module = packet['input']['private']['module']
         self.assertTrue(module['complete'])
         self.assertNotIn('judged_endings', module)
+        self.assertNotIn('declare module_ending', '\n'.join(packet['first_try']))
         with self.assertRaises(PerformanceRejected):
             self._complete(bridge, packet['turn_id'], {'module_ending': {
                 'id': 'grain_returned', 'why': 'Again, the grain is back home now.'}})

@@ -8226,6 +8226,12 @@ def first_try_lines(runtime, body, planning_input):
         if reminders:
             lines.append(' '.join(reminders))
         lines.extend(kit_flags.card_lines(flags))
+    for ending in ((planning_input.get('module') or {}).get('judged_endings') or ()):
+        # Book A run 7 (2026-12-18): Wren was home, and the ending that was Kit's to declare sat in
+        # the packet's module block with no word on her card, so the story never ended.
+        lines.append('The book ends (%s) when: %s Only you can say it has happened: in the turn play meets it, '
+                     'declare module_ending {"id": "%s", "why": "<what happened>"}.'
+                     % (ending['kind'], str(ending['text']).strip(), ending['id']))
     held = planning_input.get('held_description')
     if held:
         lines.append(f"The roll is in ({held['roll']}): deliver the held {held['kind']} description now, "
