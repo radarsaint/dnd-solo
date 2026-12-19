@@ -3398,10 +3398,11 @@ class RoomAdjudicator:
             moved = copy.deepcopy(state)
             moved['area'] = there
             try:
-                kit_rooms.arrive(source, moved, link)
+                kit_rooms.arrive(source, moved, link, db=getattr(self, 'db', None))
             except kit_rooms.RoomMountError as exc:
                 pending = PendingRuling(f'{exc.table_line} No turn was committed.')
                 pending.host_error = exc.host_view()
+                pending.way_unready = (edge.get('name') or key)  # hers to tell him, never the tools' line
                 raise pending from None
 
     def _exit_text(self, key, state, how):
@@ -6724,7 +6725,7 @@ def arrival_preview(runtime, revision, events):
     if not link:
         return None
     try:
-        return kit_rooms.arrive(source, after, link,
+        return kit_rooms.arrive(source, after, link, db=runtime.path,
                                 inside=any(e.get('type') == 'move' and e.get('into') is True for e in events))
     except kit_rooms.RoomMountError:
         return None  # _check_onward refused the move at prepare; the commit refuses it again
@@ -8481,6 +8482,7 @@ class KitChatBridge:
         recorded as table talk); the hidden-information guards still apply."""
         if isinstance(self.adjudicator, RoomAdjudicator):
             self.adjudicator.perceivable = perceivable_lines(self.runtime)
+            self.adjudicator.db = self.runtime.path  # a way on is read against this save
         turn_id = turn_id or str(uuid.uuid4())
         started = time.time()
         clock = time.perf_counter()
@@ -8530,6 +8532,7 @@ class KitChatBridge:
             # hears it and any pending roll still waits.
             table_talk = True
         knowledge_answer = self._knowledge_answer(action) if knowledge_ask else None
+        fault = None
         self.runtime.flush_queued_attempts()  # refused attempts held while a turn was waiting
         if opening:
             require(action is None and not table_talk, 'Room opening does not take a player action')
@@ -8547,16 +8550,20 @@ class KitChatBridge:
                 ruled = self._hers_to_rule(action, exc)
                 if ruled is None:
                     self._held(action, exc)
+                fault = getattr(exc, 'host_error', None)
                 revision, body, planning_input = prepare_turn(
                     self.runtime, self.adjudicator, action, use_memory, one_pass=one_pass, resolution=ruled)
         if knowledge_answer:
             body['knowledge_answer'] = knowledge_answer  # what their background covers, for her
         if knowledge_read:
             body['knowledge_read'] = knowledge_read
-        return self._answered(turn_id, 'kit', self._with_book_ruling(
+        packet = self._answered(turn_id, 'kit', self._with_book_ruling(
             self._stage(turn_id, revision, body, planning_input, one_pass, performance_variant, started, clock,
                         stamps),
             action), kind=body.get('kind'))
+        if fault and isinstance(packet, dict):
+            packet['host_error'] = fault  # the host sees what broke; the player hears only Kit
+        return packet
 
     def _open_ask_pushback(self, action):
         """The player argues the skill of the roll Kit is waiting on ("shouldn't scanning the brush
@@ -8783,6 +8790,21 @@ class KitChatBridge:
         card; never a canned refusal. None leaves it a pending ruling: a roll the rules already ask
         for (an attack, initiative), a question about the player's input, or a fight, where
         combat_acts already brings the act to her."""
+        way = getattr(exc, 'way_unready', None)
+        if way:
+            # The page for the next place won't load (a room file the tools can't mount). At the
+            # table a DM whose notes are missing still keeps the player in the world: the way is
+            # blocked, not reachable yet, or she asks what else he does. The host sees the fault;
+            # the player hears only her (free play, 2026-12-19: "I can't run that room yet"
+            # reached the player 15 times, from the tools, never her).
+            event = {'type': 'beat', 'tags': ['attempt', 'kit_ruling', 'way_unready'],
+                     'evidence': f'Player says: {str(action)[:300]}. He means to go by {way}, and the tools cannot '
+                                 'load the place it leads to, so he cannot arrive there this turn. He stays where '
+                                 'he is. Tell him in your own words, in the world (the way is blocked, flooded, '
+                                 'not open yet) or plainly as Kit if he asks, and let him choose what to do instead.'}
+            return Resolution('kit_ruling', f'The tools cannot load the place {way} leads to, so he cannot '
+                              'arrive there this turn and stays where he is. Tell him in the world (blocked, '
+                              'flooded, not open yet) and let him choose what to do instead.', [event])
         if getattr(exc, 'host_error', None) or getattr(exc, 'host_input', False) or getattr(exc, 'rules_roll', False):
             return None
         state = self.runtime.load()[1]

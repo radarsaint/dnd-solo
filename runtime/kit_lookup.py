@@ -41,7 +41,7 @@ def look_up(runtime, source, state, queries):
         elif low.startswith('said:'):
             told[asked] = said(runtime, asked.split(':', 1)[1].strip())
         else:
-            told[asked] = book(source, state, asked, hidden)
+            told[asked] = book(source, state, asked, hidden, runtime.path)
     return told
 
 
@@ -162,7 +162,7 @@ def said(runtime, word):
     return lead + ' ' + ' / '.join(shown)
 
 
-def book(source, state, query, hidden):
+def book(source, state, query, hidden, db=None):
     """What the book says about a place, person or thing she can name. Never a hidden thing's name."""
     from . import state_context
     low = _plain(query)
@@ -201,13 +201,13 @@ def book(source, state, query, hidden):
         if state_context.unperceived(live):
             return 'Nobody the player has met goes by that name.'
         return _person(state, key, live)
-    ahead = _ahead(source, state, low)
+    ahead = _ahead(source, state, low, db)
     if ahead:
         return ahead
     return 'Nothing in the book matches "%s". %s' % (query, WHAT_WORKS)
 
 
-def _ahead(source, state, low):
+def _ahead(source, state, low, db=None):
     """A place one way on from here (an area's room_link), read ahead the way a DM turns the page
     (Book A rerun, 2026-12-15: she could not read the landing before the player walked into it).
     Its description and the book's notes for it; what is to be found there stays hidden."""
@@ -225,7 +225,7 @@ def _ahead(source, state, low):
             continue
         name = ways[0] if ways else ''
         try:
-            other = kit_rooms.load_link(link)
+            other = kit_rooms.load_link(link, db)
         except Exception:  # an unreadable room ahead is no answer, never a crash
             return None
         arrival = resolved_arrival(link, other)

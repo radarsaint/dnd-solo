@@ -2551,6 +2551,32 @@ def resolved_arrival(link,source):
     return requested
 
 
+def local_link(link, db):
+    """The link read against this save (``db``).
+
+    A room file names the save it was compiled for. A file that came from the shared prep
+    cache, or from another save, can name a different save; following that path loads (or
+    compiles into) someone else's game, and the move fails. A link into the same pinned book
+    always means this save's own copy of that location, so the path is rebuilt from the save.
+    A link with no adventure (a hand-made room), no save to read it against, or a save that
+    holds no copy of that book (a play session on a book prepared elsewhere) is unchanged."""
+    meta = link.get('adventure') if isinstance(link, dict) else None
+    if not isinstance(meta, dict) or not db or not meta.get('location'):
+        return link
+    try:
+        sha = meta.get('source_sha256') or Path(link['room']).parent.name
+        db = Path(db).resolve()
+        index = folder_for(db) / 'index.json'
+        if not index.is_file() or _read_json(index).get('sha256') != sha:
+            return link
+        room = room_file(db, meta['location'], sha)
+    except (OSError, ValueError, TypeError, IngestError):
+        return link
+    if str(room) == link.get('room') and str(db) == meta.get('db'):
+        return link
+    return {**link, 'room': str(room), 'adventure': {**meta, 'db': str(db)}}
+
+
 def ensure_compiled(link):
     """Compile a missing linked room only from its pinned immutable source version."""
     meta = link.get('adventure') if isinstance(link, dict) else None

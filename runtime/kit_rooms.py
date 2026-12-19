@@ -459,11 +459,14 @@ def load_room(ref):
         raise RoomMountError(ref, [f'malformed room data ({type(exc).__name__}: {exc})']) from None
 
 
-def load_link(link):
+def load_link(link, db=None):
     """The room an area's ``room_link`` leads to, checked down to its arrival area. A link
     into an imported adventure location that is not compiled yet is compiled first
-    (runtime/kit_adventure.py), so moving on needs no host step."""
+    (runtime/kit_adventure.py), so moving on needs no host step. ``db`` is this save: the
+    link is read against it, never against the save a cached room file was made for."""
     if isinstance(link, dict) and link.get('adventure'):
+        from .kit_adventure import local_link
+        link = local_link(link, db)
         from .kit_adventure import ensure_compiled
         ensure_compiled(link)
     source = load_room(link['room'])
@@ -553,10 +556,12 @@ def known_routes(source, state):
     return out
 
 
-def arrive(old_source, state, link, inside=False):
+def arrive(old_source, state, link, inside=False, db=None):
     """(the linked room, the state on arrival in it): the room loaded and checked, the room
     left archived, the arrival area observed, and the new room's context within its caps."""
     from .state_context import Runtime
+    from .kit_adventure import local_link
+    link = local_link(link, db)
     source = load_link(link)
     seen = ((state.get('rooms') or {}).get(source.get('id')) or {}).get('state', {}).get('room', {}).get('path')
     if source.get('id') == old_source.get('id') or seen and _same_file(seen, link['room']) is False:

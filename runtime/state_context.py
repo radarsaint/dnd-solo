@@ -858,7 +858,7 @@ class Runtime:
                                if called and state.get(key)}  # moved, not copied: the room left keeps no answered twin
                     inside = (crossed and last_into) or (not crossed and any(
                         e.get('type') == 'move' and e.get('into') is True for e in events))
-                    new_source, state = kit_rooms.arrive(current, state, link, inside=inside)
+                    new_source, state = kit_rooms.arrive(current, state, link, inside=inside, db=self.path)
                     if carried.get('pending_check'):
                         # A check called on the turn that crosses the way is aimed at the room
                         # arrived in (the decision was checked against it): it goes with the PC.
