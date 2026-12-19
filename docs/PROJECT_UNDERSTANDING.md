@@ -16,7 +16,8 @@ character.
 
 The Python is not Kit. It is her memory, her dice and her floor. It keeps what happened, rolls and
 checks rules, protects secrets and the player's control, and catches her when she falls. It never
-writes her judgment for her.
+writes her judgment for her. Her tools (draft checks, look-ups, her own dice, sheet lines, notebooks,
+cards of suggestions) give her numbers, facts and options; every word the player hears is hers.
 
 ## 2. Standing principles (Brendon's direction)
 
@@ -86,7 +87,8 @@ offered only when a save already chose it. New preparation work belongs in the M
    what she may declare this turn, and the engine's guess. Where the engine cannot read the act, it
    does not refuse; it offers Kit the act (for example `go`) with its own refusal as the fallback.
    If the engine needs something first (a roll, a ruling), it raises a pending ruling; the attempt is
-   recorded publicly and the next packet shows Kit the call.
+   recorded publicly and the next packet shows Kit the call. Her card (first_try) lays out suggestions,
+   sheet state, roll results, hidden-thing handles and craft notes as information, not orders.
 2. **The host is reminded who Kit is.** A long chat drifts back toward the host model's default
    voice. The full personality core comes back once per scene (`persona_refresh` in
    `KitChatBridge._layer`): on the first packet of a session or after a resume, on the first packet
@@ -101,7 +103,8 @@ offered only when a save already chose it. New preparation work belongs in the M
 3. **Kit decides and performs.** The host, as Kit, returns `{decision, performance}`. The decision
    carries her calls: `roll_call`, `ask_player`, `pc_state`, and the acts offered this turn
    (`go`, `with_party`, `combat_acts`, `handles`, `downed`, `world_response`, `module_ending`,
-   agenda, claims, detail). All are optional. The performance is what the player will hear, in her
+   agenda, claims, detail). All are optional. She may draft-check, look_up, or roll her own dice
+   first. The performance is what the player will hear, in her
    voice and the NPCs' voices.
 4. **Complete.** The engine checks her calls against the world before this turn: the exit exists and
    is open, the joiner is here and alive, the target is in the fight. A declared act that checks out
@@ -113,7 +116,7 @@ offered only when a save already chose it. New preparation work belongs in the M
    who almost lets something slip catches themselves and says it again. If the retry still slips (a
    secret, the player's agency), her line stands without the sentences that slip (`said_less`), and
    her claims for that turn are dropped, since what was cut was never said. Then it commits atomically: events, Kit's turn,
-   public history. Acts Kit rules on (a watched feature, a declared go, a declared combat act) are recorded as `act_event` ("They act; what happens is Kit's call."); social bids stay `social_event`. Both are behind the screen.
+   public history. Acts Kit rules on (a watched feature, a declared go, a declared combat act) are recorded as `act_event` ("They act; what happens is Kit's call."); social bids stay `social_event`. Both are behind the screen. Untold results come back to her (UntoldResults); she retries or her lines stand; nothing is spliced for her.
 5. **The player hears Kit, and only Kit.** The engine's words are behind the screen: it never
    speaks to the player. It tells Kit what happened and she tells the player. Only committed speech reaches the player. In fights the engine's
    Narrator line is the dice tray; Kit may leave the numbers to it.
@@ -161,7 +164,7 @@ set of advisory judgments (`kit_judgment`).
 
 Turn and contract: `kit_agent` (bridge, prepare/complete, the RoomAdjudicator), `kit_decision`
 (decision fields), `kit_acts` (go, with_party and other declared acts), `kit_combat_acts`,
-`kit_with_party`, `kit_world_response`, `kit_manifest` (packets), `kit_router`.
+`kit_with_party`, `kit_world_response`, `kit_manifest` (packets), `kit_router`, `kit_card` (her tools' briefing).
 
 World and memory: `state_context` (SQLite state, events, pending turns, public history),
 `kit_rooms` (rooms, arrival, movement), `kit_module_map`, `kit_secrets` (secret records, the gate,
@@ -209,17 +212,7 @@ These are known. Each is a reason to change the code, not the model.
   player-facing engine lines are not built from one player view; NPCs do not learn what they
   overhear; load-time checks do not prove every gate can open. Rooms with no Map keep the older
   claim path.
-- **The engine's words still cross the screen in places.** When nothing of Kit's line
-  survives a second slip, or the miss was mechanics, the engine's own sentence commits as the turn
-  (`engine_line_record`). When the engine decides an outcome (a hit, a find, a declared act's
-  result), Kit tells it. Sentences her line leaves untold come back to her once (`UntoldResults`,
-  nothing committed, a declared act's dice kept as they fell); if she still leaves them out her lines
-  stand, nothing is said for her, and the turn records `kit_untold` (2026-12-13; before, the engine
-  said them and recorded `engine_said`). Python also composes lines the player hears under Kit's name: knowledge
-  answers, prepared roll replies, initiative and "What is the roll for?" lines, table-talk handoffs,
-  and the opening fallback (the "What do you do?" it used to append is now only a note to her, 2026-12-13). Git shows this as the most refixed area
-  ("Look again, or speak to someone here", "You go through the way to ..."). Acts Kit rules on are recorded as acts, not speech.
-  Each should become facts handed to Kit for her to say.
+- **Prior engine-speaking paths closed.** #312 retired the remaining routes where the Python decided or spoke for Kit (legacy skim openings, prepared roll replies, knowledge answers, initiative calls, pushbacks, splices of untold results, engine_line_record). Results she has not told come back to her; knowledge questions and suggestions reach her card as information; she rolls her own dice and drafts checks; every word the player hears is hers. The model now holds: the Python is her screen and tools. Remaining gaps are the ones listed above.
 - **Judgment written as code.** `kit_claims.wink_tier` decides by formula how loudly Kit may hint
   (Brendon's Sep 29 ruling). How to nudge is judgment, Candy C's to own; nothing new should build on
   it.
