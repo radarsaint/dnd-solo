@@ -6,6 +6,7 @@ bridge, kiln, shrine; sheets: rogue, warlock, wizard. Dice pinned."""
 import copy
 import unittest
 
+from kit_tells import complete_telling
 from runtime.kit_agent import KitChatBridge, PendingRuling, pending_ruling_result
 from runtime.state_context import HostSequenceError, InvalidChange
 from test_kit_agent import RecordingModel
@@ -32,7 +33,7 @@ def turn(arena, action, combat_acts=None, turn_id='s1'):
     if packet.get('stage') == 'pending_ruling':
         return packet, None
     speech = {'segments': [{'speaker': 'Narrator', 'text': 'You move.'}]}
-    return packet, bridge.complete(turn_id, {'decision': plan_for(packet, combat_acts), 'performance': speech})
+    return packet, complete_telling(bridge, turn_id, {'decision': plan_for(packet, combat_acts), 'performance': speech})
 
 
 class DeclarationWinsOverAPendingRuling(unittest.TestCase):
@@ -84,10 +85,11 @@ class DeclarationWinsOverAPendingRuling(unittest.TestCase):
         with self.assertRaisesRegex(PendingRuling, 'Roll the attack'):
             turn(arena, 'I stab the ogre.')
 
-    def test_outside_a_fight_an_unread_deed_is_still_a_ruling(self):
+    def test_outside_a_fight_an_unread_deed_is_hers_to_rule(self):
+        # Free play, 2026-12-18: out of a fight the fallback never overrides her telling.
         arena = Arena(self, 'kiln', sheet=without_shield(wizard(hp=60)))
-        with self.assertRaises(PendingRuling):
-            turn(arena, 'I juggle three clay pots.')
+        _, result = turn(arena, 'I juggle three clay pots.')
+        self.assertIn('You move.', result['spoken'])
 
 
 class DeclaredWindowIsInterstitial(unittest.TestCase):

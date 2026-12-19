@@ -332,5 +332,59 @@ class BookShape(unittest.TestCase):
         self.assertIn('> A lantern hangs', found['text'])
 
 
+
+class AHandoutIsNotWhatAnyoneSees(unittest.TestCase):
+    """Book A table test (2026-12-15): the diary entry, italic and indented like read-aloud, came in
+    as the loft's visible description, so a look around would have read it out. A passage the DM
+    text introduces as writing or speech ("The last entry reads:") is a handout the player earns."""
+
+    def test_an_introduced_passage_is_dm_text(self):
+        from runtime import kit_adventure
+        span = ('> Sacks of grain are stacked under the eaves.\n\n'
+                'This is the girl\'s room. A search finds her diary. The last entry reads:\n\n'
+                '> "Father has new silver and will not say where it comes from.\n'
+                '> Tonight I will see where they go."\n\n'
+                'A character who has read the entry finds the door.\n')
+        read, dm = kit_adventure._split(span, 0)
+        self.assertEqual([s for _, s in read], ['Sacks of grain are stacked under the eaves.'])
+        self.assertTrue(any('new silver' in s for _, s in dm))
+        self.assertTrue(any('Tonight I will' in s for _, s in dm))
+
+    def test_read_aloud_with_a_colon_inside_stays_read_aloud(self):
+        from runtime import kit_adventure
+        read, _ = kit_adventure._split('> You enter a hall: tall pillars rise.\n> A voice says: welcome.\n', 0)
+        self.assertEqual(len(read), 2)
+
+    def test_book_a_loft_shows_the_room_not_the_diary(self):
+        from runtime import kit_adventure
+        book = Path(__file__).resolve().parent / 'fixtures' / 'books' / 'book_a_millrace_hollow.pdf'
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / 'kit.sqlite'
+            kit_adventure.import_adventure(db, pdf=str(book))
+            index, _ = kit_adventure._load(db)
+            key = next(k for k, item in index['locations'].items() if 'Loft' in str(item.get('name')))
+            done = kit_adventure.compile_location(db, key, neighbours=False)
+            room = json.loads(Path(done['room']).read_text(encoding='utf-8'))
+            shown = ' '.join(f['text'] for f in room['facts'].values() if f.get('visible'))
+            self.assertIn('Sacks of grain', shown)
+            self.assertNotIn('new silver', shown)
+
+    def test_book_a_nook_shows_the_room_not_the_ledger(self):
+        # Book A rerun (2026-12-15): "Among its entries, repeated every month, is this one:" did not
+        # read as a cue, so the ledger line inside the locked strongbox was what anyone there sees.
+        from runtime import kit_adventure
+        book = Path(__file__).resolve().parent / 'fixtures' / 'books' / 'book_a_millrace_hollow.pdf'
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / 'kit.sqlite'
+            kit_adventure.import_adventure(db, pdf=str(book))
+            index, _ = kit_adventure._load(db)
+            key = next(k for k, item in index['locations'].items() if 'Nook' in str(item.get('name')))
+            done = kit_adventure.compile_location(db, key, neighbours=False)
+            room = json.loads(Path(done['room']).read_text(encoding='utf-8'))
+            shown = ' '.join(f['text'] for f in room['facts'].values() if f.get('visible'))
+            self.assertIn('camp bed', shown)
+            self.assertNotIn('chute door and silence', shown)
+
+
 if __name__ == '__main__':
     unittest.main()

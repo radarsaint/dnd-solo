@@ -596,7 +596,9 @@ _CONDITIONALS = frozenset('if unless when whether until once should would might 
                           'why do does did can will to let lets letting'.split())
 _NARRATION_AGENCY = _lazy.regex(
     r"\byou(?:'re| are| have| had|'ve)? (?:\w+ly )?(agree|agreed|accept|accepted|decide|decided|refuse|"
-    r"refused|feel|felt|realize|realized|realise|realised|nod|nodded|smile|smiled|laugh|laughed|"
+    r"refused|(?:feel|felt)(?! (?:under|along|around|for|beneath|behind|inside|in|across|over|through|"
+    r"cold|warm|wet|water)\b)|realize|realized|realise|realised|nod|nodded|"
+    r"smile|smiled|laugh|laughed|"
     r"shrug|shrugged|sit|sat|take a seat|pay|paid|hand over|handed|reach for|reached for|lean|"
     r"leaned|grin|grinned|relax|relaxed|hesitate|hesitated|think|thought|wonder|"
     r"wondered|remember|remembered|find yourself|found yourself|can't help|cannot help|"

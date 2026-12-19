@@ -655,6 +655,19 @@ class Runtime:
         return self._file_paths({'revision': row[0], 'body': json.loads(row[1]),
                 'plan': json.loads(row[2]) if row[2] is not None else None})
 
+    def keep_declared(self, turn_id, key, declared_body):
+        """Keep how her declared acts resolved for a waiting turn, so a resend with the same
+        declaration reuses the same dice (she tells results she has seen; they never re-roll)."""
+        row = self.db.execute('SELECT body FROM kit_pending WHERE turn_id=?', (turn_id,)).fetchone()
+        require(row is not None, 'No matching pending Kit turn')
+        body = json.loads(row[0])
+        body['declared_kept'] = {'key': key, 'body': {k: v for k, v in declared_body.items()
+                                                       if k != 'declared_kept'}}
+        serialized = encode(body)
+        require(len(serialized.encode()) <= PENDING_TURN_MAX_BYTES * 2, 'Pending turn exceeds size limit')
+        with self.db:
+            self.db.execute('UPDATE kit_pending SET body=? WHERE turn_id=?', (serialized, turn_id))
+
     def save_kit_packet(self, turn_id, packet):
         """Keep the full packet just issued for a pending turn, replacing an earlier one."""
         with self.db:
@@ -757,6 +770,16 @@ class Runtime:
                             len(moves) == 1 and moves[0].get('exit') == went['exit'],
                             'Pending Kit event changed: a declared go commits one move, by the exit declared')
                     staged = {**staged, 'events': prepared, 'public_event': kit_record['public_event']}
+                stays = (kit_record.get('declared') or {}).get('stays') or \
+                    (kit_record.get('declared') or {}).get('no_roll')
+                if stays and not asked and not fought:
+                    # She said he stays where the word read moved him, or that the roll the tools
+                    # called is not needed (runtime/kit_flags.py): her beat replaces the read.
+                    prepared = events[:stays['events']]
+                    require(len(prepared) == 1 and prepared[0].get('type') == 'beat' and
+                            {'go_declare', 'no_roll'} & set(prepared[0].get('tags') or ()),
+                            'Pending Kit event changed: her ruling commits one beat in place of the read')
+                    staged = {**staged, 'events': prepared, 'public_event': kit_record['public_event']}
                 require(staged['action'] == kit_record['player_input'] and
                         (asked and events == [{'type': 'beat', 'tags': ['asked'],
                                                 'evidence': kit_record['public_event']}] and kit_record['public_event'].startswith(ASKED_EVENT_PREFIX) or
@@ -819,29 +842,43 @@ class Runtime:
             # the turn that leaves was decided in this room, so its memory stays with this room.
             # Only a move into the linked area this commit. Standing there (a look, a word) must
             # not bounce back through the link and resend the other room.
-            link = ((source['areas'].get(state['area']) or {}).get('room_link')
-                    if state['area'] != acted_in else None)
-            if link:
-                from . import kit_rooms
-                called = [e['check'] for e in events if e.get('type') == 'pending_check' and e.get('check')]
-                carried = {key: state.pop(key) for key in ('pending_check', 'prepared_roll')
-                           if called and state.get(key)}  # moved, not copied: the room left keeps no answered twin
-                inside = any(e.get('type') == 'move' and e.get('into') is True for e in events)
-                new_source, state = kit_rooms.arrive(source, state, link, inside=inside)
-                if carried.get('pending_check'):
-                    # A check called on the turn that crosses the way is aimed at the room
-                    # arrived in (the decision was checked against it): it goes with the PC.
-                    # Room-bound parts (an exit, a threshold, a held view) stay behind.
-                    from . import kit_agenda
-                    check = {k: v for k, v in carried['pending_check'].items()
-                             if k not in ('exit', 'threshold', 'held', 'notice_trigger')}
-                    if check.get('target') not in kit_agenda.roll_targets(new_source, state):
-                        check['target'] = 'none'
-                    state['pending_check'] = check
-                    if carried.get('prepared_roll'):
-                        state['prepared_roll'] = carried['prepared_roll']
-                self.db.execute('UPDATE source SET body=? WHERE id=1', (encode(new_source),))
-            current = new_source if link else source
+            # A walk told in one breath (go "to" a place he knows, runtime/kit_rooms.known_routes):
+            # the first step is the move event; the rest ride on it ("then") and are walked here,
+            # each room mounted as he reaches it, so the world ends where her words put him.
+            walk = [dict(hop) for event in events if event.get('type') == 'move'
+                    for hop in event.get('then') or ()]
+            current, crossed = source, False
+            while True:
+                link = ((current['areas'].get(state['area']) or {}).get('room_link')
+                        if state['area'] != acted_in or crossed else None)
+                if link:
+                    from . import kit_rooms
+                    called = [e['check'] for e in events if e.get('type') == 'pending_check' and e.get('check')]
+                    carried = {key: state.pop(key) for key in ('pending_check', 'prepared_roll')
+                               if called and state.get(key)}  # moved, not copied: the room left keeps no answered twin
+                    inside = (crossed and last_into) or (not crossed and any(
+                        e.get('type') == 'move' and e.get('into') is True for e in events))
+                    new_source, state = kit_rooms.arrive(current, state, link, inside=inside)
+                    if carried.get('pending_check'):
+                        # A check called on the turn that crosses the way is aimed at the room
+                        # arrived in (the decision was checked against it): it goes with the PC.
+                        # Room-bound parts (an exit, a threshold, a held view) stay behind.
+                        from . import kit_agenda
+                        check = {k: v for k, v in carried['pending_check'].items()
+                                 if k not in ('exit', 'threshold', 'held', 'notice_trigger')}
+                        if check.get('target') not in kit_agenda.roll_targets(new_source, state):
+                            check['target'] = 'none'
+                        state['pending_check'] = check
+                        if carried.get('prepared_roll'):
+                            state['prepared_roll'] = carried['prepared_roll']
+                    current = new_source
+                    self.db.execute('UPDATE source SET body=? WHERE id=1', (encode(new_source),))
+                if not walk:
+                    break
+                hop = walk.pop(0)
+                last_into, crossed = hop.get('into') is True, True
+                self._apply(state, current, {'type': 'move', 'exit': hop['exit'],
+                                             'evidence': 'A step of the walk Kit declared (go to).'})
             if current.get('_module_map'):
                 # A Module Map book (runtime/kit_module_map.py): the room folds into the session
                 # book (E1) and the book's endings are checked over it (E3), every commit.
@@ -911,6 +948,13 @@ class Runtime:
         rows = self.db.execute('''SELECT kit_turns.body FROM kit_turns
             JOIN turns ON turns.id = kit_turns.turn_id ORDER BY turns.revision''').fetchall()
         return [json.loads(row[0]).get('player_input') or '' for row in rows]
+
+    def kit_spoken_lines(self):
+        """Every line the player has heard in committed Kit turns, oldest first (her look_up "said:")."""
+        rows = self.db.execute('''SELECT kit_turns.body FROM kit_turns
+            JOIN turns ON turns.id = kit_turns.turn_id ORDER BY turns.revision''').fetchall()
+        return [line.strip() for row in rows for line in (json.loads(row[0]).get('spoken') or '').split('\n')
+                if line.strip()]
 
     def committed_kit_turn_ids(self):
         return {row[0] for row in self.db.execute('SELECT turn_id FROM kit_turns')}

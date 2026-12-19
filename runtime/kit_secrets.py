@@ -15,6 +15,7 @@ area the PC stands in. Arriving in another room opens that room's ways too
 
 Rooms with no Module Map keep the older claim path (kit_claims.learned_events).
 """
+import re
 
 SEALED, EARNABLE, EARNED = 'sealed', 'earnable', 'earned'
 # check: a roll passed (Kit's roll_call.secret, the engine's own check). told: someone present who
@@ -233,6 +234,60 @@ def apply(source, state, event, require):
     for way in (mm.get('ways') or {}).get(secret_id) or ():
         if way in (source.get('exits') or {}) and way not in state['known_exits']:
             state['known_exits'].append(way)
+
+
+def facts_revealed(source, state, items):
+    """The fact ids her declared reveals uncover this turn, for those that would pass the gate on
+    ``state``. A reveal that would not pass adds nothing here; turn_events refuses it later."""
+    out = []
+    claims = source.get('claims') or {}
+    for item in items or ():
+        try:
+            if not isinstance(item, dict) or not reveal_events(source, state, item.get('secret'), item.get('how'),
+                                                               '', by=item.get('by'), why=item.get('why')):
+                continue
+        except (ValueError, KeyError, TypeError):
+            continue
+        fact = (claims.get(item['secret']) or {}).get('fact')
+        if fact:
+            out.append(fact)
+            out += [f for f, owner in fact_owners(source).items() if owner == item['secret'] and f != fact]
+    return out
+
+
+_SUBJECT_STOP = frozenset('the and with from that this his her its their there here into onto not but for '
+                          'are was were has have had one two who what when which them they she him'.split())
+
+
+def _subject_words(text):
+    words = re.findall(r"[a-z]+", re.sub(r"[\u2019']s\b", '', str(text or '').casefold()))
+    return {w for w in words if len(w) >= 3 and w not in _SUBJECT_STOP}
+
+
+def fact_owners(source):
+    """{fact id: secret id} for the facts a secret uncovers: its own fact, and the hidden lines in
+    the same place that describe the same thing (sharing two or more of its words). A book often
+    says one secret in several sentences ("An iron key hangs from his belt." / "The key shines with
+    fresh oil."); revealing the secret reveals the thing, not one sentence (free play, 2026-12-18:
+    a judged reveal of the oiled key, then "iron key hangs" refused as still hidden). Another
+    secret's own fact is never taken."""
+    claims = {key: claim for key, claim in (source.get('claims') or {}).items()
+              if isinstance(claim, dict) and claim.get('fact') and key in table(source)}
+    owners = {claim['fact']: key for key, claim in claims.items()}
+    facts = source.get('facts') or {}
+    for key, claim in claims.items():
+        own = facts.get(claim['fact']) or {}
+        words = _subject_words(own.get('text'))
+        if len(words) < 2:
+            continue
+        for fact_id, fact in facts.items():
+            if fact_id in owners or not isinstance(fact, dict) or fact.get('visible', True) is not False:
+                continue
+            if fact.get('area') != own.get('area'):
+                continue
+            if len(words & _subject_words(fact.get('text'))) >= 2:
+                owners[fact_id] = key
+    return owners
 
 
 def check_form(items):

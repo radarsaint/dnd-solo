@@ -490,18 +490,20 @@ class EngineLineAfterOneFailedNarration(BridgeCase):
     def test_the_default_is_one_failed_narration(self):
         self.assertEqual(kit_agent.ENGINE_LINE_AFTER_REJECTIONS, 1)
 
-    def test_a_mechanics_miss_commits_the_engine_sentence_on_its_second_failure(self):
+    def test_a_mechanics_miss_stands_as_hers_on_its_second_failure(self):
+        # The exit rule: her lines stand as said, the miss logged; the engine never speaks for her.
         self.staged(NIK_GREETING, 'once', reply_to='Whats going on here?')
         with self.assertRaises(kit_agent.PerformanceRejected):
             self.bridge.finish('once', RULES_MISS)
         result = self.bridge.finish('once', RULES_MISS)
-        self.assertTrue(result['engine_line'])
+        self.assertTrue(result['let_stand'])
         self.assertEqual(result['revision'], 1, 'committed, no further retry asked for')
         record = self.runtime.recent_kit_turns()[-1]
-        self.assertEqual(record['spoken'], f"Narrator: {record['public_event']}")
-        self.assertEqual(record['engine_line']['after_rejections'], 2)
-        self.assertEqual(record['engine_line']['kinds'], ['mechanics'])
-        self.assertIn('Undeclared procedure', record['engine_line']['last_rejection'], 'the real validator fired')
+        self.assertIn(RULES_MISS['segments'][0]['text'], record['spoken'])
+        self.assertNotIn('engine_line', record)
+        self.assertEqual(record['let_stand']['after_rejections'], 2)
+        self.assertEqual(record['let_stand']['kinds'], ['mechanics'])
+        self.assertIn('Undeclared procedure', record['let_stand']['last_rejection'], 'the real validator fired')
         self.assertEqual(self.runtime.kit_timing('once')['rejected_attempts'], 2)
 
     def test_a_hard_check_failure_also_falls_back_to_the_engine_sentence(self):
@@ -525,7 +527,7 @@ class EngineLineAfterOneFailedNarration(BridgeCase):
         self.assertTrue(again.get('already_committed'))
         self.assertEqual(again['revision'], first['revision'])
 
-    def test_the_api_turn_commits_the_engine_sentence_after_one_failed_narration(self):
+    def test_the_api_turn_says_less_after_one_failed_narration(self):
         class AlwaysLeaky(RecordingModel):
             def plan(inner, payload):
                 return {**super().plan(payload), 'move': 'npc_reply', 'table_presence': 'quiet'}
@@ -536,8 +538,10 @@ class EngineLineAfterOneFailedNarration(BridgeCase):
 
         result = KitAgent(self.runtime, AlwaysLeaky(), self.adjudicator).turn('I take a seat.', 'api-leak')
         self.assertEqual(result['timing']['model_calls'], 1 + 2, 'one plan, a narration and its one retry')
-        self.assertTrue(result['timing']['engine_line'])
-        self.assertEqual(result['spoken'], f"Narrator: {result['public_event']}")
+        # Her line without the sentence that slips; the engine never speaks for her (the exit rule).
+        self.assertFalse(result['timing'].get('engine_line'))
+        self.assertEqual(result['timing']['voice'], 'kit_said_less')
+        self.assertEqual(result['spoken'], 'Dealer: Sit.')
 
 
 if __name__ == '__main__':

@@ -15,6 +15,7 @@ from runtime.kit_agent import (FEATURE_MIN_WORDS, FEATURE_MIN_SEGMENTS, KitChatB
                                PRIVATE_INSTRUCTIONS, PerformanceRejected, check_scope, private_parts,
                                start_session)
 from runtime.state_context import InvalidChange
+from kit_tells import she_goes
 
 ROOT = Path(__file__).resolve().parents[1]
 WATCH = ROOT / 'tests/fixtures/rooms/watchroom.json'
@@ -104,7 +105,7 @@ class OpeningPacket(unittest.TestCase):
         for absent in ('DETAIL:', 'CLAIMS.', 'AGENDA.', 'PC STATE:', 'PLAN:'):
             self.assertNotIn(absent, text, absent)
         compact = len(json.dumps(packet, ensure_ascii=False, separators=(',', ':')).encode())
-        self.assertLess(compact, 30000, 'opening packet budget (as the CLI prints it)')
+        self.assertLess(compact, 50000, 'opening packet budget (as the CLI prints it; 50 KB since Kit\'s card)')
         self.assertIn('personality_core', packet['session_manifest']['body'])
         self.assertIn('story_brief', json.dumps(packet['input']))
         # The first turn still has the obvious scene, not a trimmed room.
@@ -160,7 +161,7 @@ class ModuleDiscovery(unittest.TestCase):
 
 
 class EntryEngineLine(unittest.TestCase):
-    def test_the_engine_line_does_not_speak_the_held_layer(self):
+    def test_a_failed_opening_stands_as_hers_and_never_speaks_the_held_layer(self):
         from test_kit_handoffs import plan_for
         from test_kit_monster_initiative import Room
         room = Room(self)
@@ -168,13 +169,13 @@ class EntryEngineLine(unittest.TestCase):
         packet = bridge.prepare(opening=True, one_pass=True, turn_id='open')
         plan = plan_for(packet)
         from kit_policy import RULES_MISS
-        flat = RULES_MISS  # a mechanics miss: one retry, then the engine line
+        flat = RULES_MISS  # a mechanics miss: one retry, then her lines stand (the exit rule)
         with self.assertRaises(PerformanceRejected):
             bridge.complete('open', {'decision': plan, 'performance': flat})
         result = bridge.complete('open', {'decision': plan, 'performance': flat})
-        self.assertTrue(result['engine_line'])
+        self.assertTrue(result['let_stand'], result)
         spoken = result['spoken'].casefold()
-        self.assertIn('basilisk', spoken)
+        self.assertIn(RULES_MISS['segments'][0]['text'].casefold(), spoken)
         self.assertNotIn('coiling serpents', spoken)
         self.assertNotIn('pillars carved', spoken)
 
@@ -205,7 +206,9 @@ class AreaChangePacket(unittest.TestCase):
         # the packet is only the new area and stays small.
         self.assertEqual(packet.pop('persona_refresh')['why'], 'new_room')
         raw = json.dumps(packet, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
-        self.assertLess(len(raw), 6000, len(raw))
+        # 6000 before Kit's card; her briefing on the hidden things here (runtime/kit_card.py,
+        # Brendon 2026-12-13) adds about 1 KB.
+        self.assertLess(len(raw), 8000, len(raw))
         self.assertNotIn('body', packet['session_manifest'])
         self.assertNotIn('body', packet['room_manifest'])
         self.assertTrue(packet['session_manifest'].get('cached'))
@@ -284,7 +287,7 @@ class EightTurnPackets(unittest.TestCase):
                 {'speaker': speaker, 'text': text,
                  **({'reacts_to': (turn.get('line') or 'the landing')[:40]} if speaker == 'Kit' else {})}
                 for speaker, text in turn['speech']]}
-            decision = replay.kit_decision(expanded(packet), turn)
+            decision = {**she_goes(expanded(packet)), **replay.kit_decision(expanded(packet), turn)}
             output = {'decision': decision, 'performance': speech}
             if 'session_manifest' in packet:
                 output['manifest'] = {'session': packet['session_manifest']['hash'],

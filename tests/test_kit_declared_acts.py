@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from kit_tells import complete_telling
 from runtime import kit_acts, kit_claims, kit_combat, kit_rolls, kit_rooms, kit_triggers
 from runtime.kit_agent import ONE_PASS_SCHEMA, KitChatBridge, PendingRuling, RoomAdjudicator, start_session
 from runtime.state_context import InvalidChange, Runtime
@@ -264,13 +265,13 @@ class BridgeTests(unittest.TestCase):
             plan['handles'] = handles
         speech = {'segments': [{'speaker': 'Narrator', 'text': 'You kneel by the grey claw and work your fingers '
                                                                'under the stiff talons.'}]}
-        return packet, bridge, bridge.complete(turn_id, {'decision': plan, 'performance': speech})
+        return packet, bridge, complete_telling(bridge, turn_id, {'decision': plan, 'performance': speech})
 
     def test_a_declared_pry_commits_the_ambush_after_kits_line_and_logs_the_handoff(self):
         room = Room(self)
         packet, bridge, result = self.turn(room, 'I pry the claw open.', {'target': 'claw', 'act': 'pry'})
         self.assertEqual(packet['input']['private']['acts']['handles']['hint'], {'target': 'claw', 'act': 'pry'})
-        self.assertTrue(any(line.startswith('acts.handles:') for line in packet['first_try']))
+        self.assertTrue(any(line.startswith('This turn offers handles') for line in packet['first_try']))
         lines = result['spoken'].split('\n')
         self.assertTrue(lines[0].startswith('Narrator: You kneel'))
         self.assertTrue(lines[-1].endswith('Roll initiative.'))
@@ -569,14 +570,17 @@ class TieRuleTests(unittest.TestCase):
     # The PC's Stealth against a passive Perception (tie, +1, -1) is tested off 6c, in the
     # from-scratch crypt: test_kit_review97b.FromScratchRoomTests.
 
-    def test_an_npc_lie_against_passive_insight(self):
-        sheet = json.loads(NIK.read_text())
+    def test_an_npc_lie_is_kits_secret_roll_against_passive_insight(self):
+        # Kit rolls the deceiver's d20 + bonus herself if she judges it worth it; the gate reads
+        # her roll against his passive like an attack against armor class: tie and over hold.
         from runtime import pc_sheet
+        sheet = json.loads(NIK.read_text())
         passive = pc_sheet.passive(sheet, 'insight')
-        for deception, lands in ((passive - 10, True), (passive - 9, True), (passive - 11, False)):
-            with self.subTest(attack=10 + deception):
-                self.assertEqual(kit_claims.lie_lands({'deception': deception}, sheet)['lands'], lands)
-
+        self.assertEqual(kit_claims.lie_odds({'deception': 3}, sheet), {'deception_bonus': 3, 'passive_insight': passive})
+        entry = {"pc_band": "blind", "passive": f"Insight {passive}"}
+        for total, caught in ((passive, False), (passive + 1, False), (passive - 1, True)):
+            with self.subTest(total=total):
+                self.assertEqual(bool(kit_claims.caught_by_her_roll('lie', entry, [{'for': 'lie', 'total': total}])), caught)
 
 if __name__ == '__main__':
     unittest.main()

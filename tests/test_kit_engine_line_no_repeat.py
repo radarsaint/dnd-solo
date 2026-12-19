@@ -1,9 +1,8 @@
-"""Nagatha's clean-host review (Low): the engine's event sentence repeated Kit's narration. Kit
-ended on "Roll initiative." and the engine's line after it said "Roll initiative." again.
-
-A sentence of Kit's narration that the engine's line says word for word is said once, where the
-engine says it: the engine's line is the authority and stays whole. Paraphrase is left alone.
-Synthetic carcass room; dice pinned."""
+"""Nagatha's clean-host review (Low): the engine's event sentence repeated Kit's narration ("Roll
+initiative." twice). Now the engine never speaks into her turn (docs/rebuild/KIT_RULES_THE_TURN.md):
+what her declared act played out into comes back to her once, nothing committed, the dice kept; she
+tells it. If she still leaves it out, her lines stand and the gap is logged. Synthetic carcass room;
+dice pinned."""
 import unittest
 
 from runtime import kit_agent
@@ -13,7 +12,8 @@ from test_kit_monster_initiative import Room
 
 
 class EngineLineSaysItOnce(unittest.TestCase):
-    def pry(self, narration):
+    def pry(self, *sends):
+        """Kit declares the pry, then sends each narration in turn (the same decision each time)."""
         room = Room(self)
         bridge = KitChatBridge(room.runtime, room.adjudicator)
         packet = bridge.prepare('I pry the claw open.', 't1', one_pass=True)
@@ -23,37 +23,43 @@ class EngineLineSaysItOnce(unittest.TestCase):
         for key in ('objective', 'visible_cue', 'player_opening'):
             plan['public_brief'].pop(key, None)
         plan['public_brief']['scope'] = 'call'
-        speech = {'segments': [{'speaker': 'Narrator', 'text': narration}]}
-        return room, bridge.complete('t1', {'decision': plan, 'performance': speech})
+        results = []
+        for narration in sends:
+            try:
+                results.append(bridge.complete('t1', {'decision': plan, 'performance': {'segments': [
+                    {'speaker': 'Narrator', 'text': narration}]}}))
+            except kit_agent.PerformanceRejected as shown:
+                results.append(shown)
+        return room, results
 
-    def test_roll_initiative_is_said_once(self):
-        room, result = self.pry('You kneel by the grey claw and work your fingers under the stiff talons. '
-                                'Roll initiative.')
-        self.assertEqual(result['spoken'].count('Roll initiative'), 1, result['spoken'])
-        self.assertTrue(result['spoken'].rstrip().endswith('Roll initiative.'), 'the engine line ends the turn')
-        self.assertIn('Narrator: You kneel by the grey claw', result['spoken'])
+    def test_what_her_pry_played_out_into_comes_back_to_her_and_she_tells_it(self):
+        room, (shown, told) = self.pry(
+            'You kneel by the grey claw and work your fingers under the stiff talons. Roll initiative.',
+            'The limb shifts under your hands and the carcass rocks. Two giant centipedes boil out from under '
+            'it, mandibles clicking. Roll initiative.')
+        self.assertTrue(shown.untold, shown)
+        self.assertIn('Your moves played out', str(shown))
+        self.assertIn('centipedes', ' '.join(shown.untold))
+        # Every line the player hears is hers; "Roll initiative" is said once.
+        self.assertEqual(told['spoken'], 'Narrator: The limb shifts under your hands and the carcass rocks. Two '
+                                         'giant centipedes boil out from under it, mandibles clicking. Roll '
+                                         'initiative.')
+        self.assertEqual(told['spoken'].count('Roll initiative'), 1)
         self.assertEqual(room.state['combat']['status'], 'awaiting_initiative')
 
-    def test_what_she_left_untold_goes_before_her_call(self):
-        # One voice: Kit called the roll herself; the engine says only what she left out, and
-        # says it before her call, so the turn still ends on the roll.
-        room, result = self.pry('You kneel by the grey claw. Roll initiative.')
-        lines = result['spoken'].split('\n')
-        self.assertTrue(lines[-1].endswith('Roll initiative.'), result['spoken'])
-        self.assertTrue(any(line.startswith('Narrator: ') and 'initiative' not in line.casefold()
-                            for line in lines[1:-1]), result['spoken'])
+    def test_left_out_twice_her_lines_stand_and_the_gap_is_logged(self):
+        line = 'You kneel by the grey claw and work your fingers under the stiff talons. Roll initiative.'
+        room, (shown, committed) = self.pry(line, line)
+        self.assertTrue(shown.untold, shown)
+        self.assertEqual(committed['spoken'], 'Narrator: ' + line)  # never said for her
+        self.assertEqual(room.state['combat']['status'], 'awaiting_initiative')  # the fight still starts
+        self.assertEqual(committed['timing'].get('voice'), 'kit_untold')
 
     def test_her_own_words_for_the_outcome_are_not_repeated(self):
         self.assertEqual(kit_agent.untold_sentences(
             'Kit: The goblin\'s blade bites your arm for five damage.', 'The goblin hits you for 5 damage.'), '')
         self.assertEqual(kit_agent.untold_sentences(
             'Narrator: The goblin misses.', 'The goblin hits you for 5 damage.'), 'The goblin hits you for 5 damage.')
-
-    def test_a_narration_that_was_only_the_repeat_leaves_no_empty_line(self):
-        room, result = self.pry('You kneel by the grey claw and work your fingers under the stiff talons.')
-        self.assertEqual(result['spoken'].count('Roll initiative'), 1)
-        for line in result['spoken'].split('\n'):
-            self.assertTrue(line.split(': ', 1)[-1].strip(), result['spoken'])
 
 
 class Helper(unittest.TestCase):

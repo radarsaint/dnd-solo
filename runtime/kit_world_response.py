@@ -42,7 +42,8 @@ def check(value, offered, plan):
         return None
     require(offered, 'world_response was not offered on this turn')
     require(isinstance(value, dict) and set(value) == {'act', 'actors', 'why'},
-            'world_response needs act, actors and why')
+            'world_response was sent without all three of its parts. It works as '
+            '{"act": what they do, "actors": [who does it], "why": their reason}.')
     act, actors, why = value['act'], value['actors'], value['why']
     require(act in ('wait', 'reveal', 'start_combat'), 'Unknown world_response.act')
     require(isinstance(actors, list) and all(isinstance(k, str) for k in actors),

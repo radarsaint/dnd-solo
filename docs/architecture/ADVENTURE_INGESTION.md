@@ -45,7 +45,7 @@ It does not choose the opening. The host reads the first pages and returns one J
 to `adventure skim`. Python checks that the quote is a contiguous substring of that page
 window, and refuses a tip, a secret, a DC, or a paraphrase. A refusal offers the early
 titles from that window. It does not open the next section. `Yes.` speaks the validated
-burst. `Go on` speaks the next chunk of the same span. Labels run later, during patter,
+burst. Labels run later, during patter,
 for the middle of the book. `status` prints `next_command`; run it when the player says begin.
 
 ```sh

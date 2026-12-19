@@ -7,8 +7,9 @@ games (kit.sqlite), never spoken text, so it is safe to run on games of purchase
 
 answered_by: the path in KitChatBridge.prepare that answered the line ('kit' is a staged turn
 Kit narrates; anything else answered without asking her). kind: the adjudicated turn kind for
-staged turns. voice: on committed Kit turns, whose words the player heard ('kit'; 'engine_said'
-when the engine said part of an outcome she left untold; 'said_less' when sentences were cut;
+staged turns. voice: on committed Kit turns, whose words the player heard ('kit'; 'kit_untold'
+when she was shown an outcome she had left untold and still left it out: her lines stood, nothing was
+said for her; 'engine_said' in saves from before that change; 'said_less' when sentences were cut;
 'engine_line' when the engine's line stood in for hers). Saves from before the counts existed
 show as 'unrecorded'.
 """

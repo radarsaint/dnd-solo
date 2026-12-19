@@ -16,6 +16,7 @@ from runtime.kit_agent import (SIMPLE_ACT_LINE, PendingRuling, RoomAdjudicator, 
                                record_hand_beat, rejection_fix_line)
 from runtime.state_context import InvalidChange
 
+from test_kit_agent import RecordingModel
 from test_kit_scene_contract_gpt import LOW_SHEET
 from test_kit_turn_spine import Scene
 
@@ -168,8 +169,23 @@ class PendingRollOutlastsTableTalk(Scene):
         for turn_id, in self.runtime.db.execute('SELECT turn_id FROM kit_pending').fetchall():
             self.runtime.discard_pending_kit_turn(turn_id)
         result, text = self.say('I rolled 18')
-        self.assertIsNone(self.pending(), result)
+        # The 18 binds to the waiting call; telling the result is Kit's turn.
+        self.assertEqual(result['stage'], 'one_pass', result)
+        self.assertFalse(result.get('spoken'), result)
+        self.assertFalse(result.get('committed'), result)
+        self.assertIn('You spot', '\n'.join(result['first_try']))
         self.assertNotIn('Table talk', text)
+        self.assertEqual(self.pending()['skill'], 'perception', 'the call clears only with her turn')
+        plan = RecordingModel().plan(result['input']['private'])
+        plan.update(move='world_description', table_presence='brief', focus_actor='none')
+        plan['improv_read'].update(actor_ref='none', actor_basis='none')
+        plan['public_brief'].update(reply_to='I rolled 18', scope='feature')
+        done = self.bridge.complete(result['turn_id'], {'decision': plan, 'performance': {'segments': [
+            {'speaker': 'Narrator', 'text': 'Eighteen. Two figures crouch in the brush beside the road, watching you.'},
+            {'speaker': 'Kit', 'text': 'What do you do?'}]}})
+        self.assertTrue(done.get('revision'), done)
+        self.assertNotIn('Table talk', done.get('spoken') or '')
+        self.assertIsNone(self.pending(), done)
 
 
 class MissKeepsTheScene(Scene):

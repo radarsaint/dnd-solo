@@ -13,6 +13,7 @@ from runtime import kit_agent
 from runtime.kit_agent import KitChatBridge, RoomAdjudicator
 from test_kit_room_review import ROOT, WATCH
 from test_kit_watchroom_stalls import Stalls
+from kit_tells import complete_telling
 
 ESTABLISH = 'I creep along the wall, keeping to the shadows. Stealth check: 1d20 (20) + 2 = 22'
 CONTINUE = 'I keep creeping along the same wall'
@@ -213,7 +214,7 @@ class WalkingAwayEndsTheAttempt(Ride):
         self.assertTrue(exits, packet['input']['private']['acts']['go'])
         way = next(iter(exits))
         before = self.runtime.load()[1]['area']
-        self.bridge.complete('leave1', {'decision': plan_for(packet, go={'exit': way, 'how': 'walk'}),
+        complete_telling(self.bridge, 'leave1', {'decision': plan_for(packet, go={'exit': way, 'how': 'walk'}),
                                         'performance': {'segments': [{'speaker': 'Kit', 'text': 'You ease back out.'}]}})
         state = self.runtime.load()[1]
         self.assertNotEqual(state['area'], before)

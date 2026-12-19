@@ -132,6 +132,9 @@ def status(db):
     else:
         nxt = f'python3 -m runtime.kit_agent prepare --one-pass --db {q} --action-file a.txt'
     out = {'stage': 'status', **found, 'next_command': nxt}
+    sheet = _sheet_status(path)
+    if sheet:
+        out['sheet'] = sheet  # the player's sheet as it stands, to show beside Kit's words
     module = _module_status(path)
     if module:
         out['module'] = module  # a Module Map book: in progress, or complete with its ending (E3)
@@ -147,8 +150,8 @@ def status(db):
     return out
 
 
-def _module_status(path):
-    """The Module Map book's status from the latest snapshot, or None (read-only)."""
+def _latest_state(path):
+    """The state in the latest snapshot, or None (read-only)."""
     if not path.is_file() or path.stat().st_size == 0:
         return None
     con = sqlite3.connect(f'file:{path}?mode=ro', uri=True)
@@ -159,7 +162,25 @@ def _module_status(path):
         return None
     finally:
         con.close()
-    if not isinstance(state, dict) or not isinstance(state.get('book'), dict):
+    return state if isinstance(state, dict) else None
+
+
+def _sheet_status(path):
+    """The player's sheet line as it stands (runtime/kit_card.sheet_line), or None (read-only)."""
+    state = _latest_state(path)
+    if state is None:
+        return None
+    from . import kit_card
+    try:
+        return kit_card.sheet_line(state)
+    except Exception:  # noqa: BLE001 - status must never fail on a sheet view
+        return None
+
+
+def _module_status(path):
+    """The Module Map book's status from the latest snapshot, or None (read-only)."""
+    state = _latest_state(path)
+    if state is None or not isinstance(state.get('book'), dict):
         return None
     from . import kit_module_map
     return kit_module_map.status_view(state)

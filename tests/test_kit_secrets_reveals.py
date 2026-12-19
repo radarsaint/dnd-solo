@@ -15,6 +15,8 @@ import json
 import shutil
 import tempfile
 import unittest
+
+from kit_tells import complete_telling
 from pathlib import Path
 
 from runtime import kit_adventure, kit_claims, kit_module_map, kit_rooms, kit_secrets
@@ -83,7 +85,7 @@ class Variant(unittest.TestCase):
 
     def say(self, bridge, decision, line='I look the cart over.'):
         packet = bridge.prepare(line, one_pass=True)
-        return bridge.complete(packet['turn_id'], {'decision': decision, 'performance': {
+        return complete_telling(bridge, packet['turn_id'], {'decision': decision, 'performance': {
             'segments': [{'speaker': 'Narrator', 'text': 'The cart sits in the yard.'}]}})
 
 
@@ -118,9 +120,11 @@ class PerceivableIsEarnedWhenShown(Variant):
 class TheGateHolds(Variant):
     def test_a_hidden_secret_is_never_found_by_declaration(self):
         bridge = self.bridge('3')
-        with self.assertRaises(InvalidChange) as caught:
+        with self.assertRaises(InvalidChange):
             self.say(bridge, {'reveals': [{'secret': TRAPDOOR, 'how': 'found'}]}, 'I study the floor.')
-        self.assertIn('open routes here', str(caught.exception))
+        # The gate itself, named (here the stand-in's telling slips first and comes back to her).
+        source, state = self.runtime.source(), self.runtime.load()[1]
+        self.assertIn('open routes here', kit_secrets.refusal(TRAPDOOR, source, state) or '')
         self.assertEqual(self.reveals(), [])
         self.assertNotIn('way_4', self.runtime.load()[1]['known_exits'])
 
@@ -163,6 +167,111 @@ class Judged(Variant):
                                            'why': 'The player guessed there was a cellar.'}]})
         self.assertIn('sealed from here', str(caught.exception))
         self.assertEqual(self.reveals(), [])
+
+
+class SheSaysWhatSheReveals(Variant):
+    """Book A table test (2026-12-15): the player passed her roll, she ruled it found the thing and
+    told it, and the hidden-fact check refused her words in the very turn that revealed them."""
+
+    FACT = 'A rusted iron ring lies set flush among the boards, oiled bright at the hinge.'
+
+    def find(self):
+        # Wording no one can see yet, so the hidden-fact guard holds it word for word.
+        path = self.rooms['3']
+        room = json.loads(path.read_text(encoding='utf-8'))
+        room['facts'][room['claims'][TRAPDOOR]['fact']]['text'] = self.FACT
+        path.write_text(json.dumps(room), encoding='utf-8')
+        bridge = self.bridge('3')
+        fact = self.FACT
+        # A line the engine reads as no search: whether it is found is hers to rule.
+        return bridge, bridge.prepare('I stand still and listen to the room.', one_pass=True), fact
+
+    def test_her_reveal_lets_her_say_it_in_the_same_turn(self):
+        bridge, packet, fact = self.find()
+        why = 'He stood still long enough to hear the water under the boards.'
+        result = bridge.complete(packet['turn_id'], {
+            'decision': {'reveals': [{'secret': TRAPDOOR, 'how': 'judged', 'why': why}]},
+            'performance': {'segments': [{'speaker': 'Narrator', 'text': fact}]}})
+        self.assertIn(fact, result['spoken'])
+        self.assertEqual([e['cause'] for e in self.reveals()], ['judged'])
+
+    def test_without_it_the_refusal_names_the_secret_and_the_way(self):
+        bridge, packet, fact = self.find()
+        with self.assertRaises(InvalidChange) as caught:
+            bridge.complete(packet['turn_id'], {'decision': {}, 'performance': {
+                'segments': [{'speaker': 'Narrator', 'text': fact}]}})
+        said = str(caught.exception)
+        self.assertIn('the secret "%s"' % TRAPDOOR, said)
+        self.assertIn('reveals', said)
+        self.assertIn('roll_call.secret', said)
+
+
+class HerCardSeparatesFindsFromNotes(Variant):
+    """Book A table test (2026-12-15): the mill yard's card listed 29 "hidden things", the book's DM
+    notes among them (who the miller is, a sidebar heading, a plain exit), while the real secret
+    and how to find it were off the card. Hidden things are what can be found; notes are notes."""
+
+    def test_hidden_things_are_findable_and_the_notes_are_counted(self):
+        from runtime import kit_card, kit_lookup
+        source, state = self.play('3')
+        hidden = kit_card.hidden_things(source, state)
+        owners = kit_secrets.fact_owners(source)
+        for handle, kind, key, how in hidden:
+            if kind == 'thing':
+                self.assertTrue(key in owners or kit_card._findable(source, source.get('triggers') or [], key), key)
+        trapdoor = [h for h in hidden if h[2] == source['claims'][TRAPDOOR]['fact']]
+        self.assertEqual(len(trapdoor), 1)
+        self.assertNotIn(TRAPDOOR, trapdoor[0][3])  # her card says that, not what
+        told = kit_card.look_up(source, state, [trapdoor[0][0]])[trapdoor[0][0]]
+        self.assertIn('roll_call.secret "%s"' % TRAPDOOR, told)  # her own look-up says what
+        notes = kit_card.book_notes(source, state)
+        if notes:
+            self.assertNotIn('no notes', kit_lookup.look_up(self.runtime, source, state, ['notes'])['notes'])
+
+
+class ABareTotalAnswersHerCall(Variant):
+    """Book A table test (2026-12-15): she called Perception with no target number and the player's
+    "18" reached her card as plain chat."""
+
+    def test_the_card_says_the_total_answers_her_call(self):
+        bridge = self.bridge('3')
+        packet = bridge.prepare('I look the room over carefully.', one_pass=True)
+        bridge.complete(packet['turn_id'], {'decision': {'roll_call': {
+            'skill': 'Perception', 'mode': 'normal', 'target': 'none',
+            'cause': {'kind': 'normal', 'ref': 'none', 'roots': []}}},
+            'performance': {'segments': [{'speaker': 'Kit', 'text': 'Roll me Perception.'}]}})
+        answered = bridge.prepare('18', one_pass=True)
+        card = '\n'.join(answered.get('first_try') or ())
+        # The fixture's book route finds the trapdoor on this roll; either way her card names the
+        # total as the answer to her call.
+        self.assertIn('Perception 18', card)
+        self.assertIn('the roll you called', card)
+
+
+class SneakingIsHersToJudge(Variant):
+    """Book A table test (2026-12-15): "You move without a sound" read as settled, and the standing
+    roll's line was an order ("never call it again")."""
+
+    def card(self, empty=False):
+        if empty:
+            path = self.rooms['3']
+            room = json.loads(path.read_text(encoding='utf-8'))
+            for spec in (room.get('actors') or {}).values():
+                spec['status'] = 'fled'  # still in the book, gone from here
+            path.write_text(json.dumps(room), encoding='utf-8')
+        packet = self.bridge('3').prepare('I creep quietly along the wall.', one_pass=True)
+        return '\n'.join(packet.get('first_try') or ())
+
+    def test_a_standing_roll_is_information(self):
+        card = self.card()
+        self.assertIn("The tools have the character's Stealth at", card)
+        self.assertIn('whether it still holds is yours to judge', card)
+        self.assertNotIn('never call it', card)
+
+    def test_nobody_placed_here_leaves_the_roll_hers(self):
+        card = self.card(empty=True)
+        self.assertIn('nobody here is placed to notice him', card)
+        self.assertIn('a Stealth roll is yours to call', card)
 
 
 class RecordTakesSecrets(Variant):

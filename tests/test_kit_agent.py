@@ -190,7 +190,21 @@ class RecordingModel:
                 {'speaker': 'Narrator', 'text': 'The doppelganger smiles.'},
             ]}
         self.performed += 1
-        return with_raised_hooks(exchange_speech(self.performed - 1), payload)
+        return told_if_untold(with_raised_hooks(exchange_speech(self.performed - 1), payload), payload)
+
+
+def told_if_untold(speech, payload):
+    """As Kit would: when her retry note says the player has not heard something yet, she tells it
+    (in her words: no dice notation) before her closing line. Nothing in the runtime is stood in."""
+    import re
+    from kit_tells import in_her_words
+    note = payload.get('retry_instruction') or ''
+    found = re.search(r'(?:has not heard this yet|What happened): "(.*)" (?:You will|The player will)', note, re.S)
+    if not found:
+        return speech
+    segments = list(speech['segments'])
+    told = {'speaker': 'Narrator', 'text': in_her_words(found.group(1))}
+    return {**speech, 'segments': segments[:-1] + [told] + segments[-1:] if len(segments) > 1 else segments + [told]}
 
 
 class KitAgentTests(unittest.TestCase):

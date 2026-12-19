@@ -18,19 +18,20 @@ UNREAD = 'I make for the landing above.'
 SAID = {'segments': [{'speaker': 'Kit', 'text': 'You take the steps two at a time.'}]}
 
 
-def bridge_refused_unless_kit_goes(test, bridge, line, turn):
-    """The same, through the bridge: prepare offers go with main's refusal as its fallback; a
-    decision without go completes as that refusal, raised and recorded as prepare once raised it."""
+def bridge_her_turn_without_go(test, bridge, line, turn):
+    """Out of a fight, words main cannot read reach Kit with go offered; a decision without go is
+    her turn as she told it: it commits and the PC stays (free play, 2026-12-18: the fallback never
+    overrides her out of a fight). Returns the committed result."""
     packet = bridge.prepare(line, turn, one_pass=True)
     test.assertIn('go', packet['input']['private']['acts'])
-    fallback = bridge.runtime.pending_kit_turn(turn)['body']['acts']['go']['fallback']
+    area = bridge.runtime.load()[1].get('area')
     plan = plan_for(packet)
     plan.pop('go', None)
-    with test.assertRaises(PendingRuling) as caught:
-        bridge.complete(turn, {'decision': plan, 'performance': {'segments': [
-            {'speaker': 'Narrator', 'text': 'You hold.'}]}})
-    test.assertTrue(str(caught.exception).startswith(fallback['message']))
-    return caught.exception
+    result = bridge.complete(turn, {'decision': plan, 'performance': {'segments': [
+        {'speaker': 'Narrator', 'text': 'You hold.'}]}})
+    test.assertIn('You hold.', result['spoken'])
+    test.assertEqual(bridge.runtime.load()[1].get('area'), area)
+    return result
 
 
 # A test whose subject is main's refusal itself, not the go offer: hold the offer back.

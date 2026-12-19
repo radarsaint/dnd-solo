@@ -26,6 +26,8 @@ from runtime.state_context import InvalidChange, Runtime
 from test_kit_agent import RecordingModel
 from test_kit_monster_initiative import Room as _InitiativeRoom
 from kit_policy import rejections_raise
+from kit_tells import complete_telling
+from kit_tells import she_goes
 
 decline_open = _InitiativeRoom.decline_open
 
@@ -130,6 +132,7 @@ def bridge_turn(room, action, handles=None, text='Cold stone, dust, and silence.
     bridge = KitChatBridge(room.runtime, room.adjudicator)
     packet = bridge.prepare(action, turn_id, one_pass=True)
     plan = RecordingModel().plan(packet['input']['private'])
+    plan.update(she_goes(packet))
     plan['improv_read'].update(actor_ref='none', actor_basis='none')
     plan.update(move='world_description', focus_actor='none')
     for key in ('objective', 'visible_cue', 'player_opening'):
@@ -143,7 +146,7 @@ def bridge_turn(room, action, handles=None, text='Cold stone, dust, and silence.
         # #101: a room entry the player's own act directs ('I step inside the arch'): no handoff owed.
         plan['reveal_entry'] = {'mode': 'directed', 'relevant': []}
     try:
-        return packet, bridge.complete(turn_id, {'decision': plan, 'performance': {
+        return packet, complete_telling(bridge, turn_id, {'decision': plan, 'performance': {
             'segments': [{'speaker': 'Narrator', 'text': text}]}})
     except InvalidChange:
         bridge.abandon(turn_id)

@@ -19,6 +19,7 @@ from runtime.kit_agent import KitChatBridge, PendingRuling, RoomAdjudicator, sta
 from runtime.state_context import InvalidChange, Runtime, encode  # noqa: E402
 import room_chain_walkthrough as chain  # noqa: E402
 from test_kit_declared_go import refused_unless_kit_goes  # noqa: E402
+from kit_tells import she_goes
 
 STUB = 'rooms/level_01_area_17a.json'
 WATCH = 'tests/fixtures/rooms/watchroom.json'
@@ -596,7 +597,7 @@ class LiveWatchroomPlaytest(Base):
         bridge = KitChatBridge(self.runtime, RoomAdjudicator(roll=lambda: 10))
         packet = bridge.prepare('I go through the iron door.', 'in', one_pass=True)
         plan = RecordingModel().plan(packet['input']['private'])
-        plan.update(move='npc_reply', table_presence='quiet', focus_actor='warden')
+        plan.update(move='npc_reply', table_presence='quiet', focus_actor='warden', **she_goes(packet))
         plan['improv_read'].update(actor_ref='warden', actor_basis='motive')
         narration = ('Lamplight pools on a scarred table where a warden in a dented helm hums over a ledger, a '
                      'heavy chest bolted to the floor behind him, a back stair dropping away in the far corner, '
@@ -723,6 +724,7 @@ class LiveWatchroomRules(Base):
         bridge = KitChatBridge(self.runtime, RoomAdjudicator(roll=lambda: 10))
         packet = bridge.prepare(action, turn, one_pass=True)
         plan = self.plan_for(packet, focus_actor='warden', **update)
+        plan.update(she_goes(packet))
         plan['improv_read'].update(actor_ref='warden', actor_basis='motive')
         narration = ('The warden sets down his quill and looks the stranger over from boots to hood, one hand '
                      'resting near the crossbow, the lamp hissing between them while the four hummed notes '

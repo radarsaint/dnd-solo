@@ -1,6 +1,8 @@
 """Prep-time if-rulings and cheap next-move prep. Synthetic fixtures only."""
 import tempfile
 import unittest
+
+from kit_tells import kit_calls_the_roll
 from pathlib import Path
 
 import json
@@ -747,8 +749,10 @@ class KnowledgeLookup(unittest.TestCase):
         prepared = bridge.prepare(
             'Kit, what do I know about the old wars that carved this ridge?',
             one_pass=True)
-        self.assertEqual(prepared.get('stage'), 'called_roll', prepared)
-        spoken = (prepared.get('spoken') or '').casefold()
+        # The engine reads it and suggests; Kit calls the roll (2026-12-14: tools, not rules).
+        self.assertEqual(prepared.get('stage'), 'one_pass', prepared)
+        self.assertTrue(any('A History check is the book' in line for line in prepared['first_try']))
+        spoken = (kit_calls_the_roll(bridge, prepared).get('spoken') or '').casefold()
         self.assertIn('roll history', spoken)
         self.assertNotIn('dc', spoken)
         self.assertNotIn('checking the page', spoken)
@@ -767,8 +771,8 @@ class KnowledgeLookup(unittest.TestCase):
     def test_no_threads_falls_back_to_investigation(self):
         _db, _runtime, bridge = self._bridge(local=False)
         prepared = bridge.prepare('Kit, what do I know about any of this?', one_pass=True)
-        self.assertEqual(prepared.get('stage'), 'called_roll', prepared)
-        spoken = (prepared.get('spoken') or '').casefold()
+        self.assertEqual(prepared.get('stage'), 'one_pass', prepared)
+        spoken = (kit_calls_the_roll(bridge, prepared).get('spoken') or '').casefold()
         self.assertIn('roll investigation', spoken)
         self.assertNotIn('roll history', spoken)
         self.assertNotIn('dc', spoken)
@@ -785,8 +789,8 @@ class KnowledgeLookup(unittest.TestCase):
         self.assertEqual(kit_perform.knowledge_tier(17), 'high')
         self.assertEqual(kit_perform.knowledge_tier(18), 'high')
         _db, runtime, bridge = self._bridge(local=False)
-        called = bridge.prepare('Kit, what do I know about any of this?', one_pass=True)
-        self.assertEqual(called.get('stage'), 'called_roll', called)
+        asked = bridge.prepare('Kit, what do I know about any of this?', one_pass=True)
+        called = kit_calls_the_roll(bridge, asked)
         self.assertIn('investigation', (called.get('spoken') or '').casefold())
         answered = bridge.prepare('18', one_pass=True)
         facts = answered.get('host_facts') or {}

@@ -14,6 +14,7 @@ from unittest import mock
 from runtime import kit_combat, kit_reactions
 from runtime.kit_agent import KitChatBridge, PendingRuling, RoomAdjudicator
 from runtime.state_context import Runtime
+from kit_tells import complete_telling
 
 ROOT = Path(__file__).resolve().parents[1]
 ROOMS = ROOT / 'tests' / 'fixtures' / 'rooms'
@@ -1132,7 +1133,7 @@ class KitTwoPlaytest(unittest.TestCase):
         plan = plan_for(packet, turn_mode='combat')
         plan['public_brief'].update(reply_to='reroll that', scope='call')
         rewind = 'Time hiccups. The scimitar swing never happens, and the steel goes wide past your ear.'
-        out = bridge.complete('h2', {'decision': plan, 'performance': {'segments': [
+        out = complete_telling(bridge, 'h2', {'decision': plan, 'performance': {'segments': [
             {'speaker': 'Narrator', 'text': rewind}]}})
         lines = out['spoken'].split('\n')
         self.assertEqual(lines[0], f'Narrator: {rewind}')

@@ -16,6 +16,7 @@ from test_kit_scene_contract_gpt import FICTION, SCENE, SHEET
 from test_kit_agent import RecordingModel
 from runtime import kit_adventure, kit_rooms
 from runtime.state_context import Runtime
+from kit_tells import she_goes
 
 
 @unittest.skipUnless(which('pdftotext'), 'requires pdftotext -layout')
@@ -80,6 +81,7 @@ class IndexedOpeningHostPath(unittest.TestCase):
         finally:
             runtime.close()
         plan = RecordingModel().plan(prepared['input']['private'])
+        plan.update(she_goes(prepared))
         plan.update(move='ruling', focus_actor='none', table_presence='brief')
         plan['improv_read'].update(actor_ref='none', actor_basis='none')
         plan['public_brief'].update(reply_to='I go to the Tower.', scope='call')

@@ -71,38 +71,68 @@ def _combat_acts_schema():
 GO_WAYS = ('walk', 'climb', 'swim', 'fly', 'magic', 'other')
 GO_SCHEMA = {'type': 'object', 'additionalProperties': False,
              'properties': {'exit': {'type': 'string'},
+                            'to': {'type': 'string'},
                             'how': {'type': 'string', 'enum': list(GO_WAYS)},
-                            'into': {'type': 'boolean'}},
-             'required': ['exit']}
+                            'into': {'type': 'boolean'}}}
 SCHEMAS = {'handles': HANDLES_SCHEMA, 'downed': DOWNED_SCHEMA, 'combat_acts': _combat_acts_schema(),
            'go': GO_SCHEMA}
 # Offered fields Kit may leave out: the engine's own read stands (combat_acts, #122; go).
 OPTIONAL_FIELDS = ('combat_acts', 'go')
 
-HANDLES_RULE = ('{target, act} only when the PC physically works a listed thing this turn (pries, lifts, '
-                'pushes, takes, climbs, opens, stabs it; "it" counts). Looking, examining, a step toward it or a '
-                'question is not handling: leave handles out (it is none). With none, never narrate a listed '
-                'thing moving or opening, or a hidden creature.')
-DOWNED_RULE = ('The PC is down at 0 hit points and acts.downed.foes act before his next turn. Your call, by '
-               'what they want: {"act": "attack"} (a hit on him is a critical hit: two failed death saves) or '
-               '{"act": "turn_away"} (they leave him be).')
+HANDLES_RULE = ('handles: when the player physically works one of the listed features this turn (pries, lifts, '
+                'pushes, takes, climbs, opens or stabs it; "it" can be enough), handles records which one and '
+                'what he does, as {"target": "<a listed feature>", "act": "<what he does>"}. Looking, examining, '
+                'stepping toward it or asking about it is not handling, so handles is best left out then. Until '
+                'a feature is handled, the tools keep it as it was and keep anything it hides under wraps, so a '
+                'line that has it move or open, or shows what it hides, comes back to you.')
+DOWNED_RULE = ('downed: the player character is at zero hit points and the listed foes act before his next turn. '
+               'What they want is the best guide: {"act": "attack"} if they keep after him (a hit on him is a '
+               'critical hit, two failed death saves), or {"act": "turn_away"} if they leave him be.')
+
+
 def _combat_acts_rule():
     from . import kit_combat_acts
     return kit_combat_acts.RULE
 
 
-GO_RULE = ('{exit, how} when the PC leaves here this turn by one of acts.go.exits, however he says it (follows '
-           'the trail to a place it leads, heads for it, climbs, swims, flies or teleports there); how is '
-           + ', '.join(GO_WAYS) + '. hint is the engine\'s guess: confirm it, correct it, or say {"exit": "none"} '
-           'when he stays (a step toward something, a look down the trail, following a person here). Not sure '
-           'which way he means, and it matters? Ask (ask_player) and leave go out. '
-           'Where he ends up is what you declare, not only what you narrate: if your words move him, declare '
-           'go; with go left out he has not moved, so narrate him where he still is. Arrival works like the '
-           'table: an open place (a yard, a road) he walks straight into; a building, door or guarded way he '
-           'reaches at its threshold, outside, seeing only what the doorway shows. into: true when your words '
-           'carry him through that threshold in the same move ("he walks up to the mill and goes in"). Already '
-           'at a threshold, the exit labelled "Into ..." is the way in: when he goes in, declare it.')
+GO_RULE = ('go: when the player leaves here this turn by one of the listed exits, however he says it, go '
+           'records it as {"exit": "<a listed exit>", "how": one of ' + ', '.join('"%s"' % way for way in GO_WAYS) +
+           '}. The hint is the tools\' reading of which exit he means: confirm it, pick another listed exit, or '
+           'send {"exit": "none"} when he stays (a step toward something, a look down the trail, following a '
+           'person here). If it is unclear where he means and it matters, a question (ask_player) usually saves a '
+           'wrong turn. Without go he has not moved, so your words are best kept where he still is. Arrival works '
+           'as at the table: an open place (a yard, a road) he walks straight into; a building, door or guarded '
+           'way he reaches at its threshold, seeing only what the doorway shows. Add "into": true when your words '
+           'carry him through that threshold in the same move. From a threshold, the exit labelled "Into ..." is '
+           'the way in. Before you describe a place he walks into, look_up its name (for example "the grinding '
+           'floor") and the tools tell you what anyone there can see, so your words match the book. When the '
+           'tools read his words as leaving, your card shows it as a flag: a short list of what it might be, '
+           'each a letter. Answer with flags, for example {"1": "a"}, or {"1": {"pick": "a", "why": "..."}} to '
+           'give a reason. A flag you leave unanswered changes nothing (he stays where he is). The two ignores '
+           'change nothing either; "the tools misread the player" also goes on the list of their mistakes. '
+           'Picking "his words were unclear" means your question goes in ask_player. An exit you send in go '
+           'yourself wins over the flag. When your words walk him back through places he has been, more '
+           'than one way on ("back up the stair and out to the yard"), go {"to": "<one of the listed places>"} '
+           'walks the whole known way in one move, and he arrives inside it; anyone travelling with him '
+           '(with_party) comes along.')
 RULES = {'handles': HANDLES_RULE, 'downed': DOWNED_RULE, 'combat_acts': _combat_acts_rule(), 'go': GO_RULE}
+REMINDERS = {
+    'handles': 'This turn offers handles: if the player works a listed feature, you can record it (see act_rules).',
+    'downed': 'This turn offers downed: how the listed foes act while the player character is down is yours (see act_rules).',
+    'combat_acts': "This turn offers combat_acts: the player's combat actions, in his order (see act_rules).",
+    'go': 'This turn offers go: if the player leaves by a listed exit, you can record it (see act_rules).',
+}
+
+
+def reminder(field, offer):
+    """Her card's line for one offered act. A go the tools read as a move is a question for her."""
+    if field == 'go' and (offer or {}).get('hint'):
+        label = str(((offer.get('exits') or {}).get(offer['hint'])) or offer['hint']).rstrip('.')
+        label = label[:1].lower() + label[1:]
+        return ('The tools read the player\'s words as leaving here (%s). Whether he goes is yours to say: '
+                'confirm it in go, pick another listed exit, or send go as {"exit": "none"} if he stays '
+                '(see act_rules).' % label)
+    return REMINDERS[field]
 
 
 def _is_none(value):
@@ -124,7 +154,7 @@ def declared(plan, field):
     value = (plan or {}).get(field)
     if value in (None, NONE) or (field == 'combat_acts' and value == []):
         return None
-    if field == 'go' and isinstance(value, dict) and str(value.get('exit')).strip().casefold() == NONE:
+    if field == 'go' and isinstance(value, dict) and str(value.get('exit') or '').strip().casefold() == NONE:
         return None
     if field == 'handles' and _is_none(value):
         return None
@@ -243,12 +273,19 @@ def check_combat_acts(value, offer):
 
 def check_go(value, offer):
     """{exit, how, into} for a declared exit that this turn offered."""
-    require(isinstance(value, dict) and 'exit' in value and set(value) <= {'exit', 'how', 'into'},
-            'go is {exit, how, into}, or {"exit": "none"}')
+    require(isinstance(value, dict) and ('exit' in value) != ('to' in value) and
+            set(value) <= {'exit', 'to', 'how', 'into'},
+            'go is {exit, how, into}, {"to": "<a listed place>"}, or {"exit": "none"}')
     require(value.get('into', False) in (True, False), 'go.into is true or false')
     require(offer, 'No exit is offered this turn: leave go out.')
     how = str(value.get('how') or 'walk').strip().casefold()
     require(how in GO_WAYS, f'go.how is one of {", ".join(GO_WAYS)}')
+    if 'to' in value:
+        places = offer.get('places') or {}
+        place = str(value['to']).strip()
+        require(place in places, f'go.to {value["to"]!r} is not a place he knows the way to from here: '
+                                 + (f'one of {", ".join(sorted(places))}.' if places else 'none are listed this turn.'))
+        return {'to': place, 'how': how}
     key = str(value['exit']).strip()
     exits = offer.get('exits') or {}
     require(key in exits, f'go.exit {value["exit"]!r} is not offered here: one of {", ".join(sorted(exits))}, '
@@ -275,6 +312,9 @@ def check(plan, body):
                        'listed).' if field == 'handles' else
                        ': the engine did not read this message, so declare every act in it (an object or '
                        'environment act as kind object).' if field == 'combat_acts' else
+                       ': the tools read his words as leaving by %s; say whether he goes ({"exit": "%s"}), '
+                       'by another listed exit, or stays ({"exit": "none"}).' % (
+                           offers[field].get('hint'), offers[field].get('hint')) if field == 'go' else
                        ' ({"act": "attack"} or {"act": "turn_away"}).'))
         value = declared(plan, field)
         if value is None:
@@ -290,7 +330,7 @@ def check(plan, body):
 
 
 def model_view(offers):
-    """The packet's private ``acts`` block (each field's one-line rule is a first_try line)."""
+    """The turn's private act offers, with their procedures in the session briefing."""
     view = {}
     for field, offer in (offers or {}).items():
         if field == 'handles' and offer:
@@ -298,7 +338,12 @@ def model_view(offers):
         elif field == 'combat_acts' and offer:
             view['combat_acts'] = {key: list(offer.get(key) or ()) for key in ('targets', 'weapons', 'spells', 'reactions')}
         elif field == 'go' and offer:
-            view['go'] = {'exits': dict(offer['exits']), **({'hint': offer['hint']} if offer.get('hint') else {})}
+            view['go'] = {'exits': dict(offer['exits']), **({'hint': offer['hint']} if offer.get('hint') else {}),
+                          **({'doors': list(offer['doors'])} if offer.get('doors') else {}),
+                          **({'places': {key: place['label'] for key, place in offer['places'].items()}}
+                             if offer.get('places') else {})}
+        elif field == 'roll' and offer:
+            view['roll'] = {'skill': offer['skill']}
         elif field == 'downed' and offer:
             view['downed'] = {'foes': list(offer.get('names') or offer.get('foes') or ())}
             if offer.get('companions'):

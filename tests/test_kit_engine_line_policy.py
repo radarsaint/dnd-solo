@@ -26,6 +26,7 @@ from pathlib import Path
 from unittest import mock
 
 from runtime import kit_agent
+from runtime.state_context import InvalidChange
 from runtime.kit_agent import KitAgent, KitChatBridge, PerformanceRejected, RoomAdjudicator
 from runtime.state_context import Runtime
 from test_kit_agent import MIRROR, RecordingModel
@@ -77,7 +78,7 @@ class StyleKeepsOneRetry(BridgeCase):
         self.assertFalse(result.get('engine_line'))
         assert_advised(self, 'Exchange scope', result)
 
-    def test_a_mechanics_miss_is_retried_once_then_the_engine_line_commits(self):
+    def test_a_mechanics_miss_is_retried_once_then_her_lines_stand(self):
         self.staged(NIK_GREETING, 'style', reply_to='Whats going on here?')
         with self.assertRaises(PerformanceRejected) as caught:
             self.bridge.finish('style', RULES_MISS)
@@ -88,7 +89,10 @@ class StyleKeepsOneRetry(BridgeCase):
         note = message.index(kit_agent.ENGINE_LINE_NOTE)
         self.assertRegex(message[:note], r'[.!?] $', 'a full stop before the note')
         result = self.bridge.finish('style', RULES_MISS)
-        self.assertTrue(result['engine_line'])
+        # The exit rule: no words leave that are not hers. Her lines stand, the miss is logged.
+        self.assertTrue(result['let_stand'], result)
+        self.assertNotIn('engine_line', result)
+        self.assertIn(RULES_MISS['segments'][0]['text'], result['spoken'])
         self.assertIn('Undeclared procedure', result['last_rejection'])
         self.assertEqual(result['rejected_attempts'], 2)
 
@@ -135,14 +139,19 @@ class StyleKeepsOneRetry(BridgeCase):
         self.assertTrue(result['said_less'], result)
         self.assertNotIn('doppelganger', result['spoken'].casefold())
 
-    def test_nothing_of_hers_left_is_still_the_engine_floor(self):
+    def test_nothing_of_hers_left_means_no_words_leave(self):
+        # The exit rule closes the old gap: the engine never speaks in her place. Every line slips,
+        # so it comes back to her, and the guidance moves to abandon and prepare again.
         self.staged('I take a seat.', 'bare')
         alone = {'segments': [{'speaker': 'Narrator', 'text': 'The doppelganger smiles.'}]}
-        with self.assertRaises(PerformanceRejected):
+        for _ in range(kit_agent.ABANDON_SUGGEST_AFTER - 1):
+            with self.assertRaises(PerformanceRejected):
+                self.bridge.finish('bare', alone)
+        with self.assertRaises(PerformanceRejected) as caught:
             self.bridge.finish('bare', alone)
-        result = self.bridge.finish('bare', alone)
-        self.assertTrue(result['engine_line'])  # a known gap in the one-voice family
-        self.assertNotIn('doppelganger', result['spoken'].casefold())
+        self.assertEqual(caught.exception.guidance['next_step'], 'abandon_and_prepare_again')
+        self.assertIsNone(self.runtime.latest_kit_turn_id(), 'nothing committed, nothing said for her')
+        self.bridge.finish('bare', {'segments': [{'speaker': 'Dealer', 'text': 'Sit.'}]})  # her clean line still lands
 
     def test_the_api_turn_retries_a_style_miss(self):
         class Broken(RecordingModel):
@@ -152,9 +161,14 @@ class StyleKeepsOneRetry(BridgeCase):
             def perform(inner, payload, performance_variant='current'):
                 return BROKEN
 
-        result = KitAgent(self.runtime, Broken(), self.adjudicator).turn('I take a seat.', 'api-style')
-        self.assertEqual(result['timing']['model_calls'], 1 + 2, 'one plan, a narration and its one retry')
-        self.assertTrue(result['timing']['engine_line'])
+        # A speaker who is not here cannot stand as written, and the engine no longer speaks in her
+        # place: after her one retry the turn fails loudly and commits nothing (the exit rule).
+        with self.assertRaises(InvalidChange):
+            KitAgent(self.runtime, Broken(), self.adjudicator).turn('I take a seat.', 'api-style')
+        timing = self.runtime.kit_timing('api-style')
+        self.assertEqual(timing['model_calls'], 1 + 2, 'one plan, a narration and its one retry')
+        self.assertFalse(timing.get('engine_line'))
+        self.assertIsNone(self.runtime.latest_kit_turn_id())
 
 
 def room(test, arrival=False):
@@ -183,7 +197,7 @@ CAMP_FLAT = {'segments': [{'speaker': 'Narrator', 'text': 'The rules are simple:
 
 
 def twice(test, bridge, turn_id, plan):
-    """A mechanics miss gets its one retry; the second miss commits the engine line."""
+    """A mechanics miss gets its one retry; on the second, her lines stand (the exit rule)."""
     with test.assertRaises(PerformanceRejected) as caught:
         bridge.complete(turn_id, {'decision': plan, 'performance': CAMP_FLAT})
     test.assertEqual(caught.exception.guidance['rejected_attempts'], 1)
@@ -201,25 +215,20 @@ class OpeningFallback(unittest.TestCase):
         plan['improv_read'].update(actor_ref='none', actor_basis='none')
         plan['public_brief'].update(scope='feature', reply_to='none', mirror=MIRROR)
         result = twice(self, bridge, 'open', plan)
-        self.assertTrue(result['engine_line'])
+        self.assertTrue(result['let_stand'], result)
         return result
 
-    def test_the_opening_fallback_frames_the_room_from_public_state(self):
-        spoken = self.opened()['spoken']
-        self.assertNotIn('The newcomer arrives', spoken)
-        for seen in ('Roadside camp', 'Bandit captain', 'road runs on'):
-            self.assertIn(seen.casefold(), spoken.casefold(), seen)
-        # Those sights are the held layer (no obvious fact in this room). The entry line waits.
-        for held in ('cookfire', 'canvas is slashed'):
-            self.assertNotIn(held.casefold(), spoken.casefold(), held)
-        for hidden in HIDDEN:
-            self.assertNotIn(hidden, spoken.casefold(), hidden)
-
-    def test_the_rooms_own_arrival_line_leads(self):
-        spoken = self.opened(arrival=True)['spoken']
-        self.assertTrue(spoken.startswith('Narrator: A stranger walks into the firelight.'), spoken)
-        self.assertIn('road runs on', spoken.casefold())
-        self.assertNotIn('cookfire', spoken.casefold())
+    def test_a_failed_opening_is_her_line_not_the_engines_room_frame(self):
+        # The exit rule (docs/rebuild/KIT_RULES_THE_TURN.md): the engine's own room frame no longer
+        # speaks for her after a failed opening; her lines stand, the miss logged.
+        for arrival in (False, True):
+            with self.subTest(arrival=arrival):
+                spoken = self.opened(arrival)['spoken']
+                self.assertEqual(spoken, 'Narrator: ' + CAMP_FLAT['segments'][0]['text'])
+                for engine in ('Roadside camp', 'road runs on', 'A stranger walks into the firelight'):
+                    self.assertNotIn(engine.casefold(), spoken.casefold(), engine)
+                for hidden in HIDDEN:
+                    self.assertNotIn(hidden, spoken.casefold(), hidden)
 
 
 class TableTalkFallback(unittest.TestCase):
@@ -235,27 +244,22 @@ class TableTalkFallback(unittest.TestCase):
         plan.update(move='world_description', table_presence='brief', focus_actor='none')
         plan['improv_read'].update(actor_ref='none', actor_basis='none')
         result = twice(self, bridge, 'talk', plan)
-        self.assertTrue(result['engine_line'])
+        self.assertTrue(result['let_stand'], result)
         return result['spoken']
 
-    def assertAnswers(self, spoken, *wanted):
-        self.assertTrue(spoken.startswith('Kit: '), spoken)
-        for word in wanted:
-            self.assertIn(word.casefold(), spoken.casefold(), word)
-        for hidden in HIDDEN:
-            self.assertNotIn(hidden, spoken.casefold(), hidden)
-        self.assertNotIn('Table talk to Kit', spoken, 'an answer, not an echo')
-
-    def test_how_many_exits_is_answered_from_the_known_exits(self):
-        self.assertAnswers(self.talk('How many exits does this place have?'), 'one way out', 'road runs on')
-
-    def test_who_is_here_is_answered_from_the_visible_actors(self):
-        self.assertAnswers(self.talk("Who's here with me?"), 'bandit captain', 'wagon-side cutthroat')
-
-    def test_mid_ask_a_question_is_answered_and_the_ask_is_restated(self):
-        spoken = self.talk('Wait, before I roll: how many are still standing?', mid_ask=True)
-        self.assertAnswers(spoken, 'three', 'still waits for its damage roll')
-
+    def test_a_failed_table_talk_turn_is_her_line_not_the_engines_answer(self):
+        # The engine's answers (table_talk_answer) no longer speak for her; they stay as functions
+        # a tool can offer her. Her lines stand, the miss logged, nothing hidden said.
+        for question, mid_ask, engine in (('How many exits does this place have?', False, 'one way out'),
+                                          ("Who's here with me?", False, 'wagon-side cutthroat'),
+                                          ('Wait, before I roll: how many are still standing?', True,
+                                           'still waits for its damage roll')):
+            with self.subTest(question=question):
+                spoken = self.talk(question, mid_ask)
+                self.assertEqual(spoken, 'Narrator: ' + CAMP_FLAT['segments'][0]['text'])
+                self.assertNotIn(engine, spoken.casefold())
+                for hidden in HIDDEN:
+                    self.assertNotIn(hidden, spoken.casefold(), hidden)
 
 if __name__ == '__main__':
     unittest.main()
@@ -267,22 +271,12 @@ class ReviewAt79196b5(unittest.TestCase):
     style retry; (3) secrecy and agency run before style, so a mixed failure commits at once; the
     'of: An' capitalisation."""
 
-    def test_a_correction_gets_the_engines_own_line_not_the_board(self):
-        for words in ('No wait, that 5 was for the captain', '5, and I yell at the captain'):
+    def test_a_correction_or_an_odd_question_is_her_line_not_the_engines(self):
+        for words in ('No wait, that 5 was for the captain', "What's your favourite colour?"):
             with self.subTest(words=words):
-                spoken = TableTalkFallback.talk(self, words, mid_ask=True)
-                self.assertTrue(spoken.startswith('Kit: '), spoken)
-                self.assertNotIn('unhurt', spoken)
-                self.assertNotIn('way out', spoken)
-                # The engine's own line, minus the echo: no internal label, not the player's words.
-                self.assertNotIn('Table talk to Kit', spoken)
-                self.assertNotIn(words, spoken)
-                self.assertIn('still waits for its damage roll', spoken)
-
-    def test_a_question_on_no_known_topic_gets_the_engines_own_line(self):
-        spoken = TableTalkFallback.talk(self, "What's your favourite colour?")
-        self.assertEqual(spoken, kit_agent.TABLE_TALK_HANDOFF)  # a handoff, never the echo
-        self.assertNotIn('way out', spoken)
+                spoken = TableTalkFallback.talk(self, words, mid_ask=words.startswith('No wait'))
+                self.assertEqual(spoken, 'Narrator: ' + CAMP_FLAT['segments'][0]['text'])
+                self.assertNotEqual(spoken, kit_agent.TABLE_TALK_HANDOFF)
 
     def test_a_big_pack_is_grouped_by_its_wound_state(self):
         wounds = {f'Giant rat {n}': 'unhurt' for n in range(1, 11)}
@@ -315,7 +309,7 @@ class ReviewAt79196b5(unittest.TestCase):
             bridge.complete('open', {'decision': plan, 'performance': CAMP_FLAT})
         self.assertTrue(caught.exception.guidance['engine_line_next'])
         result = bridge.complete('open', {'decision': plan, 'performance': CAMP_FLAT})
-        self.assertTrue(result['engine_line'])
+        self.assertTrue(result['let_stand'], result)
         self.assertEqual(result['rejected_attempts'], 3, 'all rejections are still counted')
 
 
@@ -326,9 +320,10 @@ class SecrecyBeforeStyle(BridgeCase):
         with self.assertRaises(PerformanceRejected) as caught:
             self.bridge.finish('mixed', leak)
         self.assertIn('private fact', str(caught.exception))
-        result = self.bridge.finish('mixed', leak)
-        self.assertTrue(result['engine_line'])
-        self.assertIn('secrecy', result['rejection_kinds'])
+        with self.assertRaises(PerformanceRejected) as again:  # nothing of hers can go out
+            self.bridge.finish('mixed', leak)
+        self.assertIn('private fact', str(again.exception))
+        self.assertIsNone(self.runtime.latest_kit_turn_id())
 
     def test_acting_for_the_player_in_a_narration_missing_its_move_is_named_as_agency(self):
         self.staged('I take a seat.', 'pushy')
@@ -336,6 +331,7 @@ class SecrecyBeforeStyle(BridgeCase):
         with self.assertRaises(PerformanceRejected) as caught:
             self.bridge.finish('pushy', pushy)
         self.assertIn('Player agency', str(caught.exception))
-        result = self.bridge.finish('pushy', pushy)
-        self.assertTrue(result['engine_line'])
-        self.assertIn('agency', result['rejection_kinds'])
+        with self.assertRaises(PerformanceRejected) as again:  # her only line acts for him
+            self.bridge.finish('pushy', pushy)
+        self.assertIn('Player agency', str(again.exception))
+        self.assertIsNone(self.runtime.latest_kit_turn_id())

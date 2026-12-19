@@ -24,8 +24,8 @@ next message is resolved against it first. A number never arrives without a reas
 
 The skill picker (``pick_skill``): the move and its object choose the skill, not a word list.
 Looking for anything hidden (scanning brush, watching a treeline, listening for movement) is
-Perception. A passive score that meets the hidden number reveals without a roll; an active
-roll on a notice never comes out below the passive. The player may push back on the skill in
+Perception, and the player rolls it. A passive score never answers a look: it is the
+character's armor class against someone else's secret roll (Brendon, 2026-12-13). The player may push back on the skill in
 fiction ("shouldn't that be Perception?"); Kit accepts when the requested skill fits the act.
 
 The speaking contract (``speaking_problems`` / ``check_speaking_contract``): a reply is not a
@@ -310,18 +310,6 @@ def rule_pushback(called, requested, stored_action):
         return called, False, 'looking for something that may be hidden'
     return called, False, ''
 
-
-
-def passive_reveals(passive, hidden_number):
-    """A passive score that meets the hidden number reveals without a roll."""
-    return passive is not None and hidden_number is not None and int(passive) >= int(hidden_number)
-
-
-def notice_total(total, passive):
-    """An active look never comes out below what the character notices passively."""
-    if passive is None:
-        return total
-    return max(int(total), int(passive))
 
 
 def known_stealth(stat_block):
