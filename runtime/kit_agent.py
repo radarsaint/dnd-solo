@@ -1447,7 +1447,8 @@ class RoomAdjudicator:
         exits = self._go_offer(state)
         if not exits:
             return result
-        offer = {'exits': exits, 'hint': moved if moved in exits else None, 'from': state.get('area')}
+        offer = {'exits': exits, 'hint': moved if moved in exits else None, 'from': state.get('area'),
+                 'ends': self._exit_ends(state, exits)}
         places = self._known_places(state)
         if places:
             offer['places'] = places
@@ -1475,7 +1476,21 @@ class RoomAdjudicator:
         places = self._known_places(state)
         return Resolution('feature_act', act_event(action), [event],
                           offers={'go': {'exits': exits, 'hint': None, 'tools_read': player_message(str(exc)),
+                                         'ends': self._exit_ends(state, exits),
                                          **({'places': places} if places else {})}})
+
+    def _exit_ends(self, state, exits):
+        """{exit id: [the far place's id and name]} for the offered exits, so go "to" can name the
+        place one step away as she says it (Book A bench: "to": "Mill Yard", one hop off, was
+        refused as no known place in all six runs)."""
+        source = self.source or {}
+        areas, edges = source.get('areas') or {}, source.get('exits') or {}
+        ends = {}
+        for key in exits or ():
+            for area in (edges.get(key) or {}).get('areas', ()):
+                if area != state.get('area'):
+                    ends[key] = [area, str((areas.get(area) or {}).get('name') or area)]
+        return ends
 
     def _go_declared(self, decl, action, revision, state):
         """Kit declared the PC leaves by a known exit (kit_acts go, checked against the offer): he
