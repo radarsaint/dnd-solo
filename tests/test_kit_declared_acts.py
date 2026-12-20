@@ -163,7 +163,7 @@ class SixCRegressionTests(unittest.TestCase):
                 self.assertNotIn('tub_stash', [e.get('fact') for e in result.events])
                 offers = result.offers or {}
                 self.assertEqual(set(offers) - {'go'}, set())  # only the standing go offer
-                self.assertFalse((offers.get('go') or {}).get('fallback'))
+                self.assertFalse((offers.get('go') or {}).get('tools_read'))
 
     def test_grabbing_the_coins_by_the_tub_takes_the_table_coins(self):
         runtime, adjudicator = self.room()
@@ -301,7 +301,7 @@ class BridgeTests(unittest.TestCase):
         packet = bridge.prepare('I search the carcass.', 'q', one_pass=True)
         acts = packet['input']['private'].get('acts') or {}
         self.assertEqual(set(acts) - {'go'}, set())  # only the standing go offer
-        self.assertFalse((acts.get('go') or {}).get('fallback'))
+        self.assertFalse((acts.get('go') or {}).get('tools_read'))
 
 
 class SceneScopeTests(unittest.TestCase):

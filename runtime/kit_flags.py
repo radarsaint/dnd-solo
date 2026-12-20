@@ -125,13 +125,20 @@ def apply(plan, flags):
     """Fill her decision from her flag answers, in place, and return what she chose per flag:
     [{flag, about, pick, label, ignore?, why?}]. An act she sent outright wins; a flag left
     unanswered takes its silence (the tools do not act on their guess)."""
-    answers = (plan or {}).get('flags') or {}
-    require(isinstance(answers, dict), 'flags is an object: {"<flag number>": "<letter>"}.')
-    by_id = {flag['id']: flag for flag in flags or ()}
-    for key in answers:
-        require(str(key) in by_id, 'There is no flag %s this turn%s.' % (
-            key, ' (the flags are %s)' % ', '.join(sorted(by_id)) if by_id else ''))
+    # A slip in answering the tools' own questions is a note, never her turn sent back
+    # (Kit-first loop; Book A bench: "There is no flag 2 this turn"). A slipped answer is
+    # dropped and the flag counts as unanswered.
     chosen = []
+    answers = (plan or {}).get('flags') or {}
+    if not isinstance(answers, dict):
+        chosen.append({'slip': 'flags is an object, {"<flag number>": "<letter>"}; your answers were set aside.'})
+        answers = {}
+    by_id = {flag['id']: flag for flag in flags or ()}
+    for key in list(answers):
+        if str(key) not in by_id:
+            chosen.append({'slip': 'There was no flag %s this turn%s, so that answer was set aside.' % (
+                key, ' (the flags were %s)' % ', '.join(sorted(by_id)) if by_id else '')})
+            answers = {k: v for k, v in answers.items() if k != key}
     for flag in flags or ():
         field = next(iter(flag['silence'])) if flag.get('silence') else None
         answer = answers.get(flag['id'])
@@ -142,12 +149,18 @@ def apply(plan, flags):
             continue
         letter, why = _pick(answer)
         option = next((o for o in flag['options'] if o['key'] == letter), None)
-        require(option is not None, 'Flag %s has no option %r: pick one of %s.' % (
-            flag['id'], letter, ', '.join(o['key'] for o in flag['options'])))
+        if option is None or (option.get('ask') and not plan.get('ask_player')):
+            chosen.append({'flag': flag['id'], 'about': flag['about'], 'pick': None, 'label': 'left unanswered',
+                           'slip': ('Flag %s has no option %r (the options were %s), so it counts as unanswered.'
+                                    % (flag['id'], letter, ', '.join(o['key'] for o in flag['options']))
+                                    if option is None else
+                                    'Flag %s %s means asking the player, and there was no ask_player, so it '
+                                    'counts as unanswered.' % (flag['id'], letter))})
+            if field and field not in plan and not plan.get('ask_player'):
+                plan.update(flag['silence'])
+            continue
         if option.get('ask'):
-            # She asks first: the question is the whole turn, so no act is filled in.
-            require(plan.get('ask_player'), 'Flag %s %s means you ask the player what he means: put your question '
-                    'in ask_player as {"about": "...", "question": "..."}.' % (flag['id'], letter))
+            pass  # she asks first: the question is the whole turn, so no act is filled in
         elif field and field not in plan:
             plan.update(option.get('act') or flag['silence'])
         chosen.append({'flag': flag['id'], 'about': flag['about'], 'pick': letter, 'label': option['label'],

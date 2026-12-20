@@ -279,13 +279,26 @@ def check_go(value, offer):
     require(value.get('into', False) in (True, False), 'go.into is true or false')
     require(offer, 'No exit is offered this turn: leave go out.')
     how = str(value.get('how') or 'walk').strip().casefold()
-    require(how in GO_WAYS, f'go.how is one of {", ".join(GO_WAYS)}')
+    if how not in GO_WAYS:
+        how = 'other'  # how he moves is only recorded: her word never costs her the move
     if 'to' in value:
         places = offer.get('places') or {}
-        place = str(value['to']).strip()
-        require(place in places, f'go.to {value["to"]!r} is not a place he knows the way to from here: '
-                                 + (f'one of {", ".join(sorted(places))}.' if places else 'none are listed this turn.'))
-        return {'to': place, 'how': how}
+        said = ' '.join(str(value['to']).replace('_', ' ').split()).casefold()
+        place = next((key for key, p in places.items()
+                      if said in (' '.join(key.replace('_', ' ').split()).casefold(),
+                                  str((p or {}).get('name') or '').casefold())), None)
+        if place:
+            return {'to': place, 'how': how}
+        # A place one step away is reached by the exit that leads there, named as she says it.
+        step = next((key for key, names in (offer.get('ends') or {}).items()
+                     if key in (offer.get('exits') or {}) and
+                     said in {' '.join(str(n).replace('_', ' ').split()).casefold() for n in names}), None)
+        if step:
+            return {'exit': step, 'how': how, **({'into': True} if value.get('into') is True else {})}
+        known = sorted({(p or {}).get('name') or k for k, p in places.items()} |
+                       {names[-1] for names in (offer.get('ends') or {}).values()})
+        require(False, f'go.to {value["to"]!r} is not a place he knows the way to from here: '
+                       + (f'one of {", ".join(known)}.' if known else 'none are listed this turn.'))
     key = str(value['exit']).strip()
     exits = offer.get('exits') or {}
     require(key in exits, f'go.exit {value["exit"]!r} is not offered here: one of {", ".join(sorted(exits))}, '
@@ -337,9 +350,12 @@ def model_view(offers):
             view['handles'] = {'targets': offer['targets'], **({'hint': offer['hint']} if offer.get('hint') else {})}
         elif field == 'combat_acts' and offer:
             view['combat_acts'] = {key: list(offer.get(key) or ()) for key in ('targets', 'weapons', 'spells', 'reactions')}
+            if offer.get('tools_read'):
+                view['combat_acts']['tools_read'] = offer['tools_read']  # what the tools made of his words
         elif field == 'go' and offer:
             view['go'] = {'exits': dict(offer['exits']), **({'hint': offer['hint']} if offer.get('hint') else {}),
                           **({'doors': list(offer['doors'])} if offer.get('doors') else {}),
+                          **({'tools_read': offer['tools_read']} if offer.get('tools_read') else {}),
                           **({'places': {key: place['label'] for key, place in offer['places'].items()}}
                              if offer.get('places') else {})}
         elif field == 'roll' and offer:

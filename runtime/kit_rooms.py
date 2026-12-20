@@ -492,10 +492,19 @@ def inward(source, area):
 
 
 def _same_place(a, b):
+    """The same room file, or the same compiled room of the same book: an adventure's rooms are
+    stored as rooms/<book sha>/<place>.json, so those three parts name the place wherever the
+    save lives (Book A bench, 2026-12-19: room links copied from a shared prep cache named another
+    save's folder, and every walk of two hops or more was refused).
+    """
     try:
-        return room_path(a).resolve() == room_path(b).resolve()
+        first, second = room_path(a), room_path(b)
+        if first.resolve() == second.resolve():
+            return True
     except (OSError, ValueError):
         return False
+    tail = [part.casefold() for part in first.parts[-3:]], [part.casefold() for part in second.parts[-3:]]
+    return len(tail[0]) == 3 and tail[0][0] == 'rooms' and tail[0] == tail[1]
 
 
 def known_routes(source, state):

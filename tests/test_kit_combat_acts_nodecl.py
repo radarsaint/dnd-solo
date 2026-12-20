@@ -1,15 +1,14 @@
-"""Nagatha FAILED #122 at 9e33c4b: when Kit declares no combat acts (null or []), the turn must be
-main's, entirely: the same pending ruling, the same refused attempt recorded, nothing else
-committed; no synthesized turn. Her four playtest cases (a no-reaction line, a bare Avrae damage
-line, a 'backs off 30 feet' line, a second no-reaction line) rebuilt on the synthetic fixture rooms,
-state built at runtime. Main's outcome is taken on a twin fight with the combat_acts offer switched
-off, and compared byte-for-byte."""
+"""Nagatha FAILED #122 at 9e33c4b: with no combat acts declared, a line in a fight was swallowed
+and a turn synthesized. Her four playtest cases (a no-reaction line, a bare Avrae damage line, a
+'backs off 30 feet' line, a second no-reaction line), rebuilt on the synthetic fixture rooms.
+
+Kit-first loop (docs/rebuild/KIT_FIRST_LOOP.md): when Kit declares no combat acts (null or []), her
+turn stands as she told it and nothing in the fight is resolved or synthesized: the fight is the
+same, byte for byte."""
 import json
 import unittest
-from unittest import mock
 
-from runtime.kit_agent import KitChatBridge, PendingRuling, RoomAdjudicator, pending_ruling_result
-from runtime.state_context import HostSequenceError
+from runtime.kit_agent import KitChatBridge
 from test_kit_combat_acts_retarget import kiln, shrine
 from test_kit_combat_acts_slice2 import plan_for
 from test_kit_review101c import rogue, warlock, without_shield, wizard
@@ -22,40 +21,23 @@ CASES = {
 }
 
 
-class NoDeclarationIsMains(unittest.TestCase):
-    @staticmethod
-    def snapshot(runtime):
-        revision, state = runtime.load()
-        return revision, json.dumps(state, sort_keys=True), json.dumps(runtime.recent_kit_turns(limit=5), sort_keys=True)
-
-    def mains(self, build, text):
-        arena = build(self)
-        bridge = KitChatBridge(arena.runtime, arena.adjudicator)
-        with mock.patch.object(RoomAdjudicator, '_declare_instead', return_value=None), \
-                self.assertRaises(PendingRuling) as caught:
-            bridge.prepare(text, 't', one_pass=True)
-        return pending_ruling_result(caught.exception), self.snapshot(arena.runtime)
-
-    def test_null_or_empty_is_mains_pending_ruling_byte_for_byte(self):
+class NoDeclarationResolvesNothing(unittest.TestCase):
+    def test_null_or_empty_commits_her_turn_and_leaves_the_fight_byte_for_byte(self):
         for name, (build, text) in CASES.items():
-            expected, after = self.mains(build, text)
             for declared in (None, []):
                 with self.subTest(case=name, declared=declared):
                     arena = build(self)
                     runtime, bridge = arena.runtime, KitChatBridge(arena.runtime, arena.adjudicator)
+                    fight = json.dumps(runtime.load()[1].get('combat'), sort_keys=True)
                     packet = bridge.prepare(text, 't', one_pass=True)
                     self.assertIn('combat_acts', packet['input']['private']['acts'])
                     plan = plan_for(packet)
                     plan['combat_acts'] = declared
-                    with self.assertRaises(PendingRuling) as caught:
-                        bridge.complete('t', {'decision': plan, 'performance': {'segments': [
-                            {'speaker': 'Narrator', 'text': 'You hold.'}]}})
-                    self.assertEqual(pending_ruling_result(caught.exception), expected)
-                    self.assertNotIn('You declare', str(caught.exception))
-                    self.assertEqual(self.snapshot(runtime), after)
-                    with self.assertRaises(HostSequenceError):  # the staged turn is gone
-                        runtime.pending_kit_turn('t')
-
+                    result = bridge.complete('t', {'decision': plan, 'performance': {'segments': [
+                        {'speaker': 'Narrator', 'text': 'You hold.'}]}})
+                    self.assertIn('You hold.', result['spoken'])
+                    self.assertNotIn('You declare', result['spoken'])
+                    self.assertEqual(json.dumps(runtime.load()[1].get('combat'), sort_keys=True), fight)
 
 if __name__ == '__main__':
     unittest.main()

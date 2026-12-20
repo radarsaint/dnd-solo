@@ -329,5 +329,24 @@ class Report(Variant):
         self.assertEqual(counted['judged'][0]['secret'], TRAPDOOR)
 
 
+class HerRollIsJudgedWhereSheKeepsHim(Variant):
+    """Book A bench, 2026-12-19. At the table: the tools read his words as a move; Kit said he
+    stays and called a search here. Her roll was judged in the room the tools read, the secret was
+    dropped, and a pass found nothing. What a good DM does: the search is where she says he is.
+    Who owns it: Kit's go."""
+
+    def test_go_none_keeps_her_roll_and_its_secret_here(self):
+        bridge = self.bridge('2')
+        packet = bridge.prepare('I go to the Grinding Floor.', one_pass=True)
+        body = self.runtime.pending_kit_turn(packet['turn_id'])['body']
+        self.assertIn('move', [e.get('type') for e in body.get('events') or ()])  # the tools read a move
+        roll = {'skill': 'investigation', 'mode': 'normal', 'secret': 'abbey_grain_in_cart',
+                'cause': {'kind': 'item', 'ref': 'none', 'roots': []}}
+        drafted = bridge.complete(packet['turn_id'], {'draft': True, 'decision': {
+            'note': 'he stays and checks the cart', 'go': {'exit': 'none'}, 'roll_call': roll},
+            'performance': {'segments': [{'speaker': 'Kit', 'text': 'Before you go, roll me Investigation on that cart.'}]}})
+        self.assertNotIn('roll_call.secret', json.dumps(drafted))  # her secret stands: the cart is here
+
+
 if __name__ == '__main__':
     unittest.main()

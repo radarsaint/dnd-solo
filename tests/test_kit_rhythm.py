@@ -4,7 +4,6 @@ Patter does not add a round trip. A move and a check in the same words both happ
 Invented sensory leads are refused. Synthetic rooms only.
 """
 import sys
-import time
 import unittest
 from pathlib import Path
 
@@ -58,45 +57,18 @@ class CheckRhythm(Stalls):
             {'speaker': 'Kit', 'text': 'What are you focusing on?', 'reacts_to': 'Can I make a check'}]}})
         self.assertRegex(' '.join(result.get('notes') or []), 'round trip')  # advice, not a rejection
 
-    def test_the_roll_commits_the_prepared_outcome_in_one_call(self):
+    def test_the_roll_reaches_kit_with_her_prepared_outcome(self):
+        # Kit-first loop: the instant answer (one light commit, no model call) let the tools rule a
+        # number as his roll without her; a stray number became a ruling (Book A bench,
+        # 2026-12-19). Now the roll is her turn: the tools read it and show her prepared line.
         self._call()
         self.assertIn('bands', self.runtime.load()[1]['prepared_roll'])
-        before = self._heavy_roll_ms()
-        started = time.perf_counter()
         done = self.bridge.prepare('The door. 14.', one_pass=True)
-        after_ms = (time.perf_counter() - started) * 1000
-        self.assertTrue(done.get('committed'))
-        self.assertEqual(done.get('calls'), 1)
-        self.assertNotIn('input', done)
-        self.assertIn('scuffs lead to the door', done['spoken'].lower())  # her prepared pass line
-        self.assertNotIn('DC', done['spoken'])
-        self.assertLess(after_ms, before)
-        self.assertLess(after_ms, 50)
-        # Felt wait, milliseconds, for the roll message.
-        self.assertGreater(before, after_ms)
-
-    def _heavy_roll_ms(self):
-        """The old roll message: a full prepare, because the prepared outcome was not kept."""
-        other = Stalls()
-        other.setUp()
-        self.addCleanup(other.runtime.close)
-        packet = other.bridge.prepare('Can I make a check?', 'ask2', one_pass=True)
-        plan = other.plan_for(packet, move='ruling', table_presence='brief', roll_call={
-            'skill': 'perception', 'mode': 'normal', 'target': 'none',
-            'cause': {'kind': 'position', 'ref': 'none', 'roots': []}})
-        plan['public_brief'].update(reply_to='Can I make a check', scope='call')
-        other.bridge.complete('ask2', {'decision': plan, 'performance': {'segments': [
-            {'speaker': 'Kit', 'text': 'Feet or the door? Either way, roll me Perception.',
-             'reacts_to': 'Can I make a check'}]}})
-        revision = other.runtime.load()[0]
-        other.runtime.commit('strip', revision, [{
-            'type': 'prepared_roll', 'clear': True,
-            'evidence': 'Measuring the roll without a prepared outcome.'}])
-        started = time.perf_counter()
-        packet = other.bridge.prepare('The door. 14.', one_pass=True)
-        elapsed = (time.perf_counter() - started) * 1000
-        self.assertFalse(packet.get('committed'))
-        return elapsed
+        self.assertFalse(done.get('committed'))
+        self.assertNotIn('spoken', done)
+        reading = next(line for line in done['first_try'] if line.startswith('He typed'))
+        self.assertIn('scuffs lead to the door', reading.lower())  # her prepared pass line, for her
+        self.assertTrue(self.runtime.load()[1].get('pending_check'))  # nothing settled before her
 
     def test_a_different_deed_makes_the_prepared_outcome_stale(self):
         self._call()

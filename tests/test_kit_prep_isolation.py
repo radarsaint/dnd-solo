@@ -90,6 +90,16 @@ class ALinkIsReadAgainstThisSave(unittest.TestCase):
         self.assertIs(kit_adventure.local_link(hand_made, self.this), hand_made)
         self.assertIs(kit_adventure.local_link(self.link, None), self.link)
 
+    def test_the_same_place_in_two_saves_is_the_same_place(self):
+        # Book A bench, 2026-12-19: the walk back to the yard (two places on) was refused in every
+        # run, because the room link named another save's copy of the yard.
+        from runtime import kit_rooms
+        mine = kit_adventure.room_file(self.this, 'book-3', self.sha)
+        self.assertTrue(kit_rooms._same_place(str(mine), self.link['room']))
+        self.assertFalse(kit_rooms._same_place(str(mine), str(kit_adventure.room_file(self.other, 'book-4', self.sha))))
+        self.assertFalse(kit_rooms._same_place(str(mine), str(kit_adventure.room_file(self.other, 'book-3', 'c' * 64))))
+        self.assertFalse(kit_rooms._same_place('a/yard.json', 'b/yard.json'))  # hand-made rooms: the path decides
+
     def test_a_save_without_its_own_copy_reads_the_book_where_it_was_prepared(self):
         elsewhere = self.root / 'session' / 'play.sqlite'
         self.assertIs(kit_adventure.local_link(self.link, elsewhere), self.link)

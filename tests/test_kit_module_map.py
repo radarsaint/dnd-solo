@@ -520,9 +520,9 @@ class ArrivingInALocation(Book):
         _, state = self.runtime.load()
         self.assertEqual((state.get('pending_check') or {}).get('skill'), 'perception')
         self.assertTrue(state.get('prepared_roll'))
-        answered = bridge.prepare('17', one_pass=True)  # was PendingRuling: the call was archived with room 1
-        self.assertEqual(answered.get('stage'), 'prepared_committed', answered)
-        self.assertEqual(answered['check_outcome'], {'result': 'pass'})
+        from kit_tells import answer_roll
+        packet, _ = answer_roll(bridge, '17')  # was PendingRuling: the call was archived with room 1
+        self.assertIn('that passes', '\n'.join(packet['first_try']))
         self.assertIsNone(self.runtime.load()[1].get('pending_check'))
 
     def test_an_answered_check_is_not_left_behind_in_the_room_left(self):
@@ -535,7 +535,9 @@ class ArrivingInALocation(Book):
             'cause': {'kind': 'normal', 'ref': 'cart', 'roots': []},
             'outcomes': {'pass': 'The cart has been moved recently.', 'fail': 'The cart tells you nothing.'}}},
             'performance': {'segments': [{'speaker': 'Kit', 'text': 'Roll me Perception.'}]}})
-        self.assertEqual(bridge.prepare('17', one_pass=True).get('stage'), 'prepared_committed')
+        from kit_tells import answer_roll
+        answer_roll(bridge, '17')
+        self.assertIsNone(self.runtime.load()[1].get('pending_check'))
         for line in ('I go into the mill yard.', 'I go back to the toll bridge.'):  # doorstep model
             packet = bridge.prepare(line, one_pass=True)
             bridge.complete(packet['turn_id'], {'decision': she_goes(packet), 'performance': {'segments': [

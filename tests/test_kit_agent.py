@@ -504,7 +504,7 @@ class KitAgentTests(unittest.TestCase):
             self.runtime.pending_kit_turn('quick')
 
     @rejections_raise  # validator probe (tests/kit_policy.py)
-    def test_one_pass_rejection_keeps_world_uncommitted_and_decision_fixed(self):
+    def test_one_pass_rejection_keeps_world_uncommitted_and_her_retry_stands(self):
         bridge = KitChatBridge(self.runtime, self.agent.adjudicator)
         prepared = bridge.prepare('I take a seat.', 'quick-guarded', one_pass=True)
         plan = self.model.plan(prepared['input']['private'])
@@ -513,14 +513,13 @@ class KitAgentTests(unittest.TestCase):
             bridge.complete('quick-guarded', {'decision': plan, 'performance': bad})
         self.assertEqual(self.runtime.load()[0], 0)
         self.assertEqual(self.runtime.pending_kit_turn('quick-guarded')['plan'], plan)
-        # The engine-facing part of the decision stays fixed (presentation fields may be corrected:
-        # tests/test_kit_opening_friction.py).
-        # A changed engine-facing key on the retry is kept as first accepted, with a note.
-        result = bridge.complete('quick-guarded', {'decision': {**plan, 'roll_call': {'skill': 'insight'}},
+        # Kit-first loop: her retry's decision stands whole and faces the checks again. A garbled
+        # bookkeeping field on it is set aside with a note; it is never a second rejection.
+        result = bridge.complete('quick-guarded', {'decision': {**plan, 'claims': [{'about': 'x'}]},
                                                    'performance': self.model.perform({})})
         self.assertEqual(result['revision'], 1)
-        assert_advised(self, 'Kept as first accepted this turn \\(roll_call\\)', result)
-        self.assertNotIn('roll_call', self.runtime.recent_kit_turns()[-1]['trace'])
+        assert_advised(self, 'claims .*your turn counts', result)
+        self.assertNotIn('claims', self.runtime.recent_kit_turns()[-1]['trace'])
 
     def test_opening_is_a_saved_scene_turn_with_an_actor_card(self):
         bridge = KitChatBridge(self.runtime)
