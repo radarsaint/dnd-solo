@@ -125,6 +125,30 @@ class TheToolsRollIsAFlag(Variant):
         self.assertEqual(self.runtime.load()[1]['pending_check']['skill'], 'stealth')
 
 
+class ASlipAnsweringAFlagIsANote(unittest.TestCase):
+    """Book A bench, 2026-12-19: "There is no flag 2 this turn" sent her turn back. The flags are
+    the tools' questions to her; a slip in answering one is a note, never her turn sent back."""
+    FLAG = {'id': '1', 'about': 'roll', 'options': [{'key': 'a', 'label': 'Call it', 'keep': True},
+                                                   {'key': 'b', 'label': 'Ask', 'ask': True}],
+            'silence': {'no_roll': True}}
+
+    def test_an_unknown_flag_or_option_is_set_aside_with_a_note(self):
+        plan = {'flags': {'2': 'a', '1': 'z'}}
+        chosen = kit_flags.apply(plan, [self.FLAG])
+        slips = ' '.join(item.get('slip') or '' for item in chosen)
+        self.assertIn('There was no flag 2 this turn', slips)
+        self.assertIn("Flag 1 has no option 'z'", slips)
+        self.assertEqual(plan.get('no_roll'), True)  # flag 1 counts as unanswered: its silence
+
+    def test_ask_without_a_question_counts_as_unanswered(self):
+        chosen = kit_flags.apply({'flags': {'1': 'b'}}, [self.FLAG])
+        self.assertIn('there was no ask_player', chosen[0]['slip'])
+        self.assertIsNone(chosen[0]['pick'])
+
+    def test_flags_that_are_not_an_object_are_set_aside(self):
+        self.assertIn('flags is an object', kit_flags.apply({'flags': ['a']}, [self.FLAG])[0]['slip'])
+
+
 class SheReadsAhead(Variant):
     """Book A rerun (2026-12-15): the player walked toward the landing and she could not read it.
     A DM turns the page before the party gets there; what is to be found there stays hidden."""

@@ -162,17 +162,25 @@ class TheMoveIsHers(GoInto):
         self.assertEqual(self.runtime.source()['id'], start)
         self.assertTrue(self.runtime.committed_kit_turn(packet['turn_id'])['flags'][0]['asked'])
 
-    def test_unclear_without_a_question_says_where_it_goes(self):
-        from runtime.state_context import InvalidChange
-        with self.assertRaises(InvalidChange) as caught:
-            self.flagged(lambda flag: next(o['key'] for o in flag['options'] if o.get('ask')))
-        self.assertIn('put your question in ask_player', str(caught.exception))
+    def slipped(self, answer):
+        """Her flag answer slips: the turn commits, he stays, and her notes say what slipped."""
+        bridge = self.bridge()
+        start = self.runtime.source()['id']
+        packet = bridge.prepare('I head for the mill yard.', one_pass=True)
+        from runtime import kit_flags
+        flag = kit_flags.build(packet['input']['private']['acts'])[0]
+        result = bridge.complete(packet['turn_id'], {'decision': {'flags': {flag['id']: answer(flag)}},
+                                                     'performance': SAID})
+        self.assertEqual(self.runtime.source()['id'], start)
+        return ' '.join(result.get('notes') or [])
 
-    def test_a_letter_that_is_not_there_says_which_are(self):
-        from runtime.state_context import InvalidChange
-        with self.assertRaises(InvalidChange) as caught:
-            self.flagged('z')
-        self.assertIn('pick one of a,', str(caught.exception))
+    def test_unclear_without_a_question_is_a_note_and_he_stays(self):
+        notes = self.slipped(lambda flag: next(o['key'] for o in flag['options'] if o.get('ask')))
+        self.assertIn('there was no ask_player, so it counts as unanswered', notes)
+
+    def test_a_letter_that_is_not_there_is_a_note_naming_which_are(self):
+        notes = self.slipped(lambda flag: 'z')
+        self.assertIn("has no option 'z' (the options were a,", notes)
 
 if __name__ == '__main__':
     unittest.main()

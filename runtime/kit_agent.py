@@ -5729,8 +5729,10 @@ def check_decision(runtime, plan, memory, body, performance=None):
     budget trimmed memory at prepare, only the episodes the model saw can be cited.
     Returns the notes for the host (bookkeeping filled or set aside); raises only for what
     the engine acts on, naming the decision field."""
+    slips = []
     if isinstance(plan, dict):
-        kit_flags.apply(plan, kit_flags.build(body.get('acts')))  # her flag answers become her acts
+        slips = [item['slip'] for item in kit_flags.apply(plan, kit_flags.build(body.get('acts')))
+                 if item.get('slip')]  # her flag answers become her acts; a slip is a note
     if body.get('memory_turn_ids') is not None:
         seen = set(body['memory_turn_ids'])
         memory = {**memory, 'episodes': [e for e in memory['episodes'] if e['turn_id'] in seen]}
@@ -5783,6 +5785,8 @@ def check_decision(runtime, plan, memory, body, performance=None):
         # A public invention reaches the performer and the player: same leak checks as the brief.
         for item in kit_detail.public_inventions(plan['detail']):
             check_brief_public({'invention': item['fact']}, body['public_view'], body['action'], sets, phrases)
+    for slip in slips:
+        problems.notes.add(slip)
     problems.set_aside(plan)
     problems.raise_any()
     return problems.notes
@@ -7703,7 +7707,8 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
     if body.get('no_roll'):
         # She ruled without the roll the tools called: the commit checks her one beat.
         record['declared'] = {**(record.get('declared') or {}), 'no_roll': {'events': len(body['events'])}}
-    chosen = kit_flags.apply(dict(plan or {}), kit_flags.build(body.get('acts')))
+    chosen = [item for item in kit_flags.apply(dict(plan or {}), kit_flags.build(body.get('acts')))
+              if item.get('flag')]
     if chosen:
         # What she picked for each flag; a "misread" goes on the list of the tools' mistakes.
         record['flags'] = chosen
@@ -7838,7 +7843,8 @@ def engine_line_record(body, plan, performance_variant, rejected, rejections):
     if body.get('no_roll'):
         # She ruled without the roll the tools called: the commit checks her one beat.
         record['declared'] = {**(record.get('declared') or {}), 'no_roll': {'events': len(body['events'])}}
-    chosen = kit_flags.apply(dict(plan or {}), kit_flags.build(body.get('acts')))
+    chosen = [item for item in kit_flags.apply(dict(plan or {}), kit_flags.build(body.get('acts')))
+              if item.get('flag')]
     if chosen:
         # What she picked for each flag; a "misread" goes on the list of the tools' mistakes.
         record['flags'] = chosen
