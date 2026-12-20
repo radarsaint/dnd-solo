@@ -70,8 +70,8 @@ class AMoveWithMoreWordsIsFlagged(Variant):
     def test_inside_and_a_roll_in_one_turn(self):
         bridge = self.pick('He goes on into', roll=True)
         self.assertEqual(where(self.runtime), ('adv-14f9a2c7-3', 'here'))
-        answered = bridge.prepare('14', one_pass=True)
-        self.assertEqual(answered.get('stage'), 'prepared_committed')
+        from kit_tells import answer_roll
+        _, answered = answer_roll(bridge, '14')
         self.assertIn('Boot shapes under the dust.', answered.get('spoken') or '')
 
 

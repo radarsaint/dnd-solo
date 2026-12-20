@@ -164,8 +164,9 @@ class KitsRoll(Book):
     def test_a_passed_roll_reveals_its_secret_and_opens_the_way(self):
         bridge = self.bridge()
         self.call(bridge)
-        answered = bridge.prepare('18', one_pass=True)
-        self.assertEqual(answered['stage'], 'prepared_committed', answered)
+        from kit_tells import answer_roll
+        packet, answered = answer_roll(bridge, '18')  # Kit-first loop: she confirms the tools' reading
+        self.assertIn('that passes', '\n'.join(packet['first_try']))
         self.assertIn('One board gives', answered['spoken'])
         self.assertIn(TRAPDOOR, answered['spoken'])
         state = self.runtime.load()[1]
@@ -176,7 +177,8 @@ class KitsRoll(Book):
     def test_a_failed_roll_reveals_nothing(self):
         bridge = self.bridge()
         self.call(bridge)
-        answered = bridge.prepare('4', one_pass=True)
+        from kit_tells import answer_roll
+        _, answered = answer_roll(bridge, '4')
         self.assertNotIn(TRAPDOOR, answered['spoken'])
         state = self.runtime.load()[1]
         self.assertNotIn('trapdoor_to_cellar', (state.get('book') or {}).get('learned') or [])

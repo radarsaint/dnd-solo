@@ -60,7 +60,8 @@ class TheToolsReadBackHerLastTurn(unittest.TestCase):
         self.bridge.complete('t1', {'decision': {'note': 'a search', 'roll_call': roll}, 'performance': {
             'segments': [{'speaker': 'Kit', 'text': 'Roll me Investigation.'}]}})
         rolled = self.bridge.prepare('6', 't2', one_pass=True)
-        self.assertEqual(rolled.get('stage'), 'prepared_committed', rolled)
+        self.bridge.complete('t2', {'decision': {'note': 'his roll'}, 'performance': {'segments': [
+            {'speaker': 'Kit', 'text': 'You find nothing under the table.'}]}})
         line = kit_agent.last_turn_readback(self.runtime)
         self.assertIn('he rolled investigation for 6 against DC 15 and failed, so that roll is spent', line)
         self.assertNotIn('waiting on him', line)

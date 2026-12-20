@@ -62,3 +62,19 @@ def she_goes(packet):
     hers to say (go), never the engine's default. {} when the tools read no move."""
     hint = (((packet.get('input') or {}).get('private') or {}).get('acts') or {}).get('go', {}).get('hint')
     return {'go': {'exit': hint}} if hint else {}
+
+
+def answer_roll(bridge, total, plan=None, roll_answer=None):
+    """He types a number while her check waits (Kit-first loop): the tools read it on her screen
+    with her prepared line; she answers as a host would, telling that line, and the turn commits.
+    Returns (packet, committed result)."""
+    packet = bridge.prepare(total, one_pass=True)
+    assert 'spoken' not in packet, 'nothing reaches the player before Kit'
+    reading = next((line for line in packet.get('first_try') or () if line.startswith('He typed')), '')
+    prepared = re.search(r'your prepared line for it: "(.*)"\. In roll_answer', reading, re.S)
+    plan = dict(plan or {'note': 'his roll, as the tools read it'})
+    if roll_answer:
+        plan['roll_answer'] = roll_answer
+    said = [{'speaker': 'Kit', 'text': part.split(': ', 1)[1] if part.startswith(('Kit: ', 'Narrator: ')) else part}
+            for part in (prepared.group(1) if prepared else 'The roll lands.').split('\n') if part.strip()]
+    return packet, bridge.complete(packet['turn_id'], {'decision': plan, 'performance': {'segments': said}})

@@ -780,6 +780,22 @@ class Runtime:
                             {'go_declare', 'no_roll'} & set(prepared[0].get('tags') or ()),
                             'Pending Kit event changed: her ruling commits one beat in place of the read')
                     staged = {**staged, 'events': prepared, 'public_event': kit_record['public_event']}
+                ruled = (kit_record.get('declared') or {}).get('roll_answer')
+                reading = staged.get('roll_reading')
+                if ruled and reading and not asked and not fought:
+                    # She ruled the tools' reading of his number (Kit-first loop): her answer's
+                    # events replace the reading the turn was prepared with, in one of three shapes.
+                    prepared = events[:ruled['events']]
+                    kinds = [event.get('type') for event in prepared]
+                    require(ruled['answer'] == 'roll' and prepared == reading.get('as_roll') or
+                            ruled['answer'] == 'not_a_roll' and len(prepared) == 1 and kinds == ['beat'] and
+                            'not_a_roll' in (prepared[0].get('tags') or ()) or
+                            ruled['answer'] == 'mine' and set(kinds) <= {'beat', 'pending_check', 'prepared_roll'} and
+                            any(event.get('type') == 'pending_check' and event.get('check') is None
+                                for event in prepared),
+                            'Pending Kit event changed: her roll_answer commits the reading, her ruling, or '
+                            'the check still waiting')
+                    staged = {**staged, 'events': prepared, 'public_event': kit_record['public_event']}
                 require(staged['action'] == kit_record['player_input'] and
                         (asked and events == [{'type': 'beat', 'tags': ['asked'],
                                                 'evidence': kit_record['public_event']}] and kit_record['public_event'].startswith(ASKED_EVENT_PREFIX) or
