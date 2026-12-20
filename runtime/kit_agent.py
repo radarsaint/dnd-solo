@@ -1490,6 +1490,15 @@ class RoomAdjudicator:
             for area in (edges.get(key) or {}).get('areas', ()):
                 if area != state.get('area'):
                     ends[key] = [area, str((areas.get(area) or {}).get('name') or area)]
+        if state.get('rooms') and ends:
+            # A doorway into another room he knows answers to that room's own name too.
+            try:
+                routes = kit_rooms.known_routes(source, state)
+            except (InvalidChange, OSError, ValueError, KeyError):
+                routes = {}
+            for room_id, route in routes.items():
+                if len(route['hops']) == 1 and route['hops'][0]['exit'] in ends:
+                    ends[route['hops'][0]['exit']] += [room_id, route['name']]
         return ends
 
     def _go_declared(self, decl, action, revision, state):
