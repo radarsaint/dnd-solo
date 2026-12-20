@@ -8192,12 +8192,60 @@ def _either(names):
     return names[0] if len(names) == 1 else ', '.join(names[:-1]) + ' or ' + names[-1]
 
 
+def _named(key, table):
+    entry = (table or {}).get(key) if isinstance(table, dict) else None
+    name = entry.get('name') if isinstance(entry, dict) else None
+    return str(name or key).replace('_', ' ')
+
+
+def last_turn_readback(runtime):
+    """What the tools recorded from her last turn, read back in plain words (Kit-first loop, step 3:
+    the Python reads her answer and shows her its picture). She checks it against what she meant and
+    corrects it this turn if it is wrong. None before her first turn."""
+    turn_id = runtime.latest_kit_turn_id()
+    if not turn_id:
+        return None
+    rows = runtime.db.execute('SELECT body FROM ledger WHERE turn_id = ? ORDER BY seq', (turn_id,)).fetchall()
+    events = [json.loads(row[0]) for row in rows]
+    source = runtime.source() or {}
+    state = runtime.load()[1]
+    here = _named(state.get('area'), source.get('areas'))
+    told = []
+    if any(e.get('type') == 'move' for e in events):
+        told.append(f'he is now in {here}')
+    for e in events:
+        kind = e.get('type')
+        if kind == 'pending_check' and isinstance(e.get('check'), dict):
+            skill = str(e['check'].get('skill') or e['check'].get('ability') or 'a').replace('_', ' ')
+            told.append(f'a {skill} roll is waiting on him')
+        elif kind == 'secret_revealed':
+            from . import kit_secrets
+            record = kit_secrets.table(source).get(e.get('secret')) or {}
+            about = record.get('about') if isinstance(record, dict) else None
+            told.append(f'he now knows {about or str(e.get("secret") or "a secret").replace("_", " ")}')
+        elif kind == 'reveal_fact':
+            told.append('a hidden detail here is now known to him')
+        elif kind == 'agenda_turn' and (e.get('acted') or e.get('ticks')):
+            moved = [_named(a, source.get('actors')) for a in e.get('acted') or ()]
+            ticked = [str(k).replace('_', ' ') for k in (e.get('ticks') or {})]
+            told.append('the world moved on (' + ', '.join(
+                ([', '.join(moved) + ' acted'] if moved else []) + ([', '.join(ticked) + ' advanced'] if ticked else []))
+                + ')')
+        elif kind == 'module_ending':
+            told.append('the adventure ended')
+    if not told:
+        told.append(f'nothing in the world changed; he is still in {here}')
+    return ('Last turn, your tools recorded: ' + '; '.join(dict.fromkeys(told)) + '. If that is not what you '
+            'meant, correct it this turn (go, reveals, roll_call or your own words) and the tools follow you.')
+
+
 def first_try_lines(runtime, body, planning_input):
     """A few lines at the top of every packet: what is true about this turn that the host needs
     first (who may speak, what is due, what the player asked for). Only turn facts; the rules are
     said once in the session instructions."""
     speakers = turn_speakers(runtime, body)
-    lines = ['You can speak this turn as ' + _either(speakers['speakers'])
+    readback = last_turn_readback(runtime) if not body.get('opening') else None
+    lines = ([readback] if readback else []) + ['You can speak this turn as ' + _either(speakers['speakers'])
              + (f"; {_either([h['speaker'] for h in speakers['heard']])} can be heard but is not here"
                 if speakers.get('heard') else '') + '.']
     if body.get('story_due'):
