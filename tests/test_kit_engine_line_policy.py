@@ -33,7 +33,7 @@ from test_kit_agent import MIRROR, RecordingModel
 from test_kit_combat_checkpoints import CAMP, NIK, without_shield
 from test_kit_hardening import NIK_GREETING, NIK_REPLY, BridgeCase
 from test_kit_open_ask import HIT
-from kit_policy import RULES_MISS, UNHELD_ADVANTAGE, assert_advised
+from kit_policy import RULES_MISS, MALFORMED_ROLL_CALL, assert_advised
 
 BROKEN = {'segments': [{'speaker': 'Nobody', 'text': 'Words.'}]}  # a shape miss: style
 LEAKY = {'segments': [{'speaker': 'Narrator', 'text': 'The doppelganger smiles.'},
@@ -297,8 +297,8 @@ class ReviewAt79196b5(unittest.TestCase):
         bridge = KitChatBridge(runtime, adjudicator)
         prepared = bridge.prepare(opening=True, one_pass=True, turn_id='open')
         plan = RecordingModel().plan(prepared['input']['private'])
-        with self.assertRaises(PerformanceRejected) as caught:  # advantage from an item not held
-            bridge.complete('open', {'decision': {**plan, 'roll_call': dict(UNHELD_ADVANTAGE)},
+        with self.assertRaises(PerformanceRejected) as caught:  # a roll call no die can be rolled for
+            bridge.complete('open', {'decision': {**plan, 'roll_call': dict(MALFORMED_ROLL_CALL)},
                                      'performance': CAMP_FLAT})
         self.assertFalse(caught.exception.guidance['engine_line_next'])
         self.assertIn('Fix: change decision.roll_call', str(caught.exception))

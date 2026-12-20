@@ -5,6 +5,7 @@ line, not an engine report (a purchased-book playtest: calming a
 frightened creature with Animal Handling came back as "The animal handling check doesn't turn
 anything up."). Her lines face the same secrecy as her narration when she writes them.
 Watchroom fixture, dice pinned."""
+import json
 import unittest
 
 from runtime.state_context import InvalidChange
@@ -90,12 +91,30 @@ class KitTellsTheRoll(Stalls):
             self.call({'pass': PASS, 'fail': ''})
         self.assertIsNone(self.runtime.load()[1].get('pending_check'))
 
-    def test_an_outcome_line_faces_the_secrecy_checks(self):
-        # An engine label in a line spoken later is refused now, as in her narration.
+    def test_an_outcome_line_is_her_note_and_her_telling_faces_the_checks(self):
+        # Kit-first loop: her prepared lines are notes the tools show her with his number; they
+        # never reach the player, so the call stands. What she says on the roll faces the checks.
+        self.call({'pass': PASS, 'fail': 'Table talk to Kit: nothing.'})
+        self.assertTrue(self.runtime.load()[1].get('pending_check'))
+        packet = self.bridge.prepare('4', one_pass=True)
         with self.assertRaises(InvalidChange):
-            self.call({'pass': PASS, 'fail': 'Table talk to Kit: nothing.'})
-        self.assertIsNone(self.runtime.load()[1].get('pending_check'))
+            self.bridge.complete(packet['turn_id'], {'decision': {'roll_answer': 'roll'}, 'performance': {
+                'segments': [{'speaker': 'Kit', 'text': 'Table talk to Kit: nothing.'}]}})
 
+
+    def test_a_cause_the_tools_read_as_not_in_force_is_a_note_and_her_call_stands(self):
+        # Book A bench, 2026-12-20: Kit gave Stealth disadvantage for worn chain mail; the sheet
+        # listed it only as gear, so the tools refused the call ("not held or equipped"). Whether
+        # a cause is in force is the tools' reading; her ruling stands with the note.
+        packet = self.bridge.prepare('Can I make a check?', 'call', one_pass=True)
+        roll_call = {'skill': 'stealth', 'mode': 'disadvantage', 'target': 'none', 'dc': 12,
+                     'cause': {'kind': 'item', 'ref': 'chain mail', 'roots': []}}
+        plan = self.plan_for(packet, move='ruling', table_presence='brief', roll_call=roll_call)
+        plan['public_brief'].update(reply_to='Can I make a check', scope='call')
+        done = self.bridge.complete('call', {'decision': plan, 'performance': {'segments': [
+            {'speaker': 'Kit', 'text': 'Stealth, at disadvantage in that mail.', 'reacts_to': 'Can I make a check'}]}})
+        self.assertIn('not held or equipped', json.dumps(done))
+        self.assertEqual(self.runtime.load()[1]['pending_check']['skill'], 'stealth')  # the call stands
 
 if __name__ == '__main__':
     unittest.main()

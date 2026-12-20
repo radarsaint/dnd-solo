@@ -4610,7 +4610,8 @@ DOOR_FIELDS = frozenset({
     'decision.world_response', 'decision.with_party',
     'decision.risk_confirm',                                               # his agency: a risk is his to take
 })
-KEPT_WHEN_NOTED = frozenset({'decision.ask_player'})  # her question to him: its length and form are hers
+KEPT_WHEN_NOTED = frozenset({'decision.ask_player',  # her question to him: its length and form are hers
+                             'decision.roll_call.cause'})  # whether her cause is in force: the tools' reading
 
 
 class DecisionProblems:
@@ -4791,7 +4792,14 @@ def check_plan(plan, episodes, public_event, action_kind=None, candidates=None, 
             kit_agenda.check_roll_call(plan['roll_call'], roll_source or {},
                                        kit_agenda.with_pc_state(roll_state or {}, plan.get('pc_state'),
                                                                 fight=plan.get('turn_mode') == 'combat'),
-                                       action=player_action or '')
+                                       action=player_action or '', judge_cause=False)
+    with part('decision.roll_call.cause'):
+        if plan.get('roll_call'):
+            roll_source, roll_state = roll_scope or (source, state)
+            kit_agenda.check_roll_cause(plan['roll_call'], roll_source or {},
+                                        kit_agenda.with_pc_state(roll_state or {}, plan.get('pc_state'),
+                                                                 fight=plan.get('turn_mode') == 'combat'),
+                                        action=player_action or '')
     # The engine's event is the observed event; a host's copy of it is overhead, never a rejection.
     plan['observed_event'] = public_event
     with advise():
@@ -7757,16 +7765,10 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
     kinded(check_threshold_contents, ' '.join(seg.get('text') or '' for seg in speech.get('segments') or ()),
            body.get('threshold_hidden'))
     kinded(check_sealed, spoken, body.get('sealed'))
-    told = (plan.get('roll_call') or {}).get('outcomes')
-    if isinstance(told, dict):
-        # Kit's result lines are spoken later, on the roll: they face the same secrecy now.
-        for line in told.values():
-            later = {'segments': [{'speaker': 'Kit', 'text': str(line)}]}
-            check_secrecy_and_agency_first(body, later, guard_context(source, body))
-            kinded(check_hidden_actors, f'Kit: {line}', body.get('hidden_actors'))
-            kinded(check_hidden_facts, f'Kit: {line}', body.get('hidden_facts'))
-            kinded(check_sealed, f'Kit: {line}', body.get('sealed'))
-            kinded(check_no_internal_labels, f'Kit: {line}')
+    # Her roll_call outcomes are her own notes for the roll (Kit-first loop): the tools show them
+    # back to her with his number and never say them, so they face no guard here. What she tells
+    # on the roll faces the guards then, with what a passed roll found hers to say (Book A bench:
+    # a pass line naming the find was refused as hidden when she called the roll).
     # Advice: pacing, carriers and handoffs never cost the turn.
     advise(kit_agenda.check_carriers_spoken, spoken, plan)
     advise(check_held_delivered, body.get('held_description'), spoken)

@@ -14,7 +14,7 @@ Watchroom fixture only (synthetic). Dice pinned; no model."""
 import copy
 
 from runtime import kit_agent
-from kit_policy import UNHELD_ADVANTAGE, assert_advised
+from kit_policy import MALFORMED_ROLL_CALL, assert_advised
 from test_kit_opening_friction import OpeningFriction
 from test_kit_watchroom_stalls import landing
 
@@ -72,7 +72,7 @@ class BookkeepingComesBackAsNotes(OpeningFriction):
 class EveryProblemAtOnce(OpeningFriction):
     def broken(self, plan):
         bad = copy.deepcopy(plan)
-        bad['roll_call'] = dict(UNHELD_ADVANTAGE)
+        bad['roll_call'] = dict(MALFORMED_ROLL_CALL)
         bad['pc_state'] = {'held': 'staff', 'equipped': [], 'active': [], 'why': 'He said he holds it up.'}
         bad['public_brief']['kit_focus'] = 'Make the scene feel tense and interesting.'  # advice only
         return bad
@@ -81,7 +81,7 @@ class EveryProblemAtOnce(OpeningFriction):
         turn, plan = self.opening()
         message = self.reject(turn, self.broken(plan))
         self.assertIn('2 problems', message)
-        self.assertIn('brass spyglass is not held', message)
+        self.assertIn('roll_call needs skill, mode', message)
         self.assertIn('pc_state held lists', message)
         self.assertIn('Fix: change decision.pc_state and decision.roll_call as the reason says', message)
         self.assertNotIn('kit_focus', message)  # bookkeeping is never part of a rejection
@@ -99,10 +99,10 @@ class EveryProblemAtOnce(OpeningFriction):
 
     def test_one_problem_reads_as_before(self):
         turn, plan = self.opening()
-        plan['roll_call'] = dict(UNHELD_ADVANTAGE)
+        plan['roll_call'] = dict(MALFORMED_ROLL_CALL)
         message = self.reject(turn, plan)
         self.assertNotIn('problems', message)
-        self.assertIn('brass spyglass is not held', message)
+        self.assertIn('roll_call needs skill, mode', message)
         self.assertIn('Fix: change decision.roll_call', message)
 
 

@@ -16,7 +16,7 @@ from pathlib import Path
 from runtime import kit_agent
 from runtime.kit_agent import KitChatBridge, RoomAdjudicator, start_session
 from runtime.state_context import InvalidChange, Runtime
-from kit_policy import UNHELD_ADVANTAGE
+from kit_policy import MALFORMED_ROLL_CALL
 
 ROOT = Path(__file__).resolve().parents[1]
 ROOMS = ROOT / 'tests' / 'fixtures' / 'rooms'
@@ -102,7 +102,7 @@ class HardChecksStay(unittest.TestCase):
     def test_a_decision_refusal_names_its_field_not_the_narration(self):
         room = Room(self, 'carcass.json')
         with self.assertRaises(InvalidChange) as caught:
-            room.complete({'decision': {'roll_call': dict(UNHELD_ADVANTAGE)}, 'performance': NARRATION})
+            room.complete({'decision': {'roll_call': dict(MALFORMED_ROLL_CALL)}, 'performance': NARRATION})
         message = str(caught.exception)
         self.assertIn('Fix: change decision.roll_call', message)
         self.assertNotIn('rewrite only performance.segments', message)

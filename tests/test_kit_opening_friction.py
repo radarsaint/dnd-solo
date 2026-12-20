@@ -17,7 +17,7 @@ import copy
 
 from runtime import kit_agent
 from runtime.state_context import InvalidChange
-from kit_policy import RULES_MISS, UNHELD_ADVANTAGE, assert_advised
+from kit_policy import RULES_MISS, MALFORMED_ROLL_CALL, assert_advised
 from test_kit_watchroom_stalls import NARRATION, Stalls, landing
 from test_kit_room_review import WATCH
 
@@ -108,7 +108,7 @@ class ACorrectedDecisionCanCommit(OpeningFriction):
 
     def test_abandoning_the_opening_says_to_prepare_the_opening_again(self):
         turn, plan = self.opening()
-        plan['roll_call'] = dict(UNHELD_ADVANTAGE)
+        plan['roll_call'] = dict(MALFORMED_ROLL_CALL)
         for _ in range(kit_agent.ABANDON_SUGGEST_AFTER):
             message = self.reject(turn, copy.deepcopy(plan))
         self.assertIn('Fix: change decision.roll_call', message)

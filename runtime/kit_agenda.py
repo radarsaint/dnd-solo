@@ -379,7 +379,7 @@ def _repair_roll_call(call):
     return out
 
 
-def check_roll_call(call, source, state, action=''):
+def check_roll_call(call, source, state, action='', judge_cause=True):
     """Advantage or disadvantage cites a condition that is true in state right now; the
     target, when given, is someone present or something here. A normal call missing only its
     cause or target is repaired. Anything else is refused with a copyable form."""
@@ -390,7 +390,7 @@ def check_roll_call(call, source, state, action=''):
                 del call[key]
         call.update(repaired)
     try:
-        _check_roll_call(call, source, state, action)
+        _check_roll_call(call, source, state, action, judge_cause)
     except InvalidChange as exc:
         text = str(exc)
         if 'Copy this form' not in text:
@@ -398,7 +398,15 @@ def check_roll_call(call, source, state, action=''):
         raise InvalidChange(text) from None
 
 
-def _check_roll_call(call, source, state, action=''):
+def check_roll_cause(call, source, state, action=''):
+    """Whether the cause her advantage or disadvantage cites is in force now, by the tools'
+    reading of the sheet (Kit-first loop): a warning she weighs, never a refusal of her call.
+    A worn coat of chain mail read as "not held" because the sheet lists it only as gear."""
+    if isinstance(call, dict) and call.get('mode') != 'normal' and isinstance(call.get('cause'), dict):
+        _cause_in_force(call, source, state, action)
+
+
+def _check_roll_call(call, source, state, action='', judge_cause=True):
     from . import pc_sheet
     require(isinstance(call, dict) and set(call) - {'target', 'dc', 'outcomes', 'secret'} == {'skill', 'mode', 'cause'} and
             ('dc' not in call or (type(call['dc']) is int and 1 <= call['dc'] <= 30)) and
@@ -416,6 +424,13 @@ def _check_roll_call(call, source, state, action=''):
     cause = call['cause']
     require(isinstance(cause, dict) and cause.get('kind') in CAUSE_KINDS and isinstance(cause.get('ref'), str),
             f'{call["mode"].title()} needs a cause: kind ({", ".join(CAUSE_KINDS)}) and ref')
+    if judge_cause:
+        _cause_in_force(call, source, state, action)
+
+
+def _cause_in_force(call, source, state, action):
+    from . import pc_sheet
+    cause = call['cause']
     sheet = state.get('player_sheet') or {}
     kind, ref = cause['kind'], cause['ref']
     if kind == 'item':
