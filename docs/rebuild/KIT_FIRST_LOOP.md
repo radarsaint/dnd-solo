@@ -57,5 +57,19 @@ with how sure it is). The form is the contract. Whatever fills it, her screen re
    declare, the Python's best reading is shown on her next screen with its certainty.
 4. The reading form, filled by the host model.
 
+Where it stands (branch refactor/kit-first, PR #314):
+
+- Step 1 done (ba0ab0b).
+- Step 2 done (3efe624). `DOOR_FIELDS` in runtime/kit_agent.py names the decision fields whose
+  checks guard a door; any other field is set aside with a note and her turn commits.
+- Step 3, first part (54599d1, df8b341). The first line of her screen reads back what the tools
+  recorded since her last turn: where he is, what he now knows, a roll the tools resolved (with
+  its total and result), a roll still waiting, and whether the world moved. The part still to
+  build is the reading of what she narrated but did not declare.
+- Her retry stands whole (df8b341). Nothing from a refused send is kept against her, and a field
+  she drops is dropped. Before this, a reveal she withdrew was carried into every retry until
+  the turn hung.
+- Places by name (9771d1f). go "to" may name the place one step away as she says it.
+
 Each step is measured on kitbench with the Book A keys against the numbers before it: turns sent
 back, tool readings she corrected, and whether games finish.
