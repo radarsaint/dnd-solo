@@ -5602,6 +5602,10 @@ def turn_events(runtime, body, plan, turn_id, record=None):
             'called_turn': pending['check'].get('called_turn'),
             **({'secret': secret} if secret else {}),
             'bands': bands}, 'evidence': 'The outcome of this %s check is prepared for the roll.' % name})
+    for fact in (record or {}).get('found_by_roll') or ():
+        # Her words told what his passed roll found (facts_found_by_roll): it is found now.
+        events.append({'type': 'reveal_fact', 'fact': fact,
+                       'evidence': 'Kit told it as found on his passed roll.'})
     if plan.get('claims'):
         events += kit_claims.said_events(plan['claims'], turn_id, body.get('claims_here'),
                                          runtime.load()[1], runtime.source())
@@ -7692,6 +7696,33 @@ class UntoldResults(InvalidChange):
         super().__init__(text)
 
 
+def facts_found_by_roll(body, spoken, source):
+    """The hidden facts of this place her words tell on a turn his roll passed (or she ruled his
+    roll herself): a passed d20 earns what she says it finds, and the tools record it as found
+    (the text is the game). Hidden creatures, sealed things and other rooms stay guarded.
+    {'facts': [fact ids], 'runs': {runs she told}, 'texts': [fact texts]}."""
+    out = {'facts': [], 'runs': set(), 'texts': []}
+    events = body.get('events') or ()
+    passed = body.get('roll_answer') == 'mine' or any(
+        event.get('type') == 'pending_check' and event.get('check') is None and
+        (event.get('rolled') or {}).get('result') == 'pass' for event in events)
+    runs = set(body.get('hidden_facts') or ())
+    if not passed or not runs or not source:
+        return out
+    text = ' '.join(_word_list(spoken))
+    for key, fact in (source.get('facts') or {}).items():
+        if not isinstance(fact, dict) or fact.get('visible'):
+            continue
+        words = _word_list(fact.get('text'))
+        told = {' '.join(words[i:i + 3]) for i in range(len(words) - 2)} & runs
+        told = {run for run in told if run in text}
+        if told:
+            out['facts'].append(key)
+            out['runs'] |= told
+            out['texts'].append(str(fact.get('text') or '')[:120])
+    return out
+
+
 def checked_record(body, plan, speech, performance_variant, source=None, degraded=False, untold_ok=False):
     """Validate a performance. Every variant faces the same checks; the record names
     which performer instructions ran so play reviews can tell the variants apart. A
@@ -7717,7 +7748,12 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
             if str(exc) not in notes:
                 notes.append(str(exc))
     kinded(check_hidden_actors, spoken, body.get('hidden_actors'))
-    kinded(check_hidden_facts, spoken, body.get('hidden_facts'), body.get('hidden_fact_secrets'))
+    found = facts_found_by_roll(body, spoken, source)
+    unfound = [run for run in body.get('hidden_facts') or () if run not in found['runs']]
+    kinded(check_hidden_facts, spoken, unfound, body.get('hidden_fact_secrets'))
+    if found['facts']:
+        notes.append('Your words tell what his passed roll found (%s): your tools record it as found.'
+                     % '; '.join(found['texts']))
     kinded(check_threshold_contents, ' '.join(seg.get('text') or '' for seg in speech.get('segments') or ()),
            body.get('threshold_hidden'))
     kinded(check_sealed, spoken, body.get('sealed'))
@@ -7785,6 +7821,8 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
                             bool(body.get('combat_acts')) or bool(body.get('go')))
     record = {'player_input': body['action'], 'public_event': public_event,
               'trace': plan, 'spoken': spoken, 'performance_variant': performance_variant}
+    if found['facts']:
+        record['found_by_roll'] = found['facts']  # turn_events records each as found
     asides = [{'text': segment['text'], 'reacts_to': segment.get('reacts_to') or 'none'}
               for segment in speech['segments'] if segment['speaker'] == 'Kit']
     if asides:
@@ -7884,6 +7922,10 @@ def said_less(body, plan, speech, performance_variant, source, rejected, rejecti
     if not failure_kinds(rejected) & SLIP_KINDS or not isinstance(speech, dict):
         return None
     guards = guard_context(source, body)
+    # What his passed roll found is hers to tell (facts_found_by_roll): never cut as a slip.
+    found = facts_found_by_roll(body, ' '.join(str(seg.get('text') or '') for seg in speech.get('segments') or ()),
+                                source)['runs']
+    body = {**body, 'hidden_facts': [run for run in body.get('hidden_facts') or () if run not in found]}
     kept, dropped = [], 0
     for segment in speech.get('segments') or ():
         text, speaker = segment.get('text'), segment.get('speaker')
