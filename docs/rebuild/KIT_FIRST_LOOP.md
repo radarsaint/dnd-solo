@@ -69,7 +69,11 @@ Where it stands (branch refactor/kit-first, PR #314):
 - Her retry stands whole (df8b341). Nothing from a refused send is kept against her, and a field
   she drops is dropped. Before this, a reveal she withdrew was carried into every retry until
   the turn hung.
-- Places by name (9771d1f). go "to" may name the place one step away as she says it.
+- Places by name (9771d1f, 571b6eb). go "to" may name a place he knows, one step away or more.
+- Where he is this turn is where her go puts him (7f500f8): her roll is judged there.
+- A number he types is a reading (d65913d). The tools show her what they make of it (his roll for
+  the check she called, sure or not sure, pass or fail, her prepared line), and her roll_answer
+  rules it: roll, mine, or not_a_roll. Before this, the Python answered a waiting roll on its own.
 
 Each step is measured on kitbench with the Book A keys against the numbers before it: turns sent
 back, tool readings she corrected, and whether games finish.
