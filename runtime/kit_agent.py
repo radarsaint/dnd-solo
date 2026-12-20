@@ -5746,10 +5746,15 @@ def check_decision(runtime, plan, memory, body, performance=None):
         seen = set(body['memory_turn_ids'])
         memory = {**memory, 'episodes': [e for e in memory['episodes'] if e['turn_id'] in seen]}
     source = runtime.source()
+    # Where he is this turn is where she says (her go), not where the tools read his words: her
+    # roll is judged there (Book A bench, 2026-12-19: "I go back to the bin inside the mill" read
+    # as a move; she sent go none, and her roll for the chute door was judged in another room and
+    # its secret dropped, so a pass of 16 found nothing).
+    placed = _where_she_says(body, plan)
     # The people in the scene are the ones there once the event lands: walking in, the PC
     # meets them this turn (watchroom playtest).
-    scene = after_event(runtime, body)
-    arrival = arrival_preview(runtime, runtime.load()[0], body.get('events') or [])  # another room file ahead
+    scene = after_event(runtime, placed)
+    arrival = arrival_preview(runtime, runtime.load()[0], placed.get('events') or [])  # another room file ahead
     problems = DecisionProblems()
     part = problems.part
     with part('decision.world_response'):
@@ -6833,6 +6838,24 @@ def arrival_leak_guards(arrival):
     if not arrival:
         return None
     return {'leak_sets': kit_guards.leak_sets(arrival[0]), 'leak_phrases': kit_guards.leak_phrases(arrival[0])}
+
+
+def _where_she_says(body, plan):
+    """The turn's events placed where her go puts him, for judging where things happen this turn:
+    go none keeps him here; go by an exit is that exit's move in place of the tools' read. Left
+    out, the tools' read stands (she corrects it from her screen)."""
+    go = (plan or {}).get('go') if isinstance(plan, dict) else None
+    if not isinstance(go, dict):
+        return body
+    key = str(go.get('exit') or '').strip()
+    if key.casefold() == kit_acts.NONE:
+        return _stays_if_she_says(body, plan)
+    if key not in (((body.get('acts') or {}).get('go') or {}).get('exits') or {}):
+        return body  # not a way offered here: the go check says so
+    events = [e for e in body.get('events') or () if e.get('type') != 'move']
+    move = {'type': 'move', 'exit': key, **({'into': True} if go.get('into') is True else {}),
+            'evidence': 'Where Kit says he goes this turn.'}
+    return {**body, 'events': events + [move]}
 
 
 def _stays_if_she_says(body, plan):
