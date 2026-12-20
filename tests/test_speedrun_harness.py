@@ -484,5 +484,37 @@ class EndingsAreTheRuntimes(unittest.TestCase):
         self.assertEqual(report['failures_by_kind'], {'missing_status': 1})
 
 
+class TheRuntimeSaysWhetherARollWaits(unittest.TestCase):
+    """Book A bench, 2026-12-19: "check under the stool" was read as a roll call and the player was
+    made to roll twice. A runtime turn's roll is the save's pending_check, not a word in her lines."""
+
+    def save(self, state):
+        import sqlite3
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        db = Path(temp.name) / 'kit.sqlite'
+        con = sqlite3.connect(db)
+        con.execute('CREATE TABLE snapshots (revision INTEGER, body TEXT)')
+        con.execute('INSERT INTO snapshots VALUES (1, ?)', (json.dumps(state),))
+        con.commit()
+        con.close()
+        return db
+
+    def test_a_called_check_waits(self):
+        check = {'skill': 'investigation', 'ability': 'int', 'target': 10, 'called_turn': 't'}
+        self.assertEqual(speedrun.waiting_check(self.save({'pending_check': check}))['skill'], 'investigation')
+
+    def test_no_check_means_no_roll_whatever_the_words(self):
+        self.assertEqual(speedrun.waiting_check(self.save({'area': 'x'})), {})
+        self.assertIsNotNone(speedrun.roll_call('Kit: You check under the stool.'))  # the words alone would
+
+    def test_a_held_description_is_no_roll(self):
+        held = {'skill': 'perception', 'ability': 'wis', 'target': 0, 'called_turn': 't', 'held': {'area': 'a'}}
+        self.assertEqual(speedrun.waiting_check(self.save({'pending_check': held})), {})
+
+    def test_an_unreadable_save_falls_back(self):
+        self.assertIsNone(speedrun.waiting_check(Path(tempfile.gettempdir()) / 'no-such-kit.sqlite'))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -98,12 +98,12 @@ class ACorrectedDecisionCanCommit(OpeningFriction):
         result = self.bridge.complete(turn, {'decision': bad, 'performance': landing()})
         assert_advised(self, 'kit_focus is too generic', result)  # checked again: a note this time
 
-    def test_what_the_engine_acts_on_stays_fixed(self):
+    def test_her_retry_stands_and_a_garbled_field_is_a_note(self):
         turn, plan = self.opening()
         self.reject(turn, plan, RULES_MISS)
         result = self.bridge.complete(turn, {'decision': {**plan, 'claims': [{'about': 'x'}]},
                                              'performance': landing()})
-        assert_advised(self, 'Kept as first accepted this turn \\(claims\\).*public_brief', result)
+        assert_advised(self, 'claims .*your turn counts', result)
         self.assertNotIn('claims', self.runtime.committed_kit_turn(turn)['trace'])
 
     def test_abandoning_the_opening_says_to_prepare_the_opening_again(self):
@@ -181,12 +181,12 @@ class TheSameDecisionWithANewPerformanceCommits(OpeningFriction):
         self.assertIn('stripe across the landing', self.bridge.finish(turn, landing())['spoken'])
         self.assertEqual(self.runtime.committed_kit_turn(turn)['trace'], fixed)
 
-    def test_a_resend_that_changes_the_decision_keeps_what_the_engine_acts_on(self):
+    def test_a_resend_that_changes_the_decision_commits_hers(self):
         turn, plan = self.opening()
         self.reject(turn, plan, QUIET_KIT)
         result = self.bridge.complete(turn, {'decision': {**plan, 'claims': [{'about': 'x'}]},
                                              'performance': landing()})
-        assert_advised(self, 'Kept as first accepted', result)
+        assert_advised(self, 'claims .*your turn counts', result)
         self.setUp()  # a fresh room: the staged path refuses a changed decision as before
         packet = self.bridge.prepare(opening=True)
         staged = self.plan_for({'input': {'private': packet['input']}})

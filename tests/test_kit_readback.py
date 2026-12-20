@@ -49,5 +49,21 @@ class TheToolsReadBackHerLastTurn(unittest.TestCase):
             'segments': [{'speaker': 'Kit', 'text': 'Roll me Investigation.'}]}})
         self.assertIn('investigation roll is waiting on him', kit_agent.last_turn_readback(self.runtime))
 
+    def test_a_roll_the_tools_resolved_after_her_turn_is_read_back_as_spent(self):
+        # Book A bench: her prepared outcome for a failed search was used, and nothing told her the
+        # roll was spent; a stray later number read to her as the roll she was owed.
+        self.bridge.prepare('I search the card table.', 't1', one_pass=True)
+        roll = {'skill': 'investigation', 'mode': 'normal', 'dc': 15,
+                'cause': {'kind': 'item', 'ref': 'none', 'roots': []},
+                'outcomes': {'pass': 'Kit: Under the table you find a scratch in the wood.',
+                             'fail': 'Kit: You find nothing under the table.'}}
+        self.bridge.complete('t1', {'decision': {'note': 'a search', 'roll_call': roll}, 'performance': {
+            'segments': [{'speaker': 'Kit', 'text': 'Roll me Investigation.'}]}})
+        rolled = self.bridge.prepare('6', 't2', one_pass=True)
+        self.assertEqual(rolled.get('stage'), 'prepared_committed', rolled)
+        line = kit_agent.last_turn_readback(self.runtime)
+        self.assertIn('he rolled investigation for 6 against DC 15 and failed, so that roll is spent', line)
+        self.assertNotIn('waiting on him', line)
+
 if __name__ == '__main__':
     unittest.main()

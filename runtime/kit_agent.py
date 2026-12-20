@@ -3033,7 +3033,7 @@ class RoomAdjudicator:
         total = int(bare.group(1)) if bare else stated[0].total
         roll_text = (f'{skill.replace("_", " ")} {text[stated[0].start:].strip()}'
                      if not bare and stated[0].label == skill else f'{skill.replace("_", " ")} {total}')
-        clear = {'type': 'pending_check', 'check': None,
+        clear = {'type': 'pending_check', 'check': None, 'rolled': {'skill': skill, 'total': total},
                  'evidence': f'The {skill} check called on turn {pending["called_turn"]} is rolled.'}
         target, area = pending['target'], state.get('area')
         if pending.get('check_trigger'):
@@ -4001,30 +4001,23 @@ def _same_value(saved, plan, key):
 
 
 def same_decision(saved, plan):
-    """``plan`` resends the decision already fixed for the turn: every key the resend sends
-    matches the saved one. A key left out carries over (the engine filled it the first time)."""
+    """``plan`` resends the decision already fixed for the turn: every key on either side matches,
+    a left-out key only where the other side holds a left-out value. A key she drops is dropped
+    (Kit-first loop: a reveal she took back was carried over from her first send)."""
     if not isinstance(saved, dict) or not isinstance(plan, dict):
         return False
-    return all(_same_value(saved, plan, key) for key in plan)
+    return all(_same_value(saved, plan, key) for key in set(saved) | set(plan))
 
 
 SAME_DECISION_ACCEPTED = ('The same decision with only a new performance is accepted and commits.')
 
 
 def corrected_decision(saved, plan, notes=False):
-    """``plan`` with every engine-facing key taken from ``saved``: what the engine acts on (acts,
-    rolls, claims, agenda, state) stays as first accepted. A different value for one is kept as
-    first sent, with a note; it never rejects the retry. With ``notes``, returns (plan, notes)."""
-    if not isinstance(plan, dict):
-        return (plan, []) if notes else plan
-    changed = sorted(key for key in set(saved) | set(plan)
-                     if key not in REPLACEABLE_PLAN_KEYS and key in plan and not _same_value(saved, plan, key))
-    kept = (['Kept as first accepted this turn (' + ', '.join(changed) + '); only ' +
-             ', '.join(REPLACEABLE_PLAN_KEYS) + ' may change on a retry.'] if changed else [])
-    merged = {**{key: value for key, value in saved.items() if key not in REPLACEABLE_PLAN_KEYS},
-              **{key: value for key, value in plan.items()
-                 if key in REPLACEABLE_PLAN_KEYS or (key in saved and key not in changed)}}
-    return (merged, kept) if notes else merged
+    """Her retry's decision. Kit-first loop (docs/rebuild/KIT_FIRST_LOOP.md): her latest word
+    stands whole and faces every check again; nothing from a refused send is kept against her
+    (Book A bench, 2026-12-19: a reveal she withdrew was carried over from her first send and
+    refused five times). With ``notes``, returns (plan, [])."""
+    return (plan, []) if notes else plan
 
 
 OPENING_REPREPARE = (
@@ -8205,7 +8198,10 @@ def last_turn_readback(runtime):
     turn_id = runtime.latest_kit_turn_id()
     if not turn_id:
         return None
-    rows = runtime.db.execute('SELECT body FROM ledger WHERE turn_id = ? ORDER BY seq', (turn_id,)).fetchall()
+    # Her turn and everything the tools committed after it (a roll they resolved from her prepared
+    # outcomes is its own turn: Book A bench, a failed search read as still waiting).
+    rows = runtime.db.execute('SELECT body FROM ledger WHERE seq >= (SELECT MIN(seq) FROM ledger WHERE turn_id = ?) '
+                              'ORDER BY seq', (turn_id,)).fetchall()
     events = [json.loads(row[0]) for row in rows]
     source = runtime.source() or {}
     state = runtime.load()[1]
@@ -8217,7 +8213,15 @@ def last_turn_readback(runtime):
         kind = e.get('type')
         if kind == 'pending_check' and isinstance(e.get('check'), dict):
             skill = str(e['check'].get('skill') or e['check'].get('ability') or 'a').replace('_', ' ')
-            told.append(f'a {skill} roll is waiting on him')
+            told.append(f'you called for {skill}')
+        elif kind == 'pending_check' and isinstance(e.get('rolled'), dict):
+            rolled = e['rolled']
+            skill = str(rolled.get('skill') or 'the').replace('_', ' ')
+            told.append(f'he rolled {skill} for {rolled.get("total")}'
+                        + (f' against DC {rolled["dc"]}' if rolled.get('dc') is not None else '')
+                        + (' and passed' if rolled.get('result') == 'pass' else
+                           ' and failed' if rolled.get('result') == 'fail' else '')
+                        + ', so that roll is spent')
         elif kind == 'secret_revealed':
             from . import kit_secrets
             record = kit_secrets.table(source).get(e.get('secret')) or {}
@@ -8233,6 +8237,8 @@ def last_turn_readback(runtime):
                 + ')')
         elif kind == 'module_ending':
             told.append('the adventure ended')
+    if (state.get('pending_check') or {}).get('skill') and not (state['pending_check'].get('held')):
+        told.append(f'a {str(state["pending_check"]["skill"]).replace("_", " ")} roll is waiting on him')
     if not told:
         told.append(f'nothing in the world changed; he is still in {here}')
     return ('Last turn, your tools recorded: ' + '; '.join(dict.fromkeys(told)) + '. If that is not what you '
@@ -8775,6 +8781,7 @@ class KitChatBridge:
             {'type': 'beat', 'tags': ['prepared_roll', result],
              'evidence': f'Prepared {band} for {skill} {total}. {text[:200]}'},
             {'type': 'pending_check', 'check': None,
+             'rolled': {'skill': skill, 'total': total, 'dc': dc, 'result': result},
              'evidence': f'The {skill} check called on turn {pending.get("called_turn")} is rolled.'},
             {'type': 'prepared_roll', 'clear': True, 'evidence': 'The prepared outcome was used.'},
         ]
@@ -9970,10 +9977,9 @@ class KitChatBridge:
         if revision != pending['revision']:
             raise StaleTurn(f"Expected revision {pending['revision']}; current is {revision}")
         self._check_degraded_allowed(turn_id, degraded)
-        # A failed attempt does not lock the presentation: a corrected decision faces every check
-        # again and replaces it (opening friction: complete refused the fix, only a restart
-        # recovered). What the engine acts on (declared acts, rolls, claims, agenda, state) stays
-        # fixed; left out, it carries over from the saved decision.
+        # A failed attempt locks nothing: her corrected decision stands whole and faces every
+        # check again (opening friction: complete refused the fix; Book A bench: a withdrawn reveal
+        # was carried over and refused until the turn hung). See corrected_decision.
         # The decision already fixed, sent again with a new performance: it commits as saved
         # (rooms-pack build: a resend was refused as already fixed; only abandon recovered).
         decision_notes = []
