@@ -26,7 +26,7 @@ TIMESTAMP = re.compile(r'\b20\d\d-\d\d-\d\d[T ]\d\d:\d\d|\b1[6-9]\d{8}(?:\.\d+)?
 
 def run(*args, env=None):
     return subprocess.run([sys.executable, '-m', 'runtime.kit_agent', *args], cwd=ROOT, capture_output=True,
-                          text=True, env={**os.environ, **(env or {})})
+                          text=True, encoding='utf-8', env={**os.environ, **(env or {})})
 
 
 def adventure_db(folder, name):
