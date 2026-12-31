@@ -38,7 +38,7 @@ class TheToolsReadBackHerLastTurn(unittest.TestCase):
         self.play('I wait and listen.', 't1')
         line = kit_agent.last_turn_readback(self.runtime)
         self.assertIn('Last turn, your tools recorded', line)
-        self.assertIn('he is still in', line)
+        self.assertIn('they are still in', line)
         packet = self.bridge.prepare('I keep waiting.', 't2', one_pass=True)
         self.assertIn(line, packet['first_try'][:2])  # right after his words, before anything else
 
@@ -47,7 +47,7 @@ class TheToolsReadBackHerLastTurn(unittest.TestCase):
         roll = {'skill': 'investigation', 'mode': 'normal', 'cause': {'kind': 'item', 'ref': 'none', 'roots': []}}
         self.bridge.complete('t1', {'decision': {'note': 'a search', 'roll_call': roll}, 'performance': {
             'segments': [{'speaker': 'Kit', 'text': 'Roll me Investigation.'}]}})
-        self.assertIn('investigation roll is waiting on him', kit_agent.last_turn_readback(self.runtime))
+        self.assertIn('investigation roll is waiting on them', kit_agent.last_turn_readback(self.runtime))
 
     def test_a_roll_the_tools_resolved_after_her_turn_is_read_back_as_spent(self):
         # Book A bench: her prepared outcome for a failed search was used, and nothing told her the
@@ -63,8 +63,8 @@ class TheToolsReadBackHerLastTurn(unittest.TestCase):
         self.bridge.complete('t2', {'decision': {'note': 'his roll'}, 'performance': {'segments': [
             {'speaker': 'Kit', 'text': 'You find nothing under the table.'}]}})
         line = kit_agent.last_turn_readback(self.runtime)
-        self.assertIn('he rolled investigation for 6 against DC 15 and failed, so that roll is spent', line)
-        self.assertNotIn('waiting on him', line)
+        self.assertIn('they rolled investigation for 6 against DC 15 and failed, so that roll is spent', line)
+        self.assertNotIn('waiting on them', line)
 
 if __name__ == '__main__':
     unittest.main()

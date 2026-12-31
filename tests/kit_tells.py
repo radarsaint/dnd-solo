@@ -70,7 +70,7 @@ def answer_roll(bridge, total, plan=None, roll_answer=None):
     Returns (packet, committed result)."""
     packet = bridge.prepare(total, one_pass=True)
     assert 'spoken' not in packet, 'nothing reaches the player before Kit'
-    reading = next((line for line in packet.get('first_try') or () if line.startswith('He typed')), '')
+    reading = next((line for line in packet.get('first_try') or () if line.startswith('They typed')), '')
     prepared = re.search(r'your prepared line for it: "(.*)"\. In roll_answer', reading, re.S)
     plan = dict(plan or {'note': 'his roll, as the tools read it'})
     if roll_answer:

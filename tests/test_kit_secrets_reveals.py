@@ -270,7 +270,7 @@ class SneakingIsHersToJudge(Variant):
 
     def test_nobody_placed_here_leaves_the_roll_hers(self):
         card = self.card(empty=True)
-        self.assertIn('nobody here is placed to notice him', card)
+        self.assertIn('nobody here is placed to notice them', card)
         self.assertIn('a Stealth roll is yours to call', card)
 
 

@@ -699,7 +699,7 @@ CHECK_REQUEST_RULE = (
     'One line does both: ask what they are focusing on, and call the skill. '
     '"Feet or the door? Either way, roll me Perception." A question alone is another round trip. '
     'Do not ask which skill. Or decline in a line and resolve from what is plain. '
-    'The player\'s next message is the answer and the roll together; your tools read his number and show it to you with your prepared outcome, and your roll_answer rules it.')
+    'The player\'s next message is the answer and the roll together; your tools read their number and show it to you with your prepared outcome, and your roll_answer rules it.')
 
 
 # A room feature the file declares (a fact's ``handling``: a tub, a chest, a well) is acted
@@ -1354,7 +1354,7 @@ class RoomAdjudicator:
             fight = self._fight(action, revision, state)
             if any(e.get('type') == 'move' for e in result.events) and fight.fight:
                 # He left the area with the new act (d1c): nobody is in his reach any more.
-                fight.break_contact('he left the area')
+                fight.break_contact('they left the area')
             public, events = fight.pass_flourish()
             kind = INTERSTITIAL_KIND if (fight.fight or {}).get('awaiting') else result.kind
             # The round he leaves behind resolves where it happened: its events land before his move.
@@ -1492,7 +1492,7 @@ class RoomAdjudicator:
             if area in edge.get('areas', ()):
                 label = str((edge.get('labels') or {}).get(area) or edge.get('name') or key)
                 if outside and start in edge.get('areas', ()) and not edge.get('secret'):
-                    label = 'Into %s (he is outside it now)' % ((areas.get(start) or {}).get('name') or start)
+                    label = 'Into %s (they are outside it now)' % ((areas.get(start) or {}).get('name') or start)
                 offer[key] = label
         return offer or None
 
@@ -1510,8 +1510,9 @@ class RoomAdjudicator:
             # new place, and that read offered the new place's exits, so the engine's own move
             # was never put to her (Book A rerun, 2026-12-15). The move is from here.
             had = None
-        if is_ooc(action) or self.choice or had or _in_a_fight(state, result) or \
-                result.kind == INTERSTITIAL_KIND:
+        # Offered whatever the tools read his words as (table talk included): a misread never takes
+        # her go away; the hint is the reading.
+        if self.choice or had or _in_a_fight(state, result) or result.kind == INTERSTITIAL_KIND:
             return result
         exits = self._go_offer(state)
         if not exits:
@@ -1540,7 +1541,7 @@ class RoomAdjudicator:
         if not exits:
             return None
         event = {'type': 'beat', 'tags': ['go_declare'],
-                 'evidence': f'Player declared: {action}. Resolution: Kit says whether he leaves (go); '
+                 'evidence': f'Player declared: {action}. Resolution: Kit says whether they leave (go); '
                              'nothing changed from the words alone.'}
         places = self._known_places(state)
         return Resolution('feature_act', act_event(action), [event],
@@ -1598,7 +1599,7 @@ class RoomAdjudicator:
             if len(route['hops']) < 2:
                 continue  # one way on is an exit, offered as one
             through = route['through']
-            places[key] = {'label': '%s, back the way he knows%s.' % (
+            places[key] = {'label': '%s, back the way they know%s.' % (
                 route['name'], ', through ' + ' and '.join(through) if through else ''), 'hops': route['hops'],
                 'name': route['name'], 'through': through}
         return places
@@ -1607,7 +1608,7 @@ class RoomAdjudicator:
         """Kit's words walk him to a place he knows (go "to"): the first step is the move, the rest
         ride on it and the commit walks them, mounting each room (runtime/state_context.py)."""
         place = self._known_places(state).get(decl['to'])
-        require(place, f'go.to {decl["to"]} is not a place he knows the way to from here')
+        require(place, f'go.to {decl["to"]} is not a place they know the way to from here')
         first, rest = place['hops'][0], place['hops'][1:]
         blocked = self._exit_blocked(first['exit'], state, revision)
         if blocked:
@@ -1615,7 +1616,7 @@ class RoomAdjudicator:
         event = {'type': 'move', 'exit': first['exit'], **({'into': True} if first.get('into') else {}),
                  'then': [dict(hop) for hop in rest], 'to': decl['to'],
                  'evidence': f'Player declared: {action[:300]}. Kit declared go to {place["name"]} '
-                             f'({decl.get("how") or "walk"}), by the way he knows.'}
+                             f'({decl.get("how") or "walk"}), by the way they know.'}
         text = 'You go back to %s%s.' % (place['name'], ', through ' + ' and '.join(place['through'])
                                          if place['through'] else '')
         return Resolution('exit', text, [event])
@@ -2754,7 +2755,7 @@ class RoomAdjudicator:
                 terms = {k: v for k, v in terms.items() if k != 'unconscious'}
                 events = [e for e in events if e['type'] != 'pc_conditions'] + [
                     {'type': 'pc_conditions', 'conditions': names, 'terms': terms,
-                     'evidence': 'He comes to with 1 hit point.'}]
+                     'evidence': 'They come to with 1 hit point.'}]
             lines.append('You come to with 1 hit point.')
         return Resolution('physical_act', ' '.join(lines), events)
 
@@ -4231,14 +4232,14 @@ PRIVATE_INSTRUCTIONS = (
     'unaware. Read the player character from claims_here.pc (their own loaded sheet); never '
     'assume a particular character. The narrator knows only what that character plainly '
     'perceives and what their own rolls found. A passive is never a check and never notices '
-    'anything by itself: it is his armor class against a secret roll you choose to make. For a '
-    'hidden claim, claims_here shows his passive and the book\u2019s number (passive, and bonus: the book\u2019s suggestion); if you '
+    'anything by itself: it is their armor class against a secret roll you choose to make. For a '
+    'hidden claim, claims_here shows their passive and the book\u2019s number (passive, and bonus: the book\u2019s suggestion); if you '
     'judge it worth a roll, roll it yourself (roll, with "for" naming the claim), and when it '
-    'falls below his passive you may show its fingerprint (deniable evidence, never the label) '
+    'falls below their passive you may show its fingerprint (deniable evidence, never the label) '
     'and wink in an aside (a little short: where to look; 5 or more short: the kind of thing; '
     'never the secret). A lie is anything you judge worth a deception roll, a lie by omission '
-    'or a disguise included; if_they_lie gives each deceiver\u2019s bonus and his passive Insight, '
-    'and whether to roll, and which skill, is yours. Meet or beat his passive and the secret holds. CHECKS: claims_here dc is the book\u2019s '
+    'or a disguise included; if_they_lie gives each deceiver\u2019s bonus and their passive Insight, '
+    'and whether to roll, and which skill, is yours. Meet or beat their passive and the secret holds. CHECKS: claims_here dc is the book\u2019s '
     'number for that secret. Any check the source gives no DC is 10 + floor(dungeon floor level / 3) '
     '(the area may give floor_level, else 1); an NPC who actively hides something suggests 10 + '
     'their skill instead. When the player acts, the player rolls, and meeting the number succeeds. '
@@ -4894,7 +4895,12 @@ def is_ooc(player_action):
     """Out-of-character table talk: an explicit marker, words addressed to Kit, or a
     question about the rules themselves. Quoted speech is in character and never counts."""
     text = QUOTED_SPEECH.sub(' ', (player_action or '').translate(_TYPOGRAPHIC))
-    return bool(OOC_MARKER.search(text) or KIT_ADDRESS.search(text) or
+    # Addressed to Kit means the message opens to her. In-character play followed by an aside to
+    # her ("...she starts up the trail. Kit, what does the forest look like?") is in character:
+    # she reads the aside herself (a purchased book, 2026-12-20: "Kit," mid-message made the whole move
+    # table talk, so her go was not offered and the character stayed behind her words for turns).
+    opening = re.split(r'(?<=[.!?])\s+|\n', text.strip(), maxsplit=1)[0]
+    return bool(OOC_MARKER.search(text) or KIT_ADDRESS.search(opening) or
                 ('?' in text and (RULES_NOUNS.search(text) or kit_moves.classify(text) == 'ask_dm')))
 
 
@@ -5465,7 +5471,7 @@ def check_speech(speech, plan, public_view, player_action, action_kind=None, gua
 def check_table_talk_unheard(segments):
     require(not any(is_npc_speaker(segment['speaker']) for segment in segments),
             'Table talk is the player talking to you, Kit, out of the scene, so no one in the room hears it '
-            'or answers. What usually works is answering him yourself, as Kit.')
+            'or answers. What usually works is answering them yourself, as Kit.')
 
 
 def check_claimed_numbers(segments, plan, guards, player_action, game_terms=()):
@@ -5613,7 +5619,7 @@ def turn_events(runtime, body, plan, turn_id, record=None):
     for fact in (record or {}).get('found_by_roll') or ():
         # Her words told what his passed roll found (facts_found_by_roll): it is found now.
         events.append({'type': 'reveal_fact', 'fact': fact,
-                       'evidence': 'Kit told it as found on his passed roll.'})
+                       'evidence': 'Kit told it as found on their passed roll.'})
     if plan.get('claims'):
         events += kit_claims.said_events(plan['claims'], turn_id, body.get('claims_here'),
                                          runtime.load()[1], runtime.source())
@@ -6938,7 +6944,7 @@ def _where_she_says(body, plan):
         return body  # not a way offered here: the go check says so
     events = [e for e in body.get('events') or () if e.get('type') != 'move']
     move = {'type': 'move', 'exit': key, **({'into': True} if go.get('into') is True else {}),
-            'evidence': 'Where Kit says he goes this turn.'}
+            'evidence': 'Where Kit says they go this turn.'}
     return {**body, 'events': events + [move]}
 
 
@@ -6951,7 +6957,7 @@ def _stays_if_she_says(body, plan):
     if not any(e.get('type') == 'move' for e in body.get('events') or ()):
         return body
     event = {'type': 'beat', 'tags': ['go_declare'],
-             'evidence': 'Player declared: %s. Resolution: Kit declared go none; he stays where he is.'
+             'evidence': 'Player declared: %s. Resolution: Kit declared go none; they stay where they are.'
                          % str(body.get('action') or '')[:300]}
     return {**body, 'events': [event], 'kind': 'feature_act', 'public_event': act_event(body.get('action') or ''),
             'stays': True}
@@ -7279,7 +7285,7 @@ def check_sealed(spoken, sealed):
                 moved = moved or itself and (OPEN_STATE.search(clause) or COMES_AWAY.search(clause))
                 if moved or it or fragment or worn_off:
                     exc = InvalidChange(f'Nothing here moved: the {feature} is still sealed, but the performance shows '
-                                        f'it moving or opening ("{clause[:60]}"). If his hands move it, declare handles '
+                                        f'it moving or opening ("{clause[:60]}"). If their hands move it, declare handles '
                                         '{target, act}; if not, narrate handles.reason (it will not budge).')
                     exc.kinds = {'mechanics'}
                     raise exc
@@ -7551,7 +7557,7 @@ def check_hidden_facts(spoken, runs, owners=None):
         if run in text:
             secret = (owners or {}).get(run)
             how = (f' This is the secret "{secret}". If the player earned it this turn (a passed roll, a careful '
-                   f'search, something the fiction gives him), say so in your decision: reveals [{{"secret": '
+                   f'search, something the fiction gives them), say so in your decision: reveals [{{"secret": '
                    f'"{secret}", "how": "judged", "why": "<what earned it>"}}]; or let a roll find it with '
                    f'roll_call.secret "{secret}".') if secret else ''
             raise InvalidChange(f'The performance describes something still hidden (not found yet; your words: "{run}"). Only what '
@@ -7760,7 +7766,7 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
     unfound = [run for run in body.get('hidden_facts') or () if run not in found['runs']]
     kinded(check_hidden_facts, spoken, unfound, body.get('hidden_fact_secrets'))
     if found['facts']:
-        notes.append('Your words tell what his passed roll found (%s): your tools record it as found.'
+        notes.append('Your words tell what their passed roll found (%s): your tools record it as found.'
                      % '; '.join(found['texts']))
     kinded(check_threshold_contents, ' '.join(seg.get('text') or '' for seg in speech.get('segments') or ()),
            body.get('threshold_hidden'))
@@ -8386,7 +8392,7 @@ def last_turn_readback(runtime):
     here = _named(state.get('area'), source.get('areas'))
     told = []
     if any(e.get('type') == 'move' for e in events):
-        told.append(f'he is now in {here}')
+        told.append(f'they are now in {here}')
     for e in events:
         kind = e.get('type')
         if kind == 'pending_check' and isinstance(e.get('check'), dict):
@@ -8395,7 +8401,7 @@ def last_turn_readback(runtime):
         elif kind == 'pending_check' and isinstance(e.get('rolled'), dict):
             rolled = e['rolled']
             skill = str(rolled.get('skill') or 'the').replace('_', ' ')
-            told.append(f'he rolled {skill} for {rolled.get("total")}'
+            told.append(f'they rolled {skill} for {rolled.get("total")}'
                         + (f' against DC {rolled["dc"]}' if rolled.get('dc') is not None else '')
                         + (' and passed' if rolled.get('result') == 'pass' else
                            ' and failed' if rolled.get('result') == 'fail' else '')
@@ -8404,9 +8410,9 @@ def last_turn_readback(runtime):
             from . import kit_secrets
             record = kit_secrets.table(source).get(e.get('secret')) or {}
             about = record.get('about') if isinstance(record, dict) else None
-            told.append(f'he now knows {about or str(e.get("secret") or "a secret").replace("_", " ")}')
+            told.append(f'they now know {about or str(e.get("secret") or "a secret").replace("_", " ")}')
         elif kind == 'reveal_fact':
-            told.append('a hidden detail here is now known to him')
+            told.append('a hidden detail here is now known to them')
         elif kind == 'agenda_turn' and (e.get('acted') or e.get('ticks')):
             moved = [_named(a, source.get('actors')) for a in e.get('acted') or ()]
             ticked = [str(k).replace('_', ' ') for k in (e.get('ticks') or {})]
@@ -8417,9 +8423,9 @@ def last_turn_readback(runtime):
             told.append('the adventure ended')
     if (state.get('pending_check') or {}).get('skill') and not (state['pending_check'].get('held')):
         waiting = str(state['pending_check']['skill']).replace('_', ' ')
-        told.append(f'{"an" if waiting[:1] in "aeiou" else "a"} {waiting} roll is waiting on him')
+        told.append(f'{"an" if waiting[:1] in "aeiou" else "a"} {waiting} roll is waiting on them')
     if not told:
-        told.append(f'nothing in the world changed; he is still in {here}')
+        told.append(f'nothing in the world changed; they are still in {here}')
     return ('Last turn, your tools recorded: ' + '; '.join(dict.fromkeys(told)) + '. If that is not what you '
             'meant, correct it this turn (go, reveals, roll_call or your own words) and the tools follow you.')
 
@@ -8435,12 +8441,12 @@ def roll_reading_line(reading):
         outcome = ' Against DC %s that %s%s.' % (
             reading['dc'], 'passes' if reading['result'] == 'pass' else 'fails',
             '; your prepared line for it: "%s"' % reading['line'] if reading.get('line') else '')
-    return ('He typed "%s". Your tools read it as his %s roll for the %s check you called (%s).%s '
-            'In roll_answer: "roll" and the tools resolve it as read; "mine" if it is his roll and you '
+    return ('They typed "%s". Your tools read it as their %s roll for the %s check you called (%s).%s '
+            'In roll_answer: "roll" and the tools resolve it as read; "mine" if it is their roll and you '
             'rule what happens yourself; "not_a_roll" and the check keeps waiting. Left out, %s. '
-            'Either way, what he hears is yours to say.'
+            'Either way, what they hear is yours to say.'
             % (reading.get('said') or reading.get('total'), reading.get('total'), skill,
-               'sure: he sent only the number' if sure else 'not sure: the number came with other words',
+               'sure: they sent only the number' if sure else 'not sure: the number came with other words',
                outcome, 'the reading stands' if sure else 'it is not taken as a roll'))
 
 
@@ -8465,7 +8471,7 @@ def first_try_lines(runtime, body, planning_input):
         held = planning_input['standing_check']
         actors = runtime.source().get('actors') or {}
         against = [str((actors.get(k) or {}).get('name') or k).replace('_', ' ') for k in held.get('against') or ()]
-        lines.append('The tools have the character\'s %s at %s%s, and it stands while he keeps at the same thing '
+        lines.append('The tools have the character\'s %s at %s%s, and it stands while they keep at the same thing '
                      'here. Calling for it again usually only makes sense when something changes (a new watcher, '
                      'more light, a noise); whether it still holds is yours to judge.'
                      % (str(held['skill']).replace('_', ' ').title(), held['total'],
@@ -8476,7 +8482,7 @@ def first_try_lines(runtime, body, planning_input):
             e.get('type') == 'standing_check' for e in body.get('events') or ()):
         # Book A table test: "You move without a sound" read as settled. Nobody the book places
         # here can notice him; someone the book does not place is hers to judge.
-        lines.append('By the book, nobody here is placed to notice him, so the tools did not roll. If you judge '
+        lines.append('By the book, nobody here is placed to notice them, so the tools did not roll. If you judge '
                      'that someone could, a Stealth roll is yours to call (roll_call).')
     if planning_input.get('check_request'):
         lines.append('The player asked for a check: one line asks what they focus on and calls the skill in '
@@ -9066,13 +9072,13 @@ class KitChatBridge:
             # the player hears only her (free play, 2026-12-19: "I can't run that room yet"
             # reached the player 15 times, from the tools, never her).
             event = {'type': 'beat', 'tags': ['attempt', 'kit_ruling', 'way_unready'],
-                     'evidence': f'Player says: {str(action)[:300]}. He means to go by {way}, and the tools cannot '
-                                 'load the place it leads to, so he cannot arrive there this turn. He stays where '
-                                 'he is. Tell him in your own words, in the world (the way is blocked, flooded, '
-                                 'not open yet) or plainly as Kit if he asks, and let him choose what to do instead.'}
-            return Resolution('kit_ruling', f'The tools cannot load the place {way} leads to, so he cannot '
-                              'arrive there this turn and stays where he is. Tell him in the world (blocked, '
-                              'flooded, not open yet) and let him choose what to do instead.', [event])
+                     'evidence': f'Player says: {str(action)[:300]}. They mean to go by {way}, and the tools cannot '
+                                 'load the place it leads to, so they cannot arrive there this turn. They stay where '
+                                 'they are. Tell them in your own words, in the world (the way is blocked, flooded, '
+                                 'not open yet) or plainly as Kit if they ask, and let them choose what to do instead.'}
+            return Resolution('kit_ruling', f'The tools cannot load the place {way} leads to, so they cannot '
+                              'arrive there this turn and stay where they are. Tell them in the world (blocked, '
+                              'flooded, not open yet) and let them choose what to do instead.', [event])
         if getattr(exc, 'host_input', False):
             return None  # a setup step for the host (no sheet loaded), not a moment of play
         state = self.runtime.load()[1]
@@ -9085,7 +9091,7 @@ class KitChatBridge:
             said = player_message(str(exc))
             event = {'type': 'beat', 'tags': ['attempt', 'kit_ruling', 'tools_rules'],
                      'evidence': f'Player says: {str(action)[:300]}. Your tools say the rules want this first: '
-                                 f'{said} Tell him in your own words, call the roll yourself (roll_call), or rule '
+                                 f'{said} Tell them in your own words, call the roll yourself (roll_call), or rule '
                                  'it another way. Nothing hidden is learned unless a called check succeeds.'}
             return Resolution('kit_ruling', f'The rules want this first: {said}', [event])
         if not getattr(exc, 'unsettled', False):
@@ -9095,8 +9101,8 @@ class KitChatBridge:
             # wheel pit?" reached the player with Kit never seeing the turn).
             asked = player_message(str(exc))
             event = {'type': 'beat', 'tags': ['attempt', 'kit_ruling', 'tools_unsure'],
-                     'evidence': f'Player says: {str(action)[:300]}. The tools could not tell what he means '
-                                 f'({asked}). Kit asks him in her own words (ask_player) or rules what he most '
+                     'evidence': f'Player says: {str(action)[:300]}. The tools could not tell what they mean '
+                                 f'({asked}). Kit asks them in her own words (ask_player) or rules what they most '
                                  'likely meant. Nothing hidden is learned unless a called check succeeds.'}
             return Resolution('kit_ruling', asked, [event])
         event = {'type': 'beat', 'tags': ['attempt', 'kit_ruling'],
@@ -9359,7 +9365,7 @@ class KitChatBridge:
             if back:
                 packet['place_now'] = back
                 packet['first_try'] = list(packet.get('first_try') or []) + [
-                    "He is back somewhere he has been before. What has changed since is in place_now; the "
+                    "They are back somewhere they have been before. What has changed since is in place_now; the "
                     "player has already heard the full description, so the changes are usually enough."]
         manifest = {}
         if one_pass:

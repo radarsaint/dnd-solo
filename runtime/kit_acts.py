@@ -81,13 +81,13 @@ OPTIONAL_FIELDS = ('combat_acts', 'go')
 
 HANDLES_RULE = ('handles: when the player physically works one of the listed features this turn (pries, lifts, '
                 'pushes, takes, climbs, opens or stabs it; "it" can be enough), handles records which one and '
-                'what he does, as {"target": "<a listed feature>", "act": "<what he does>"}. Looking, examining, '
+                'what they do, as {"target": "<a listed feature>", "act": "<what they do>"}. Looking, examining, '
                 'stepping toward it or asking about it is not handling, so handles is best left out then. Until '
                 'a feature is handled, the tools keep it as it was and keep anything it hides under wraps, so a '
                 'line that has it move or open, or shows what it hides, comes back to you.')
-DOWNED_RULE = ('downed: the player character is at zero hit points and the listed foes act before his next turn. '
-               'What they want is the best guide: {"act": "attack"} if they keep after him (a hit on him is a '
-               'critical hit, two failed death saves), or {"act": "turn_away"} if they leave him be.')
+DOWNED_RULE = ('downed: the player character is at zero hit points and the listed foes act before their next turn. '
+               'What the foes want is the best guide: {"act": "attack"} if they keep after the downed character (a '
+               'hit is a critical hit, two failed death saves), or {"act": "turn_away"} if they leave the character be.')
 
 
 def _combat_acts_rule():
@@ -95,25 +95,25 @@ def _combat_acts_rule():
     return kit_combat_acts.RULE
 
 
-GO_RULE = ('go: when the player leaves here this turn by one of the listed exits, however he says it, go '
+GO_RULE = ('go: when the player leaves here this turn by one of the listed exits, however they say it, go '
            'records it as {"exit": "<a listed exit>", "how": one of ' + ', '.join('"%s"' % way for way in GO_WAYS) +
-           '}. The hint is the tools\' reading of which exit he means: confirm it, pick another listed exit, or '
-           'send {"exit": "none"} when he stays (a step toward something, a look down the trail, following a '
-           'person here). If it is unclear where he means and it matters, a question (ask_player) usually saves a '
-           'wrong turn. Without go he has not moved, so your words are best kept where he still is. Arrival works '
-           'as at the table: an open place (a yard, a road) he walks straight into; a building, door or guarded '
-           'way he reaches at its threshold, seeing only what the doorway shows. Add "into": true when your words '
-           'carry him through that threshold in the same move. From a threshold, the exit labelled "Into ..." is '
-           'the way in. Before you describe a place he walks into, look_up its name (for example "the grinding '
+           '}. The hint is the tools\' reading of which exit they mean: confirm it, pick another listed exit, or '
+           'send {"exit": "none"} when they stay (a step toward something, a look down the trail, following a '
+           'person here). If it is unclear where they mean and it matters, a question (ask_player) usually saves a '
+           'wrong turn. Without go they have not moved, so your words are best kept where they still are. Arrival works '
+           'as at the table: an open place (a yard, a road) they walk straight into; a building, door or guarded '
+           'way they reach at its threshold, seeing only what the doorway shows. Add "into": true when your words '
+           'carry them through that threshold in the same move. From a threshold, the exit labelled "Into ..." is '
+           'the way in. Before you describe a place they walk into, look_up its name (for example "the grinding '
            'floor") and the tools tell you what anyone there can see, so your words match the book. When the '
-           'tools read his words as leaving, your card shows it as a flag: a short list of what it might be, '
+           'tools read their words as leaving, your card shows it as a flag: a short list of what it might be, '
            'each a letter. Answer with flags, for example {"1": "a"}, or {"1": {"pick": "a", "why": "..."}} to '
-           'give a reason. A flag you leave unanswered changes nothing (he stays where he is). The two ignores '
+           'give a reason. A flag you leave unanswered changes nothing (they stay where they are). The two ignores '
            'change nothing either; "the tools misread the player" also goes on the list of their mistakes. '
            'Picking "his words were unclear" means your question goes in ask_player. An exit you send in go '
-           'yourself wins over the flag. When your words walk him back through places he has been, more '
+           'yourself wins over the flag. When your words walk them back through places they have been, more '
            'than one way on ("back up the stair and out to the yard"), go {"to": "<one of the listed places>"} '
-           'walks the whole known way in one move, and he arrives inside it; anyone travelling with him '
+           'walks the whole known way in one move, and they arrive inside it; anyone travelling with them '
            '(with_party) comes along.')
 RULES = {'handles': HANDLES_RULE, 'downed': DOWNED_RULE, 'combat_acts': _combat_acts_rule(), 'go': GO_RULE}
 REMINDERS = {
@@ -129,8 +129,8 @@ def reminder(field, offer):
     if field == 'go' and (offer or {}).get('hint'):
         label = str(((offer.get('exits') or {}).get(offer['hint'])) or offer['hint']).rstrip('.')
         label = label[:1].lower() + label[1:]
-        return ('The tools read the player\'s words as leaving here (%s). Whether he goes is yours to say: '
-                'confirm it in go, pick another listed exit, or send go as {"exit": "none"} if he stays '
+        return ('The tools read the player\'s words as leaving here (%s). Whether they go is yours to say: '
+                'confirm it in go, pick another listed exit, or send go as {"exit": "none"} if they stay '
                 '(see act_rules).' % label)
     return REMINDERS[field]
 
@@ -217,8 +217,8 @@ REACT_RULE = ('react {choice, cast_in_avrae, slot_level, roll, effect}: choice i
               'the reaction in Avrae (Deflect Missiles, Parry, Hellish Rebuke damage, a Counterspell check), copied '
               'from the reply, never made up. effect, only for a reaction marked "Kit declares the effect": one of '
               'reduce_damage (roll), negate_hit, impose_disadvantage, force_reroll, deal_damage (roll, save), move '
-              '(feet), succeed_save, none, as its sheet text says; the engine applies it. Anything else he says with '
-              'the answer is resolved as his act after the window.')
+              '(feet), succeed_save, none, as its sheet text says; the engine applies it. Anything else they say with '
+              'the answer is resolved as their act after the window.')
 FLOURISH_RULE = ('flourish: describe (the reply describes the kill), new_action (the player does something '
                  'else instead), or unclear (then ask, one short question).')
 
@@ -297,7 +297,7 @@ def check_go(value, offer):
             return {'exit': step, 'how': how, **({'into': True} if value.get('into') is True else {})}
         known = sorted({(p or {}).get('name') or k for k, p in places.items()} |
                        {names[-1] for names in (offer.get('ends') or {}).values()})
-        require(False, f'go.to {value["to"]!r} is not a place he knows the way to from here: '
+        require(False, f'go.to {value["to"]!r} is not a place they know the way to from here: '
                        + (f'one of {", ".join(known)}.' if known else 'none are listed this turn.'))
     key = str(value['exit']).strip()
     exits = offer.get('exits') or {}
@@ -321,11 +321,11 @@ def check(plan, body):
         if offers.get(field) and not asked and (field not in OPTIONAL_FIELDS or offers[field].get('required')):
             require(field in (plan or {}),
                     f'acts.{field} is offered this turn: answer it'
-                    + (' ({target, act}, or {"target": "none", "act": "none", "reason": ...} when his hands go on nothing '
+                    + (' ({target, act}, or {"target": "none", "act": "none", "reason": ...} when their hands go on nothing '
                        'listed).' if field == 'handles' else
                        ': the engine did not read this message, so declare every act in it (an object or '
                        'environment act as kind object).' if field == 'combat_acts' else
-                       ': the tools read his words as leaving by %s; say whether he goes ({"exit": "%s"}), '
+                       ': the tools read their words as leaving by %s; say whether they go ({"exit": "%s"}), '
                        'by another listed exit, or stays ({"exit": "none"}).' % (
                            offers[field].get('hint'), offers[field].get('hint')) if field == 'go' else
                        ' ({"act": "attack"} or {"act": "turn_away"}).'))
@@ -334,7 +334,7 @@ def check(plan, body):
             if field == 'handles' and offers.get(field) and not asked and \
                     (plan or {}).get(field) not in (None,) and none_reason(plan) is None:
                 require(False, 'acts.handles none needs a reason: {"target": "none", "act": "none", "reason": '
-                               f'one of {", ".join(NONE_REASONS)}}}. If his hands go on a listed thing, '
+                               f'one of {", ".join(NONE_REASONS)}}}. If their hands go on a listed thing, '
                                'declare it instead.')
             continue
         require(not asked, f'A question to the player declares no {field}.')

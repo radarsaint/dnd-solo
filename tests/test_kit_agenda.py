@@ -236,7 +236,9 @@ class RoutingTests(unittest.TestCase):
     def test_natural_table_talk_and_detail_questions(self):
         for text in ('Kit, how does the ante work?', 'Do I get advantage here?', 'what is the DC for that?'):
             self.assertTrue(kit_agent.is_ooc(text), text)
-        for text in ('Can I sneak past them?', '"Kit? Never heard of her," I say.', 'I ask the dealer his name.'):
+        for text in ('Can I sneak past them?', '"Kit? Never heard of her," I say.', 'I ask the dealer his name.',
+                     # Play first, then an aside to Kit: in character; she reads the aside herself.
+                     'I wave goodbye and start up the trail. Kit, what does the forest look like?'):
             self.assertFalse(kit_agent.is_ooc(text), text)
         self.assertTrue(kit_detail.asks_for_detail('Whats the game?'))
         self.assertEqual(room_intent('I look around the room.'), 'observe')

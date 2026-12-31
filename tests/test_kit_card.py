@@ -55,10 +55,10 @@ class TheCardSays(unittest.TestCase):
         card = '\n'.join(kit_card.lines(source, state, {'kind': 'observe'}, {}))
         self.assertIn('There are hidden things here. You are not told what they are yet', card)
         self.assertIn('Hidden 1 (a creature): It stays hidden until the player disturbs the bed; then it '
-                      'attacks. If the player looks, his Perception roll has to beat its Stealth (+6) to notice '
-                      'it. While it sneaks and he is not looking, it makes a secret Stealth roll (d20+6) against '
-                      'his passive Perception, which works as his armor class: meet or beat it and it stays '
-                      'hidden; below it, he notices it.', card)
+                      'attacks. If the player looks, their Perception roll has to beat its Stealth (+6) to notice '
+                      'it. While it sneaks and they are not looking, it makes a secret Stealth roll (d20+6) against '
+                      'their passive Perception, which works as their armor class: meet or beat it and it stays '
+                      'hidden; below it, they notice it.', card)
         # Brendon, 2026-12-13: a passive never wins on its own.
         self.assertNotIn('without a roll', card)
         self.assertIn('Hidden 2 (a thing): It is in the bed: searching or opening the bed finds it.', card)

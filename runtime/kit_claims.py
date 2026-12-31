@@ -402,7 +402,7 @@ def check_claims(items, packet, source, state):
         if speaker == 'kit':
             require(item['stance'] == 'wink' and wink != 'none',
                     'Kit\'s asides hint at a hidden thing only after your own secret roll for it falls '
-                    'below his passive (see your instructions on passives); none has here')
+                    'below their passive (see your instructions on passives); none has here')
             continue
         require(speaker in actors, f'Unknown speaker {speaker!r}: an actor id, narrator, or kit')
         band = band or 'unaware'

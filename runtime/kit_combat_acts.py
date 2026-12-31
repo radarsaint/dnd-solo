@@ -41,11 +41,11 @@ ENTRY_SCHEMA = {'type': 'object', 'additionalProperties': False,
                                'says': {'type': ['string', 'null']}},
                 'required': ['kind', 'order']}
 SCHEMA = {'type': 'array', 'items': ENTRY_SCHEMA, 'maxItems': 8}
-RULE = ('combat_acts: one entry per thing the player does this turn, in his order (order 1, 2, ...). Each '
+RULE = ('combat_acts: one entry per thing the player does this turn, in their order (order 1, 2, ...). Each '
         'entry has a kind (' + ', '.join(KINDS) + ') and, as it applies, a target (an offered actor id), a '
-        'weapon or spell from his sheet, a reaction (an offered reaction id), his roll or dice paste exactly as '
-        'he gave it (null if he gave none), thrown: true only when he throws the weapon, distance_ft and way '
-        '(away or toward) for a move, and says (his own words for it). Recording what he said, not what would '
+        'weapon or spell from their sheet, a reaction (an offered reaction id), their roll or dice paste exactly as '
+        'they gave it (null if they gave none), thrown: true only when they throw the weapon, distance_ft and way '
+        '(away or toward) for a move, and says (their own words for it). Recording what they said, not what would '
         'be wise, works best: the tools return what the rules do not allow and ask for a missing roll.')
 
 

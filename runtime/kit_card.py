@@ -200,15 +200,15 @@ def hidden_things(source, state):
         stealth = kit_moves.known_stealth(spec.get('stat_block'))
         passive = ((state.get('player_sheet') or {}).get('passives') or {}).get('perception')
         if stealth is not None:
-            how.append('If the player looks, his Perception roll has to beat its Stealth (%+d) to notice it.'
+            how.append('If the player looks, their Perception roll has to beat its Stealth (%+d) to notice it.'
                        % stealth)
-            how.append('While it sneaks and he is not looking, it makes a secret Stealth roll (d20%+d) against '
-                       'his passive Perception%s, which works as his armor class: meet or beat it and it stays '
-                       'hidden; below it, he notices it. When that roll matters it is yours to make (roll).'
+            how.append('While it sneaks and they are not looking, it makes a secret Stealth roll (d20%+d) against '
+                       'their passive Perception%s, which works as their armor class: meet or beat it and it stays '
+                       'hidden; below it, they notice it. When that roll matters it is yours to make (roll).'
                        % (stealth, ' (%d)' % passive if type(passive) is int else ''))
         else:
-            how.append('If the player looks, a Perception roll you call decides whether he notices it. While it '
-                       'sneaks and he is not looking, a secret Stealth roll against his passive Perception '
+            how.append('If the player looks, a Perception roll you call decides whether they notice it. While it '
+                       'sneaks and they are not looking, a secret Stealth roll against their passive Perception '
                        'decides it; when that matters it is yours to make (roll).')
         found.append(('creature', key, ' '.join(how)))
     for key in things:

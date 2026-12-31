@@ -31,7 +31,7 @@ class KitTellsTheRoll(Stalls):
         """He types the number; the tools read it on her screen; she answers and tells it."""
         packet = self.bridge.prepare(total, one_pass=True)
         self.assertNotIn('spoken', packet)  # nothing reaches the player before Kit
-        reading = next(l for l in packet['first_try'] if l.startswith('He typed'))
+        reading = next(l for l in packet['first_try'] if l.startswith('They typed'))
         plan = self.plan_for(packet, move='ruling', table_presence='brief')
         plan['public_brief'].update(reply_to=total, scope='call')
         if roll_answer:

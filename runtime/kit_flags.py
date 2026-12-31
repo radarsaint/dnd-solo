@@ -29,10 +29,10 @@ def _way(label):
     text = str(label).strip().rstrip('.')
     low = text[:1].lower() + text[1:]
     if low.startswith('into '):
-        return 'He goes %s.' % low
+        return 'They go %s.' % low
     if low.startswith('the way') or low.startswith('the '):
-        return 'He leaves by %s.' % low
-    return 'He goes this way: %s.' % text
+        return 'They leave by %s.' % low
+    return 'They go this way: %s.' % text
 
 
 def _place(label):
@@ -58,13 +58,13 @@ def build(acts):
             if key in (go.get('doors') or ()) and key == go['hint']:
                 # Another place: he can stop at its way in or go on inside (arrival is contextual).
                 place = _place(exits.get(key) or key)
-                options.append({'label': 'He goes to %s and stops at the way in, seeing only what shows '
+                options.append({'label': 'They go to %s and stop at the way in, seeing only what shows '
                                          'from there.' % place, 'act': {'go': {'exit': key}}})
-                options.append({'label': 'He goes on into %s.' % place, 'act': {'go': {'exit': key, 'into': True}}})
+                options.append({'label': 'They go on into %s.' % place, 'act': {'go': {'exit': key, 'into': True}}})
             else:
                 options.append({'label': _way(exits.get(key) or key), 'act': {'go': {'exit': key}}})
-        options.append({'label': 'He stays where he is: the words were not a move.', 'act': {'go': {'exit': 'none'}}})
-        options.append({'label': 'His words were unclear: you ask him what he means (your question goes in '
+        options.append({'label': 'They stay where they are: the words were not a move.', 'act': {'go': {'exit': 'none'}}})
+        options.append({'label': 'Their words were unclear: you ask them what they mean (your question goes in '
                                  'ask_player).', 'ask': True})
         options += [{'label': IGNORE_NOW, 'ignore': 'not_relevant'},
                     {'label': IGNORE_MISREAD, 'ignore': 'misread'}]

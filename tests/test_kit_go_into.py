@@ -90,6 +90,23 @@ class Inward(unittest.TestCase):
 
 
 
+class GoIsAlwaysHers(GoInto):
+    """A purchased starter adventure, 2026-12-20 (three games, two refusals each): the player set off up the trail and
+    added "Kit, what does the forest look like?". The tools read the whole message as table talk and
+    left go off her screen, so her move was refused ("No exit is offered") and the character stayed
+    behind her words for turns."""
+
+    def test_play_with_an_aside_to_kit_offers_go_and_she_moves_him(self):
+        bridge = self.bridge()
+        start = self.runtime.source()['id']
+        packet = bridge.prepare('"Thanks for everything!" I wave and head off toward the mill yard. Kit, what does '
+                                'the road look like as I go?', one_pass=True)
+        offer = packet['input']['private']['acts']['go']
+        bridge.complete(packet['turn_id'], {'decision': {'go': {'exit': next(iter(offer['exits'])), 'how': 'walk'}},
+                                            'performance': SAID})
+        self.assertNotEqual(self.runtime.source()['id'], start)
+
+
 class TheMoveIsHers(GoInto):
     """Book A table test (2026-12-15): "I step out" read as leaving, she left go out, her words kept
     him where he was, and the engine moved him anyway. A read move is now her question to answer."""
@@ -128,7 +145,7 @@ class TheMoveIsHers(GoInto):
 
     def test_her_letter_moves_him(self):
         start, flag, _ = self.flagged('a')
-        self.assertTrue(flag['options'][0]['label'].startswith('He '))
+        self.assertTrue(flag['options'][0]['label'].startswith('They '))
         self.assertNotEqual(self.runtime.source()['id'], start)
 
     def test_a_misread_goes_on_the_list(self):
@@ -149,7 +166,7 @@ class TheMoveIsHers(GoInto):
 
     def test_unclear_words_she_asks_and_he_stays(self):
         def ask(flag):
-            return next(o['key'] for o in flag['options'] if 'ask him what he means' in o['label'])
+            return next(o['key'] for o in flag['options'] if 'ask them what they mean' in o['label'])
         bridge = self.bridge()
         start = self.runtime.source()['id']
         packet = bridge.prepare('I head for the mill yard.', one_pass=True)

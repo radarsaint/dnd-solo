@@ -66,7 +66,7 @@ class CheckRhythm(Stalls):
         done = self.bridge.prepare('The door. 14.', one_pass=True)
         self.assertFalse(done.get('committed'))
         self.assertNotIn('spoken', done)
-        reading = next(line for line in done['first_try'] if line.startswith('He typed'))
+        reading = next(line for line in done['first_try'] if line.startswith('They typed'))
         self.assertIn('scuffs lead to the door', reading.lower())  # her prepared pass line, for her
         self.assertTrue(self.runtime.load()[1].get('pending_check'))  # nothing settled before her
 

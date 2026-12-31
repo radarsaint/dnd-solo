@@ -32,8 +32,8 @@ class AMoveWithMoreWordsIsFlagged(Variant):
         acts = packet['input']['private']['acts']
         self.assertEqual(acts['go']['hint'], 'way_3')
         card = '\n'.join(packet['first_try'])
-        self.assertIn('He goes to the Grinding Floor and stops at the way in', card)
-        self.assertIn('He goes on into the Grinding Floor.', card)
+        self.assertIn('They go to the Grinding Floor and stop at the way in', card)
+        self.assertIn('They go on into the Grinding Floor.', card)
 
     def pick(self, label, roll=False):
         bridge, packet = self.packet()
@@ -48,13 +48,13 @@ class AMoveWithMoreWordsIsFlagged(Variant):
         return bridge
 
     def test_inside_takes_him_inside(self):
-        self.pick('He goes on into')
+        self.pick('They go on into')
         self.assertEqual(where(self.runtime), ('adv-14f9a2c7-3', 'here'))
 
     def test_from_the_way_in_he_goes_inside_not_out(self):
         # Book A rerun (2026-12-15): stepping from the way in into the place read "You slip out
         # through the way to <a room beyond it>": the way in's exit is named from inside.
-        self.pick('He goes to the Grinding Floor and stops')
+        self.pick('They go to the Grinding Floor and stop')
         state = self.runtime.load()[1]
         tools = RoomAdjudicator()
         tools.source = self.runtime.source()
@@ -62,13 +62,13 @@ class AMoveWithMoreWordsIsFlagged(Variant):
         self.assertEqual(tools._exit_text('way_2', state, 'unseen'), 'You go into Grinding Floor unnoticed.')
 
     def test_the_door_stops_him_at_the_door(self):
-        self.pick('He goes to the Grinding Floor and stops')
+        self.pick('They go to the Grinding Floor and stop')
         room, area = where(self.runtime)
         self.assertEqual(room, 'adv-14f9a2c7-3')
         self.assertNotEqual(area, 'here')
 
     def test_inside_and_a_roll_in_one_turn(self):
-        bridge = self.pick('He goes on into', roll=True)
+        bridge = self.pick('They go on into', roll=True)
         self.assertEqual(where(self.runtime), ('adv-14f9a2c7-3', 'here'))
         from kit_tells import answer_roll
         _, answered = answer_roll(bridge, '14')
