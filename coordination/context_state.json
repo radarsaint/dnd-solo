@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 137,
+  "state_revision": 138,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "dc06dc632157a8384fe188eb85e43e680c161a1b",
-    "last_reviewed_on": "2026-12-19"
+    "last_semantic_commit": "62e7ed76dbc7a73810a1f9cbcee59ed1c59f0c54",
+    "last_reviewed_on": "2026-12-31"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "dc06dc632157a8384fe188eb85e43e680c161a1b",
+      "radarsaint/dnd-solo": "62e7ed76dbc7a73810a1f9cbcee59ed1c59f0c54",
       "radarsaint/bfdm-corpus": "667a8d21616abb156e0cc78f1f572ac2a22debaa"
     },
     "context_inbox": {
@@ -24,10 +24,10 @@
   },
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
-    "completed_on": "2026-12-19",
-    "scope": "Triggered by dnd-solo PR #312 merge (Kit's tools: she judges and speaks; the Python is her screen, merge commit d370c173f7aa4c8115bb804c00e12682dafc8996). Live main advanced to dc06dc632157a8384fe188eb85e43e680c161a1b after brain correction. No new #115 comments beyond 6598407850. BFDM main unchanged at 667a8d21616abb156e0cc78f1f572ac2a22debaa.",
-    "result": "Accept #312: the remaining engine-speaking and deciding paths (legacy skim routes, prepared replies, knowledge answers, pushbacks, splices, engine_line_record) were retired. Kit judges and speaks; the Python is her screen and tools (draft, look_up, her dice, sheet line, notebook, card of suggestions as information). Untold results come back to her; no engine stand-in. Aligns with and reinforces the existing mental model (sections 1, 2, 4); closes the outdated engine-voice gap in section 7. Smallest brain correction committed on main. No unresolved semantic contradiction from this pass.",
-    "resulting_brain_commit": "dc06dc632157a8384fe188eb85e43e680c161a1b",
+    "completed_on": "2026-12-31",
+    "scope": "Triggered by dnd-solo PR #314 merge (Kit-first loop: the Python is her screen, never the player's voice, merge commit 98af1e136c3da0e718ebb2cd1f29229ade164295, live main 7f508f70... then brain 62e7ed7). No new #115 comments beyond 6598407850. BFDM main unchanged at 667a8d21616abb156e0cc78f1f572ac2a22debaa.",
+    "result": "Accept #314: kit-first loop landed. Python never speaks to the player or holds her turn; only three hard rules (perceive, told result, agency) send her turn back; her screen reads back; typed number is a reading she rules; mains_if_undeclared removed. Aligns with and reinforces the mental model. Smallest brain correction committed on main. No unresolved semantic contradiction from this pass.",
+    "resulting_brain_commit": "62e7ed76dbc7a73810a1f9cbcee59ed1c59f0c54",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
