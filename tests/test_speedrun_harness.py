@@ -318,6 +318,13 @@ class SpeedrunHarnessTests(unittest.TestCase):
         self.assertIn('outside the repo', out.getvalue())
         self.assertFalse((ROOT / 'speedrun-run').exists())
 
+    def test_his_own_sheet_numbers_are_his_not_a_leak(self):
+        # He asked "remind me my AC": the DM reads him his own sheet. A monster's AC still leaks.
+        self.assertEqual(speedrun.leaks('Your AC is 18 with the shield, but call it 16.'), [])
+        self.assertEqual(speedrun.leaks('Your spell save DC is 13.'), [])
+        self.assertEqual(speedrun.leaks("The ogre's AC is 11, and your AC is 18."), ['AC is 11'])
+        self.assertEqual(speedrun.leaks('Roll Perception, DC 15.'), ['DC 15'])
+
     def test_rules_numbers_and_tool_talk_the_player_sees_are_logged_as_leaks(self):
         self.init('nudged')
         self.sr('next')

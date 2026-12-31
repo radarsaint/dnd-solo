@@ -435,11 +435,19 @@ def read_spoken(path):
     return found
 
 
+OWN_NUMBER = re.compile(r'\byour\s+(?:[\w-]+\s+){0,3}$', re.I)
+
+
 def leaks(spoken, said=''):
-    """Rules numbers or host tool talk in what the player saw (not counting his own words)."""
+    """Rules numbers or host tool talk in what the player saw (not counting his own words).
+
+    His own sheet is his: "your AC is 18" or "your spell save DC is 13" is the DM reading him his
+    own numbers, never a leak (a kf3 game flagged Kit answering "remind me my AC")."""
     hits = []
     for pattern in LEAKS:
         for match in pattern.finditer(spoken or ''):
+            if OWN_NUMBER.search((spoken or '')[max(0, match.start() - 40):match.start()]):
+                continue
             if match.group(0).casefold() not in (said or '').casefold() and match.group(0) not in hits:
                 hits.append(match.group(0))
     return hits
