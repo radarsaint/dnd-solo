@@ -190,6 +190,16 @@ class KitsRoll(Book):
         self.assertIn('sister keeps watch', done['spoken'])
         self.assertIn('dm_1', self.runtime.load()[1]['known_facts'])
 
+    def test_a_thing_on_stage_no_secret_owns_is_hers_to_tell_without_a_roll(self):
+        # kf5, 2026-12-31: things plainly on stage were sent back as "still hidden". With no roll
+        # pending, a hidden fact no secret owns is hers to tell; the tools record it as found.
+        bridge = self.bridge()
+        packet = bridge.prepare('I look up at the stair.', one_pass=True)
+        done = bridge.complete(packet['turn_id'], {'decision': {}, 'performance': {'segments': [
+            {'speaker': 'Kit', 'text': 'Above you, the sister keeps watch from the stair. What do you do?'}]}})
+        self.assertIn('sister keeps watch', done['spoken'])
+        self.assertIn('dm_1', self.runtime.load()[1]['known_facts'])
+
     def test_what_a_failed_roll_did_not_find_stays_hidden(self):
         from runtime.kit_agent import PerformanceRejected
         bridge = self.bridge()

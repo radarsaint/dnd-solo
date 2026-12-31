@@ -203,9 +203,12 @@ class TouchIsNotAFeeling(unittest.TestCase):
         for line in ('You feel under the stern seat for the plug.', 'You felt along the wall.',
                      'You feel cold water over your boots.'):
             check_player_agency([{'speaker': 'Narrator', 'text': line}])
+        from runtime.kit_guards import check_inner_life
+        for line in ('You feel under the stern seat for the plug.', 'You felt along the wall.'):
+            check_inner_life([{'speaker': 'Narrator', 'text': line}])
         for line in ('You feel afraid.', 'You feel relieved.', 'You feel the weight of every stare.'):
-            with self.assertRaises(InvalidChange):
-                check_player_agency([{'speaker': 'Narrator', 'text': line}])
+            with self.assertRaises(InvalidChange):   # a note now (check_inner_life), still caught
+                check_inner_life([{'speaker': 'Narrator', 'text': line}])
 
 
 class AWalkHomeIsOneMove(Variant):

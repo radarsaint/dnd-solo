@@ -4001,6 +4001,8 @@ VALIDATOR_KINDS = {
     'kit_reveal.check_spoken': 'style',
     # agency: the player decides what their character does, says, thinks and feels
     'check_player_agency': 'agency', 'check_player_identity': 'agency',
+    # notes, never refusals (Brendon, 2026-12-31): his inner life told, his own bonuses restated
+    'check_inner_life': 'style', 'check_feature_reminders': 'style',
     # style and fidelity: retried once
     'check_npc_meta': 'style', 'check_toll_exchange': 'style',
     'check_no_refreshment': 'style', 'check_clarification_shape': 'style',
@@ -5448,6 +5450,7 @@ def check_speech(speech, plan, public_view, player_action, action_kind=None, gua
         hard(kit_guards.check_paraphrased_leaks, segment['text'], public_view, player_action,
              guards.get('leak_sets', ()), labels=guards.get('labels', ()))
     hard(kit_guards.check_player_agency, segments)
+    advise(kit_guards.check_inner_life, segments)
     advise(kit_guards.check_npc_meta, segments)
     if guards.get('table_talk'):
         # The player talked to Kit, not the room: an NPC answering puts words in the PC's mouth.
@@ -5456,8 +5459,9 @@ def check_speech(speech, plan, public_view, player_action, action_kind=None, gua
     game_terms = ()
     hard(check_claimed_numbers, segments, plan, guards, player_action, game_terms)
     # HARD: numbers stay in the ledger; no bonus reminders unless asked (call 4).
-    hard(kit_guards.check_public_numbers, segments, rules_question=bool(is_ooc(player_action or '') or
-                                                                        RULES_NOUNS.search(player_action or '')))
+    rules_question = bool(is_ooc(player_action or '') or RULES_NOUNS.search(player_action or ''))
+    hard(kit_guards.check_public_numbers, segments, rules_question=rules_question)
+    advise(kit_guards.check_feature_reminders, segments, rules_question=rules_question)
     if guards.get('no_refreshment'):
         advise(kit_guards.check_no_refreshment, segments)
     advise(kit_guards.check_clarification_shape, segments, plan)
@@ -5647,7 +5651,7 @@ def turn_events(runtime, body, plan, turn_id, record=None):
     for fact in (record or {}).get('found_by_roll') or ():
         # Her words told what his passed roll found (facts_found_by_roll): it is found now.
         events.append({'type': 'reveal_fact', 'fact': fact,
-                       'evidence': 'Kit told it as found on their passed roll.'})
+                       'evidence': 'Kit told it as found.'})
     if plan.get('claims'):
         events += kit_claims.said_events(plan['claims'], turn_id, body.get('claims_here'),
                                          runtime.load()[1], runtime.source())
@@ -7771,14 +7775,27 @@ def facts_found_by_roll(body, spoken, source):
     """The hidden facts of this place her words tell on a turn his roll passed (or she ruled his
     roll herself): a passed d20 earns what she says it finds, and the tools record it as found
     (the text is the game). Hidden creatures, sealed things and other rooms stay guarded.
-    {'facts': [fact ids], 'runs': {runs she told}, 'texts': [fact texts]}."""
+    {'facts': [fact ids], 'runs': {runs she told}, 'texts': [fact texts]}.
+
+    With no roll, a hidden fact of this place that no secret owns is hers to tell too: a book an NPC
+    pulls out in front of him, a creature in view described (kf5, 2026-12-31: eight send-backs in three
+    games, each a thing on stage). She is the DM; what she says he sees, he found. A fact a secret owns
+    keeps its way in (a roll, her reveal) and stays guarded."""
     out = {'facts': [], 'runs': set(), 'texts': []}
     events = body.get('events') or ()
     passed = body.get('roll_answer') == 'mine' or any(
         event.get('type') == 'pending_check' and event.get('check') is None and
         (event.get('rolled') or {}).get('result') == 'pass' for event in events)
     runs = set(body.get('hidden_facts') or ())
-    if not passed or not runs or not source:
+    out['rolled'] = passed
+    if not passed:
+        # Only a read book knows which facts its secrets own; a hand-built room keeps every fact guarded.
+        # After a failed roll, what it did not find stays hidden, owned by a secret or not.
+        failed = any(event.get('type') == 'pending_check' and (event.get('rolled') or {}).get('result') == 'fail'
+                     for event in events)
+        on_stage = bool(source and source.get('_module_map')) and not failed
+        runs = runs - set(body.get('hidden_fact_secrets') or {}) if on_stage else set()
+    if not runs or not source:
         return out
     text = ' '.join(_word_list(spoken))
     for key, fact in (source.get('facts') or {}).items():
@@ -7823,8 +7840,9 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
     unfound = [run for run in body.get('hidden_facts') or () if run not in found['runs']]
     kinded(check_hidden_facts, spoken, unfound, body.get('hidden_fact_secrets'))
     if found['facts']:
-        notes.append('Your words tell what their passed roll found (%s): your tools record it as found.'
-                     % '; '.join(found['texts']))
+        notes.append('Your words tell %s (%s): your tools record it as found.'
+                     % ('what their passed roll found' if found.get('rolled') else 'something hidden here',
+                        '; '.join(found['texts'])))
     kinded(check_threshold_contents, ' '.join(seg.get('text') or '' for seg in speech.get('segments') or ()),
            body.get('threshold_hidden'))
     kinded(check_sealed, spoken, body.get('sealed'))

@@ -594,16 +594,22 @@ AGENCY_LOOKBACK_WORDS = 3      # "if you agree" is conditional when if/unless/..
 _CONDITIONALS = frozenset('if unless when whether until once should would might may could '
                           'perhaps maybe before after lest suppose supposing whatever what how '
                           'why do does did can will to let lets letting'.split())
+# Acting for him (what his character does, says or agrees to) is refused; telling his inner life
+# ("you feel", "you remember", "your heart races") is noted on her screen, never refused: a DM's
+# colour he can overrule in one line (Brendon, 2026-12-31: taste guards commit and note).
 _NARRATION_AGENCY = _lazy.regex(
     r"\byou(?:'re| are| have| had|'ve)? (?:\w+ly )?(agree|agreed|accept|accepted|decide|decided|refuse|"
-    r"refused|(?:feel|felt)(?! (?:under|along|around|for|beneath|behind|inside|in|across|over|through|"
-    r"cold|warm|wet|water)\b)|realize|realized|realise|realised|nod|nodded|"
+    r"refused|nod|nodded|"
     r"smile|smiled|laugh|laughed|"
     r"shrug|shrugged|sit|sat|take a seat|pay|paid|hand over|handed|reach for|reached for|lean|"
-    r"leaned|grin|grinned|relax|relaxed|hesitate|hesitated|think|thought|wonder|"
-    r"wondered|remember|remembered|find yourself|found yourself|can't help|cannot help|"
-    r"afraid|terrified|nervous|convinced|tempted|uneasy|impressed|charmed|intrigued|"
+    r"leaned|grin|grinned|relax|relaxed|hesitate|hesitated|"
     r"fall silent|fell silent|comply|complied|obey|obeyed)\b")
+_INNER_LIFE = _lazy.regex(
+    r"\byou(?:'re| are| have| had|'ve)? (?:\w+ly )?("
+    r"(?:feel|felt)(?! (?:under|along|around|for|beneath|behind|inside|in|across|over|through|"
+    r"cold|warm|wet|water)\b)|realize|realized|realise|realised|think|thought|wonder|"
+    r"wondered|remember|remembered|find yourself|found yourself|can't help|cannot help|"
+    r"afraid|terrified|nervous|convinced|tempted|uneasy|impressed|charmed|intrigued)\b")
 _NPC_AGENCY = _lazy.regex(
     r"\byou(?:'ve| have)? (agree|agreed|accept|accepted|decided|feel|felt|are afraid|are nervous|"
     r"are tempted|are convinced)\b")
@@ -626,12 +632,30 @@ def check_player_agency(segments):
             if sentence.rstrip('"\'” )').endswith('?'):
                 continue
             norm = normalize(sentence)
-            for found in list(pattern.finditer(norm)) + list(_IMPOSED_BODY.finditer(norm)):
+            for found in pattern.finditer(norm):
                 if not _conditional(norm, found.start()):
                     raise InvalidChange(
                         f'Player agency: the {segment["speaker"]} decided for the player '
                         f'("{found.group(0)}"). Say what others do and what the player perceives; '
                         'the player chooses what they do, agree to, and feel.')
+
+
+def check_inner_life(segments):
+    """A note, never a refusal: narration telling the player what their character feels, thinks or
+    remembers. It stands; he can overrule it in one line."""
+    for segment in segments:
+        if is_npc(segment['speaker']):
+            continue
+        for sentence in sentences(segment['text']):
+            if sentence.rstrip('"\'” )').endswith('?'):
+                continue
+            norm = normalize(sentence)
+            for found in list(_INNER_LIFE.finditer(norm)) + list(_IMPOSED_BODY.finditer(norm)):
+                if not _conditional(norm, found.start()):
+                    raise InvalidChange(
+                        f'It stands, as a note: the {segment["speaker"]} told the player what their character '
+                        f'feels or thinks ("{found.group(0)}"). That is theirs to choose; what they perceive '
+                        'usually lets them choose it.')
 
 
 # ---------------------------------------------------------------------------
@@ -911,10 +935,18 @@ def check_public_numbers(segments, rules_question=False, public_event=''):
         found = SIGNED_MODIFIER.search(text or '')
         require(not found, f'Numbers stay in the ledger: the {speaker} states a modifier ("{found and found.group(0)}"). '
                 'A roll request names the skill only.')
-        if speaker in ('Kit', 'Narrator'):
-            found = FEATURE_REMINDER.search(text or '')
-            require(not found, f'No bonus or feature reminders: the {speaker} restates the character\'s own '
-                    f'bonuses ("{found and found.group(0)}"). Say it only when the player asks a rules question.')
+
+
+def check_feature_reminders(segments, rules_question=False):
+    """A note, never a refusal (Brendon, 2026-12-31: taste guards commit and note): narration
+    reminding the player of their own bonuses or item benefits (table call 4). His sheet is his."""
+    if rules_question:
+        return
+    for segment in segments:
+        if segment['speaker'] in ('Kit', 'Narrator'):
+            found = FEATURE_REMINDER.search(segment['text'] or '')
+            require(not found, f'It stands, as a note: the {segment["speaker"]} restated the character\'s own '
+                    f'bonuses ("{found and found.group(0)}"). Table call 4: say it when the player asks.')
 
 
 # ---------------------------------------------------------------------------
