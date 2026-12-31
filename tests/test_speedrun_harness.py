@@ -483,6 +483,11 @@ class EndingsAreTheRuntimes(unittest.TestCase):
         self.assertNotClean(report)
         self.assertIsNone(report['ending_check']['verified'])
 
+    def test_free_play_takes_any_ending_the_save_records(self):
+        self.play_script()
+        report = self.report(self.map_save(barge_ticks=6), {'any': True})
+        self.assertTrue(report['ending_check']['verified'])
+
     def test_missing_status_is_a_failure(self):
         self.play_script()
         with mock.patch.object(speedrun, '_kit', return_value=(1, '', 'database is locked', 0.1)):

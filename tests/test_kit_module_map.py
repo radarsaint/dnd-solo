@@ -367,6 +367,23 @@ class JudgedEndings(Book):
             self._complete(bridge, packet['turn_id'], {'module_ending': {
                 'id': 'grain_returned', 'why': 'Again, the grain is back home now.'}})
 
+    def test_a_book_whose_map_names_no_ending_is_hers_to_end(self):
+        # 2026-12-31: three free games played a starter to its end; the map listed no endings, so
+        # nothing could record it finished. A DM always knows when the story is over.
+        source = {'_module_map': {'source_sha256': 'x', 'location': 'here', 'book': {'endings': []}}}
+        offer = kit_module_map.judged_offer(source, {})
+        self.assertEqual([e['id'] for e in offer], ['story_complete'])
+        decl = {'id': 'story_complete', 'why': 'The lost heir is home and the quest giver has what she asked for.'}
+        kit_module_map.check_module_ending(decl, source, {})
+        state = {}
+        kit_module_map.apply_ending(source, state, kit_module_map.ending_event(decl, 't9'))
+        self.assertEqual(kit_module_map.status_view(state)['status'], 'complete')
+        self.assertEqual(kit_module_map.judged_offer(source, state), [])
+        # A book that lists its endings keeps them: no generic one beside them.
+        listed = {'_module_map': {'source_sha256': 'y', 'book': {'endings': [
+            {'id': 'won', 'kind': 'success', 'text': 'Won.', 'when': {'judged': 'they won'}}]}}}
+        self.assertEqual([e['id'] for e in kit_module_map.judged_offer(listed, {})], ['won'])
+
     def test_no_declaration_no_ending(self):
         bridge = self._bridge()
         packet = bridge.prepare('I tell Brannoc the grain is going back to the abbey.', one_pass=True)

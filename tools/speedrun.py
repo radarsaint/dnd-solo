@@ -636,6 +636,12 @@ def runtime_ending(state):
         return dict(evidence, verified=False, reason='the runtime ended on the wrong ending', failures=[{
             'kind': 'wrong_ending', 'reason': 'the runtime ended on %s (%s); the key expects %s' % (
                 module.get('ending'), module.get('kind'), json.dumps(want))}])
+    key_ending = state['key'].get('ending')
+    if not want and isinstance(key_ending, dict) and key_ending.get('any') is True:
+        # Free play: no script and no expected ending; any ending the save records is the game finished.
+        return dict(evidence, verified=True, failures=[],
+                    reason='the runtime ended on %s (%s); free play takes any ending' % (
+                        module.get('ending'), module.get('kind')))
     if not want:
         return dict(evidence, verified=None, failures=[],
                     reason='the runtime ended on %s (%s), but the key names no kind or id to match' % (
