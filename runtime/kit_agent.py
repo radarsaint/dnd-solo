@@ -10227,8 +10227,8 @@ class KitChatBridge:
         handles = decision['look_up']
         handles = [handles] if isinstance(handles, str) else handles
         require(isinstance(handles, list) and handles and all(isinstance(h, str) and h.strip() for h in handles)
-                and len(handles) <= 8,
-                'look_up takes a list of up to eight things to look up, like ["hidden 1", "the nave", "sheet"]. '
+                and len(handles) <= 12,   # kf4: nine or ten at once was refused in every game
+                'look_up takes a list of up to twelve things to look up, like ["hidden 1", "the nave", "sheet"]. '
                 + kit_lookup.WHAT_WORKS)
         require(self.runtime.pending_kit_turn(turn_id) is not None, 'No turn is waiting under that turn id')
         told = kit_lookup.look_up(self.runtime, self.runtime.source(), self.runtime.load()[1], handles)

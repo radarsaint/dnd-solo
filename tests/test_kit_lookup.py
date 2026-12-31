@@ -67,8 +67,8 @@ class SheLooksThingsUp(unittest.TestCase):
     def test_too_many_at_once_is_refused_plainly(self):
         runtime, bridge = crypt_bridge(self, start='nave')
         bridge.prepare('I look around the nave.', 'r', one_pass=True)
-        with self.assertRaisesRegex(InvalidChange, 'up to eight things'):
-            bridge.complete('r', {'decision': {'look_up': ['sheet'] * 9}, 'performance': {'segments': []}})
+        with self.assertRaisesRegex(InvalidChange, 'up to twelve things'):
+            bridge.complete('r', {'decision': {'look_up': ['sheet'] * 13}, 'performance': {'segments': []}})
 
 
 class WhatSheSaid(unittest.TestCase):

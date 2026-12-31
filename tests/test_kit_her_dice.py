@@ -39,8 +39,9 @@ class TheDice(unittest.TestCase):
         for bad in ('1d20+', 'roll a d20', '50d6', '1d1', '2d20kh3', ''):
             with self.assertRaisesRegex(InvalidChange, 'What works: how many dice'):
                 kit_dice.roll([{'dice': bad}], seeded(1))
-        with self.assertRaisesRegex(InvalidChange, 'that asks for 6 rolls at once'):
-            kit_dice.roll([{'dice': 'd6'}] * 6, seeded(1))
+        self.assertEqual(len(kit_dice.roll([{'dice': 'd6'}] * 10, seeded(1))), 10)   # a pack, attack and damage
+        with self.assertRaisesRegex(InvalidChange, 'that asks for 13 rolls at once'):
+            kit_dice.roll([{'dice': 'd6'}] * 13, seeded(1))
 
 
 class SheRolls(unittest.TestCase):

@@ -13,7 +13,7 @@ import secrets
 
 from .state_context import InvalidChange
 
-MAX_ROLLS = 5      # rolls in one ask
+MAX_ROLLS = 12     # rolls in one ask: six monsters' attacks and damage (kf4: five icicles were refused)
 MAX_DICE = 20      # dice in one roll
 MAX_SIDES = 100
 MAX_BONUS = 50
