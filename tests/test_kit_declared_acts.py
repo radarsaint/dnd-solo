@@ -584,3 +584,54 @@ class TieRuleTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class FightOverTests(unittest.TestCase):
+    """A purchased starter adventure, 2026-12-30: the engine opened a fight that sat "awaiting
+    initiative" for ten turns after Kit had fought and finished it in her words. go stayed shut, so
+    every move she narrated was refused, and she told the player her tools would not let her move
+    them on. The fight ending is hers to say (fight_over); the tools follow her words."""
+
+    SAID = {'segments': [{'speaker': 'Narrator', 'text': 'You move on.'}]}
+
+    def opened(self):
+        source = carcass()
+        source['triggers'][0]['on'] = {'enter': 'hall'}
+        room = Room(self, source=source)
+        room.act('I look around the hall.')
+        self.assertEqual(room.state['combat']['status'], 'awaiting_initiative')
+        bridge = KitChatBridge(room.runtime, room.adjudicator)
+        packet = bridge.prepare('That is done with. I head for the stair.', 'f1', one_pass=True)
+        return room, bridge, packet
+
+    def test_an_open_fight_offers_fight_over_and_go_only_beside_it(self):
+        _, _, packet = self.opened()
+        acts = packet['input']['private']['acts']
+        self.assertEqual(acts['fight_over']['status'], 'awaiting_initiative')
+        self.assertTrue(acts['go']['after_fight'])
+        self.assertTrue(any(line.startswith('This turn offers fight_over') for line in packet['first_try']))
+        card = '\n'.join(packet['first_try'])
+        self.assertIn('send go together with fight_over', card)
+
+    def test_she_closes_the_fight_and_they_move_on_in_the_same_turn(self):
+        room, bridge, packet = self.opened()
+        exit_key = next(iter(packet['input']['private']['acts']['go']['exits']))
+        complete_telling(bridge, 'f1', {'decision': {'fight_over': {'why': 'The beetles fled up the shaft.'},
+                                                     'go': {'exit': exit_key, 'how': 'walk'}},
+                                        'performance': self.SAID})
+        self.assertEqual(room.state['combat']['status'], 'over')
+        self.assertEqual(room.state['area'], 'stair')
+
+    def test_she_closes_the_fight_and_they_stay(self):
+        room, bridge, _ = self.opened()
+        complete_telling(bridge, 'f1', {'decision': {'fight_over': {'why': 'They talked it out.'}},
+                                        'performance': self.SAID})
+        self.assertEqual(room.state['combat']['status'], 'over')
+        self.assertEqual(room.state['area'], 'hall')
+
+    def test_go_out_of_an_open_fight_without_closing_it_says_how(self):
+        room, bridge, packet = self.opened()
+        exit_key = next(iter(packet['input']['private']['acts']['go']['exits']))
+        with self.assertRaisesRegex(InvalidChange, 'go needs fight_over alongside it'):
+            bridge.complete('f1', {'decision': {'go': {'exit': exit_key, 'how': 'walk'}}, 'performance': self.SAID})
+        self.assertEqual(room.state['combat']['status'], 'awaiting_initiative')

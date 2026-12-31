@@ -77,12 +77,15 @@ class GoIsOffered(unittest.TestCase):
         self.assertIn('stair', result.offers['go']['exits'])
         self.assertFalse(any(e.get('type') == 'move' for e in result.events), 'nothing moves from the words')
 
-    def test_no_go_in_a_fight(self):
+    def test_in_a_fight_go_is_offered_only_beside_closing_it(self):
+        # A purchased starter adventure, 2026-12-30: a fight left open in the tools shut go for ten
+        # turns. In a fight, go comes only with fight_over: the fight ends in her story first.
         room = Room(self)
         room.act('I roll the carcass over.', handles={'target': 'carcass', 'act': 'roll'})
         self.assertTrue(room.state.get('combat'))
         result = room.adjudicator.resolve('I look around.', *room.runtime.load())
-        self.assertNotIn('go', result.offers or {})
+        self.assertIn('fight_over', result.offers)
+        self.assertTrue(result.offers['go']['after_fight'])
 
 
 class GoDeclared(unittest.TestCase):

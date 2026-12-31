@@ -107,6 +107,25 @@ class GoIsAlwaysHers(GoInto):
         self.assertNotEqual(self.runtime.source()['id'], start)
 
 
+    def test_a_turn_read_as_table_talk_still_offers_go_and_she_moves_him(self):
+        """A purchased starter adventure, 2026-12-30: "Yes, Captain, I'll go" in a message with questions
+        in it was read as a question to the DM. That route skipped the offers, so her go was never on
+        her screen and the move she narrated was refused."""
+        for table_talk in (True, False):
+            with self.subTest(table_talk=table_talk):
+                self.setUp()
+                bridge = self.bridge()
+                start = self.runtime.source()['id']
+                said = ('Can I use my bonus action to grab my pack first? Then I head off toward the mill yard.'
+                        if not table_talk else 'Fine, I will go. What do you think, Kit?')
+                packet = bridge.prepare(said, one_pass=True, table_talk=table_talk)
+                self.assertTrue(packet.get('table_talk'), 'this turn is read as talk to Kit')
+                offer = packet['input']['private']['acts']['go']
+                bridge.complete(packet['turn_id'], {'decision': {'go': {'exit': next(iter(offer['exits'])), 'how': 'walk'}},
+                                                    'performance': SAID})
+                self.assertNotEqual(self.runtime.source()['id'], start)
+
+
 class TheMoveIsHers(GoInto):
     """Book A table test (2026-12-15): "I step out" read as leaving, she left go out, her words kept
     him where he was, and the engine moved him anyway. A read move is now her question to answer."""

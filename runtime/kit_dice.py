@@ -82,6 +82,10 @@ def roll(asks, die=None):
             words += f' (kept {", ".join(str(d) for d in kept)})'
         if bonus:
             words += f', {"plus" if bonus > 0 else "minus"} {abs(bonus)}'
+        if sides == 20 and count - (len(dice) - len(kept)) == 1:
+            # One d20 that counts: its face is a table moment when it is a 20 or a 1 (rule of cool).
+            face = kept[0]
+            words += ' (a natural 20!)' if face == 20 else ' (a natural 1)' if face == 1 else ''
         told.append({'for': purpose, 'dice': text.strip(), 'rolled': dice,
                      **({'kept': kept} if keep else {}), 'modifier': bonus, 'total': total,
                      'in_words': f'{words}: total {total}.'})

@@ -1434,8 +1434,8 @@ class RoomAdjudicator:
                 result = dataclasses.replace(result, events=list(result.events) + [
                     {'type': 'pc_position', 'at_exit': key,
                      'evidence': f'Player declared: {action[:200]}. Resolution: the PC stands at that doorway.'}])
-        return self._offer_roll(self._offer_go(self._offer_combat_acts(self._offer_downed(result), action, state),
-                                               action, state))
+        return self._offer_roll(self._offer_go(self._offer_fight_over(
+            self._offer_combat_acts(self._offer_downed(result), action, state), state), action, state))
 
     @staticmethod
     def _offer_roll(result):
@@ -1511,14 +1511,18 @@ class RoomAdjudicator:
             # was never put to her (Book A rerun, 2026-12-15). The move is from here.
             had = None
         # Offered whatever the tools read his words as (table talk included): a misread never takes
-        # her go away; the hint is the reading.
-        if self.choice or had or _in_a_fight(state, result) or result.kind == INTERSTITIAL_KIND:
+        # her go away; the hint is the reading. In a fight it is offered only beside fight_over: the
+        # fight ends in her story, and the move out goes with it.
+        fighting = _in_a_fight(state, result)
+        if self.choice or had or result.kind == INTERSTITIAL_KIND or \
+                fighting and not (result.offers or {}).get('fight_over'):
             return result
         exits = self._go_offer(state)
         if not exits:
             return result
-        offer = {'exits': exits, 'hint': moved if moved in exits else None, 'from': state.get('area'),
-                 'ends': self._exit_ends(state, exits)}
+        offer = {'exits': exits, 'hint': moved if moved in exits else None,
+                 'from': state.get('area'), 'ends': self._exit_ends(state, exits),
+                 **({'after_fight': True} if fighting else {})}
         places = self._known_places(state)
         if places:
             offer['places'] = places
@@ -2022,6 +2026,27 @@ class RoomAdjudicator:
         final = resolution if held or (after.get('combat') or {}).get('awaiting') else None
         return after, {'resolution': resolution, 'final': final}
 
+    def _offer_fight_over(self, result, state):
+        """A fight open before this turn reaches Kit as something she can close (kit_acts
+        fight_over): when it has ended in her story, the tools follow her words."""
+        fight = (state or {}).get('combat') or {}
+        if fight.get('status') not in ('awaiting_initiative', 'running'):
+            return result
+        names = kit_combat.labels(self.source)
+        party = set((state or {}).get('party') or {}) | {'pc'}
+        foes = [names.get(key, key) for key, hp in (fight.get('hp') or {}).items()
+                if key not in party and (hp if isinstance(hp, (int, float)) else 1) > 0]
+        return dataclasses.replace(result, offers={**(result.offers or {}),
+                                                   'fight_over': {'status': fight['status'], 'foes': foes}})
+
+    def declared_fight_over(self, decl, action, revision, state):
+        """Kit says the fight has ended in her story: the tools close it, as she says."""
+        fight = (state or {}).get('combat') or {}
+        why = str(decl.get('why') or '').strip()
+        event = {'type': 'combat_state', 'state': {**copy.deepcopy(fight), 'status': 'over'},
+                 'evidence': f'Player declared: {action[:200]}. Kit declared the fight over: {why[:300]}'}
+        return Resolution('kit_ruling', '', [event])
+
     def _offer_downed(self, result):
         """The fight now waits on Kit's call (foes acting while the PC is down): offer it."""
         fight = next((e['state'] for e in reversed(result.events) if e.get('type') == 'combat_state'), None)
@@ -2195,7 +2220,8 @@ class RoomAdjudicator:
         for field in kit_acts.FIELDS:
             if not acts.get(field):
                 continue
-            step = {'handles': self.declared_handling, 'downed': self.declared_downed}[field](
+            step = {'handles': self.declared_handling, 'downed': self.declared_downed,
+                    'fight_over': self.declared_fight_over}[field](
                 acts[field], action, revision, state)
             if result is None:
                 result = step
@@ -4249,7 +4275,9 @@ PRIVATE_INSTRUCTIONS = (
     'that the source gives no DC; apply the default (a settled DM-discretion rule, never an open '
     'question). Numbers stay in the ledger: public text never shows a DC, a roll total, a modifier, '
     'or die math; a roll request names the skill only, and a result is told as what the character '
-    'notices. '
+    'notices. A natural 20 is the exception, and the best moment at any table: say it, and give them '
+    'the most striking version of success they could hope for (rule of cool). A natural 1 can be said '
+    'too, with a wince or a laugh. '
     'Motive: why would this person say it now? Choose truth, lie, boast, '
     'bargain, hedge, or silence from their wants; Charisma decides how well they manage it. '
     'Intelligence changes how far someone reasons and how they go wrong, never how well they '
@@ -6155,8 +6183,9 @@ def prepare_inputs(runtime, revision, state, action, resolution, use_memory, one
     sealed_view = feature_state_view(source, post_event_state)
     if sealed_view:
         planning_input['feature_state'] = sealed_view  # the backstop (#97 review)
-    if resolution.offers and not table_talk:
-        # Private: what Kit may declare this turn (handles...), validated against this offer.
+    if resolution.offers:
+        # Private: what Kit may declare this turn (handles...), validated against this offer. Table
+        # talk too: the reading never takes her tools away (a purchased book, 2026-12-30).
         body['acts'] = resolution.offers
         planning_input['acts'] = kit_acts.model_view(resolution.offers)
         flags = kit_flags.build(resolution.offers)
@@ -6220,8 +6249,16 @@ def prepare_turn(runtime, adjudicator, action, use_memory=True, one_pass=False, 
             f'Player action must be 1–{PLAYER_LINE_MAX} characters')
     revision, state = runtime.load()
     if table_talk:
-        # The host decided this is not a game turn: nothing is adjudicated.
-        return prepare_inputs(runtime, revision, state, action, resolution or table_talk_resolution(action),
+        # The host decided this is not a game turn: nothing is adjudicated. Her go is still on her
+        # screen: a misread never takes it away, and table talk is a reading too (a purchased book,
+        # 2026-12-30: "Yes, Captain, I'll go" in a message with questions in it was read as a
+        # question to the DM, her go was never offered, and the move she narrated was refused).
+        resolution = resolution or table_talk_resolution(action)
+        if isinstance(adjudicator, RoomAdjudicator):
+            adjudicator.mount(runtime.source())
+            adjudicator.choice = None
+            resolution = adjudicator._offer_go(resolution, action, state)
+        return prepare_inputs(runtime, revision, state, action, resolution,
                               use_memory, one_pass, table_talk=True)
     if resolution is not None:
         # Already read (an attempt the tools could not settle, given to Kit to rule).
@@ -6974,7 +7011,9 @@ def _no_roll_unless_she_keeps(body, plan, spoken=None):
     Left unanswered, her own words decide (the text is the game): if she told the player to roll,
     the roll stands; if not, there is none. ``spoken`` None: her words are not in yet, so an
     unanswered flag waits for them."""
-    if not ((body.get('acts') or {}).get('roll')) or (plan or {}).get('ask_player') or body.get('no_roll'):
+    if not ((body.get('acts') or {}).get('roll')) or (plan or {}).get('ask_player') or body.get('no_roll') or \
+            body.get('go'):
+        # (her go already replaced the turn with the move she named: no roll is part of it)
         return body
     chosen = kit_flags.apply(dict(plan or {}), kit_flags.build(body.get('acts')))
     if kit_flags.keeps_roll(chosen):
@@ -7035,6 +7074,13 @@ def _declare_existing(runtime, adjudicator, body, plan):
                 (hidden_fact_words(*arrival, body) if arrival else []),
                 **({'sealed': sealed} if sealed else {})}
     adjudicator.mount(runtime.source())
+    ended = []
+    if acts.get('go') and acts.get('fight_over'):
+        # The fight ended in her story and he moves on in the same turn: the fight closes first,
+        # then the move she named, on the state after it.
+        revision, before = runtime.load()
+        ended = list(adjudicator.declared_fight_over(acts['fight_over'], body['action'], revision, before).events)
+        acts = {field: value for field, value in acts.items() if field != 'fight_over'}
     if acts.get('go'):
         # Kit named the exit (kit_acts go): unless the engine's own read already took it, the move
         # replaces that read, on the state before this turn (docs/rebuild/KIT_NAMES_THE_MOVE.md).
@@ -7048,10 +7094,16 @@ def _declare_existing(runtime, adjudicator, body, plan):
             if arrival:
                 sealed = {**sealed, **({} if acts.get('handles') else sealed_terms(*arrival))}
                 body = {**body, 'arrival_guards': arrival_leak_guards(arrival)}
-        if acts['go'].get('to') or went != acts['go']['exit']:
+        if ended or acts['go'].get('to') or went != acts['go']['exit']:
             revision, before = runtime.load()
+            if ended:
+                before = runtime.preview_state(revision, ended)
             moved = adjudicator.resolve(body['action'], revision, before, choice={'go': acts['go']})
-            body = {**body, 'events': list(moved.events), 'public_event': moved.public_event,
+            # The move she named replaces what the turn held, a no-roll beat included ("no roll needed,
+            # and they go on" is one ruling): the beat's marker goes with it. A purchased book,
+            # 2026-12-30: both together were refused at commit as a changed event six times running.
+            body = {**{key: value for key, value in body.items() if key not in ('no_roll', 'stays')},
+                    'events': ended + list(moved.events), 'public_event': moved.public_event,
                     'kind': moved.kind}
             # Where he lands now decides what is still hidden or sealed (and in another room file,
             # that room's own guards), not the read it replaced.
@@ -7091,7 +7143,8 @@ def _declare_existing(runtime, adjudicator, body, plan):
                     **({'sealed': sealed} if sealed else {})}
     result = adjudicator.declared_acts(acts, body['action'], revision, after)
     final = runtime.preview_state(revision, list(body['events']) + list(result.events))
-    shown = {field: ({k: v for k, v in value.items() if v} if field == 'handles' else {'act': value['act']})
+    shown = {field: ({k: v for k, v in value.items() if v} if field == 'handles' else
+                     {'why': value['why']} if field == 'fight_over' else {'act': value['act']})
              for field, value in acts.items()}
     return {**body, 'hidden_actors': hidden_actor_words(runtime.source(), final, body),
             'hidden_facts': hidden_fact_words(runtime.source(), final, body),
@@ -8469,6 +8522,12 @@ def roll_reading_line(reading):
                outcome, 'the reading stands' if sure else 'it is not taken as a roll'))
 
 
+NATURAL_20 = re.compile(r"\bnat(?:ural)?\s*-?\s*20\b|\bnatty\s*20\b|\bcrit(?:ical)?(?: success)?!", re.I)
+NATURAL_20_LINE = ('The player rolled a natural 20. That is the best moment at any table: it usually plays best made '
+                   'big, with the most striking version of success they could hope for, a little more than the '
+                   'roll strictly gives. Saying "natural 20" out loud is part of the fun.')
+
+
 def first_try_lines(runtime, body, planning_input):
     """A few lines at the top of every packet: what is true about this turn that the host needs
     first (who may speak, what is due, what the player asked for). Only turn facts; the rules are
@@ -8476,7 +8535,8 @@ def first_try_lines(runtime, body, planning_input):
     speakers = turn_speakers(runtime, body)
     readback = last_turn_readback(runtime) if not body.get('opening') else None
     reading = roll_reading_line(body.get('roll_reading'))
-    lines = ([readback] if readback else []) + ([reading] if reading else []) + [
+    natural = NATURAL_20_LINE if NATURAL_20.search(str(body.get('action') or '')) else None
+    lines = ([readback] if readback else []) + ([reading] if reading else []) + ([natural] if natural else []) + [
         'You can speak this turn as ' + _either(speakers['speakers'])
              + (f"; {_either([h['speaker'] for h in speakers['heard']])} can be heard but is not here"
                 if speakers.get('heard') else '') + '.']
@@ -8513,7 +8573,8 @@ def first_try_lines(runtime, body, planning_input):
     if planning_input.get('acts'):
         flags = kit_flags.build(planning_input['acts'])
         flagged = {flag['about'] for flag in flags}
-        reminders = [kit_acts.REMINDERS[field] for field in planning_input['acts'] if field not in flagged]
+        reminders = [kit_acts.reminder(field, planning_input['acts'][field]) for field in planning_input['acts']
+                     if field not in flagged or (planning_input['acts'][field] or {}).get('after_fight')]
         if reminders:
             lines.append(' '.join(reminders))
         lines.extend(kit_flags.card_lines(flags))

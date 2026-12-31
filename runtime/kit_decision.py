@@ -460,7 +460,7 @@ HOST_SCHEMA = (
     'hold|advance|withdraw}. '
     'pc_state: {"held", "equipped", "active"} (lists; when they change). '
     'reveal_entry: {"mode": "directed", "relevant": [held fact ids]}. '
-    'Only when offered: handles, downed, combat_acts, world_response, agenda, claims. '
+    'Only when offered: handles, downed, combat_acts, fight_over, world_response, agenda, claims. '
     'performance: {"segments": [{"speaker": Narrator|Kit|a label in input.public.speakers, "text"}]}, 1-7.'
 )
 

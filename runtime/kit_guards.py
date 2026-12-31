@@ -872,6 +872,8 @@ _PERCEIVED = _lazy.regex(r"\b(?:to you|you see|you can see|you notice|you spot|y
 # ---------------------------------------------------------------------------
 # HARD: public text never shows a DC, an opposed number, a roll total, a modifier, or die
 # math. Roll requests name the skill only; a success is told as what the character notices.
+# A natural 20 or a natural 1 is not math: it is the best (or funniest) moment at the table, and
+# saying it is part of the fun (Brendon, 2026-12-30: "rule of cool").
 _SKILL_NAMES = (r"(?:acrobatics|animal handling|arcana|athletics|deception|history|insight|intimidation|"
                 r"investigation|medicine|nature|perception|performance|persuasion|religion|sleight of hand|"
                 r"stealth|survival|strength|dexterity|constitution|intelligence|wisdom|charisma|initiative)")
@@ -879,7 +881,7 @@ PUBLIC_NUMBER_PATTERNS = (
     ('a DC', re.compile(r"\bdc ?\d+|\bdifficulty (?:class )?(?:of )?\d+", re.I)),
     ('an opposed number', re.compile(r"\bvs\.? ?(?:dc ?|passive \w+ ?)?\d+|\bversus \d+|\bmeets (?:dc ?)?\d+", re.I)),
     ('a roll total', re.compile(r"\(\s*(?:passive\s+)?" + _SKILL_NAMES + r"\s+\d+", re.I)),
-    ('a die expression', re.compile(r"\bd(?:4|6|8|10|12|20|100)\s*[+-]\s*\d+|\b\d+d\d+\b|\bd20\b|\bnat(?:ural)? ?(?:1|20)\b", re.I)),
+    ('a die expression', re.compile(r"\bd(?:4|6|8|10|12|20|100)\s*[+-]\s*\d+|\b\d+d\d+\b|\bd20\b", re.I)),
 )
 SIGNED_MODIFIER = _lazy.regex(
     _SKILL_NAMES + r"(?:\s+(?:check|roll|save|saving throw|bonus|modifier))?[,:]?\s*(?:at |of |is )?[+\u2212-]\s?\d+"

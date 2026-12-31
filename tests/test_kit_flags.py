@@ -129,6 +129,20 @@ class TheToolsRollIsAFlag(Variant):
         dropped = _no_roll_unless_she_keeps(body, {}, 'The stair creaks under you. Where do you look?')
         self.assertTrue(dropped.get('no_roll'))
 
+    def test_no_roll_needed_and_they_go_on_is_one_ruling(self):
+        """A purchased starter adventure, 2026-12-30: "no roll needed" on the tools' roll flag and a go
+        in the same turn were refused at commit as a changed event, six times running, however she
+        rewrote her words. The move she named replaces the no-roll beat."""
+        bridge, packet = self.packet()
+        flag = kit_flags.build(packet['input']['private']['acts'])[0]
+        start = where(self.runtime)
+        exit_key = next(iter(packet['input']['private']['acts']['go']['exits']))
+        bridge.complete(packet['turn_id'], {'decision': {'flags': {flag['id']: 'b'},
+                                                         'go': {'exit': exit_key, 'how': 'walk'}},
+                                            'performance': SAID})
+        self.assertNotEqual(where(self.runtime), start)
+        self.assertFalse(self.runtime.load()[1].get('pending_check'))
+
     def test_call_it_keeps_the_roll(self):
         bridge, packet = self.packet()
         flag = kit_flags.build(packet['input']['private']['acts'])[0]
