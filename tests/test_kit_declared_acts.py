@@ -635,3 +635,16 @@ class FightOverTests(unittest.TestCase):
         with self.assertRaisesRegex(InvalidChange, 'go needs fight_over alongside it'):
             bridge.complete('f1', {'decision': {'go': {'exit': exit_key, 'how': 'walk'}}, 'performance': self.SAID})
         self.assertEqual(room.state['combat']['status'], 'awaiting_initiative')
+
+    def test_once_she_closes_the_fight_the_tools_fight_line_is_not_owed(self):
+        """Turn 26 of the same game: the engine read "I hold my ground" inside the stale fight and
+        wrote "Roll initiative." for her to tell; her own words had ended that fight."""
+        room, bridge, _ = self.opened()
+        packet = bridge.prepare('I hold my ground and wait for them to come to me.', 'f2', one_pass=True)
+        self.assertIn('fight_over', packet['input']['private']['acts'])
+        done = bridge.complete('f2', {'decision': {'fight_over': {'why': 'They scattered; nothing is coming.'}},
+                                      'performance': {'segments': [{'speaker': 'Narrator', 'text':
+                                          'Nothing comes. The hall is quiet now.'}]}})
+        self.assertNotIn('initiative', done['spoken'].lower())
+        self.assertEqual(room.state['combat']['status'], 'over')
+

@@ -25,7 +25,10 @@ BOOKKEEPING_KEYS = ('goal', 'appraisal', 'memory_refs', 'improv_read', 'move', '
                     'tone', 'player_note', 'player_mood', 'turn_mode', 'salience', 'pc_oddity', 'plan',
                     'open_threads', 'observed_event')
 
-NOTE_MAX_CHARS = 200
+# Her private note is hers (a DM's notes are their own): long enough for a real thought. Past it the
+# tools keep the first part rather than drop it (a purchased book, 2026-12-30: her note was where she
+# flagged a desync for Brendon; 18 nags in three games for running over 200).
+NOTE_MAX_CHARS = 600
 DEFAULT_CHOICE = 'Play what the player just did, from what is here.'
 DEFAULT_TACTIC = 'Play what the player just did, from what is here.'
 DEFAULT_MIRROR = 'steady energy, standard, dry humor: meet the pace and let the answer land.'
@@ -167,12 +170,12 @@ def fill(plan, kind, action, ooc, candidates, source=None, state=None, performan
     # Aliases: the one private line.
     note = plan.get('note')
     if note is not None:
-        if not _text_ok(note, 320):
-            notes.add(f'decision.note is one private line of at most {NOTE_MAX_CHARS} characters; it was dropped.')
+        if not isinstance(note, str) or not note.strip():
             plan.pop('note', None)
             note = None
-        elif len(note.strip()) > NOTE_MAX_CHARS:
-            notes.add(f'decision.note runs over {NOTE_MAX_CHARS} characters; keep it to one line.')
+        elif len(' '.join(note.split())) > NOTE_MAX_CHARS:
+            plan['note'] = note = ' '.join(note.split())[:NOTE_MAX_CHARS].rstrip() + '…'
+            notes.add(f'Your note ran past {NOTE_MAX_CHARS} characters; the tools kept the first {NOTE_MAX_CHARS}.')
     # Who carries the turn.
     focus = plan.get('focus_actor')
     if focus is None:
@@ -437,7 +440,7 @@ HOST_INSTRUCTIONS = (
 
 HOST_SCHEMA = (
     'decision, every key optional: '
-    'note: one private line (<=200 chars). '
+    'note: your private note to yourself (up to 600 characters). '
     'focus_actor: id of who carries the turn, or "none" (default: the first one here who speaks). '
     'roll_call: {"skill", "target"?: id or "none", "mode"?: normal|advantage|disadvantage, "cause"?: '
     '{"kind": item|spell|condition|feature|position, "ref"}, "dc"?: the book\'s DC, "secret"?: id, '

@@ -7856,8 +7856,12 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
     # and damage) keeps narration's one retry; so do her own moves, resolved after she wrote. The
     # tools' summary of the player's own act ("They speak to the room.", a failed roll's bare
     # "Perception 8: failure") is a note: her telling of it stands.
+    # A fight she closed (fight_over) is over in her story: the tools' own fight line from their reading
+    # ("Roll initiative.") is not owed (a purchased book, 2026-12-30, turn 26 of a fight left open).
+    closed = bool(((body.get('declared') or {}).get('acts') or {}).get('fight_over'))
     owed = played_out or bool(body.get('rewind')) or bool(body.get('knowledge_answer')) or any(
-        event.get('type') in ('reveal_fact', 'claim_learned', 'combat_state', 'pc_resources', 'damage')
+        event.get('type') in ('reveal_fact', 'claim_learned', 'pc_resources', 'damage') or
+        event.get('type') == 'combat_state' and not closed
         for event in body.get('events') or ())
     unseen = untold if owed else recorded
     if ask:
