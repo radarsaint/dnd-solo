@@ -367,6 +367,23 @@ class JudgedEndings(Book):
             self._complete(bridge, packet['turn_id'], {'module_ending': {
                 'id': 'grain_returned', 'why': 'Again, the grain is back home now.'}})
 
+    def test_a_book_whose_map_names_no_ending_is_hers_to_end(self):
+        # 2026-12-31: three free games played a starter to its end; the map listed no endings, so
+        # nothing could record it finished. A DM always knows when the story is over.
+        source = {'_module_map': {'source_sha256': 'x', 'location': 'here', 'book': {'endings': []}}}
+        offer = kit_module_map.judged_offer(source, {})
+        self.assertEqual([e['id'] for e in offer], ['story_complete'])
+        decl = {'id': 'story_complete', 'why': 'The lost heir is home and the quest giver has what she asked for.'}
+        kit_module_map.check_module_ending(decl, source, {})
+        state = {}
+        kit_module_map.apply_ending(source, state, kit_module_map.ending_event(decl, 't9'))
+        self.assertEqual(kit_module_map.status_view(state)['status'], 'complete')
+        self.assertEqual(kit_module_map.judged_offer(source, state), [])
+        # A book that lists its endings keeps them: no generic one beside them.
+        listed = {'_module_map': {'source_sha256': 'y', 'book': {'endings': [
+            {'id': 'won', 'kind': 'success', 'text': 'Won.', 'when': {'judged': 'they won'}}]}}}
+        self.assertEqual([e['id'] for e in kit_module_map.judged_offer(listed, {})], ['won'])
+
     def test_no_declaration_no_ending(self):
         bridge = self._bridge()
         packet = bridge.prepare('I tell Brannoc the grain is going back to the abbey.', one_pass=True)
@@ -520,9 +537,9 @@ class ArrivingInALocation(Book):
         _, state = self.runtime.load()
         self.assertEqual((state.get('pending_check') or {}).get('skill'), 'perception')
         self.assertTrue(state.get('prepared_roll'))
-        answered = bridge.prepare('17', one_pass=True)  # was PendingRuling: the call was archived with room 1
-        self.assertEqual(answered.get('stage'), 'prepared_committed', answered)
-        self.assertEqual(answered['check_outcome'], {'result': 'pass'})
+        from kit_tells import answer_roll
+        packet, _ = answer_roll(bridge, '17')  # was PendingRuling: the call was archived with room 1
+        self.assertIn('that passes', '\n'.join(packet['first_try']))
         self.assertIsNone(self.runtime.load()[1].get('pending_check'))
 
     def test_an_answered_check_is_not_left_behind_in_the_room_left(self):
@@ -535,7 +552,9 @@ class ArrivingInALocation(Book):
             'cause': {'kind': 'normal', 'ref': 'cart', 'roots': []},
             'outcomes': {'pass': 'The cart has been moved recently.', 'fail': 'The cart tells you nothing.'}}},
             'performance': {'segments': [{'speaker': 'Kit', 'text': 'Roll me Perception.'}]}})
-        self.assertEqual(bridge.prepare('17', one_pass=True).get('stage'), 'prepared_committed')
+        from kit_tells import answer_roll
+        answer_roll(bridge, '17')
+        self.assertIsNone(self.runtime.load()[1].get('pending_check'))
         for line in ('I go into the mill yard.', 'I go back to the toll bridge.'):  # doorstep model
             packet = bridge.prepare(line, one_pass=True)
             bridge.complete(packet['turn_id'], {'decision': she_goes(packet), 'performance': {'segments': [

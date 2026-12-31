@@ -163,4 +163,21 @@ class WorldResponse(unittest.TestCase):
         complete_telling(self.bridge, packet['turn_id'],output)
         self.assertEqual(self.runtime.load()[1]['combat']['status'],'awaiting_initiative')
 
+class AWorldThatWaitsIsNeverSentBack(unittest.TestCase):
+    """Book A bench, 2026-12-19: the miller only talked; Kit sent {"choice": "wait", ...} and the
+    turn came back for its form. A wait moves nothing, so nothing in it can send her turn back."""
+
+    def test_a_wait_in_any_spelling_is_no_world_response(self):
+        for value in ({'choice': 'wait', 'actors': [], 'why': 'He only talks.'},
+                      {'act': 'wait'},
+                      {'act': 'wait', 'actors': ['someone'], 'why': 'x'}):
+            self.assertIsNone(kit_world_response.check(value, None, {'ask_player': {'question': 'Which?'}}))
+
+    def test_a_response_that_moves_the_world_is_still_checked(self):
+        with self.assertRaises(InvalidChange):
+            kit_world_response.check({'choice': 'reveal', 'actors': ['x'], 'why': 'they step out now'}, {'actors': {}}, {})
+        with self.assertRaises(InvalidChange):
+            kit_world_response.check({'act': 'wait', 'then': 'start_combat'}, {'actors': {}}, {})
+
+
 if __name__=='__main__': unittest.main()

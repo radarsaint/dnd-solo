@@ -216,9 +216,11 @@ class AreaChangePacket(unittest.TestCase):
         self.assertEqual(packet['room_manifest']['hash'], opening['room_manifest']['hash'])
         area = packet['area']
         self.assertEqual(area['id'], 'watchroom')
-        hidden = area['dm_only']['unrevealed_facts']
-        self.assertIn('chest_contents', hidden)
-        self.assertIn('sealed letter', hidden['chest_contents']['text'])
+        # What is hidden here reaches her as a handle; what it is waits for a find or her look_up
+        # (kit-sees-that-not-what; KitChatBridge._unnamed_hidden).
+        self.assertNotIn('chest_contents', area['dm_only']['unrevealed_facts'])
+        self.assertTrue(area['dm_only']['hidden_here'])
+        self.assertNotIn('sealed letter', json.dumps(packet).casefold())
         text = json.dumps(packet['session_manifest'])
         self.assertNotIn('personality_core', text)
 

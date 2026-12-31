@@ -200,15 +200,15 @@ def hidden_things(source, state):
         stealth = kit_moves.known_stealth(spec.get('stat_block'))
         passive = ((state.get('player_sheet') or {}).get('passives') or {}).get('perception')
         if stealth is not None:
-            how.append('If the player looks, his Perception roll has to beat its Stealth (%+d) to notice it.'
+            how.append('If the player looks, their Perception roll has to beat its Stealth (%+d) to notice it.'
                        % stealth)
-            how.append('While it sneaks and he is not looking, it makes a secret Stealth roll (d20%+d) against '
-                       'his passive Perception%s, which works as his armor class: meet or beat it and it stays '
-                       'hidden; below it, he notices it. When that roll matters it is yours to make (roll).'
+            how.append('While it sneaks and they are not looking, it makes a secret Stealth roll (d20%+d) against '
+                       'their passive Perception%s, which works as their armor class: meet or beat it and it stays '
+                       'hidden; below it, they notice it. When that roll matters it is yours to make (roll).'
                        % (stealth, ' (%d)' % passive if type(passive) is int else ''))
         else:
-            how.append('If the player looks, a Perception roll you call decides whether he notices it. While it '
-                       'sneaks and he is not looking, a secret Stealth roll against his passive Perception '
+            how.append('If the player looks, a Perception roll you call decides whether they notice it. While it '
+                       'sneaks and they are not looking, a secret Stealth roll against their passive Perception '
                        'decides it; when that matters it is yours to make (roll).')
         found.append(('creature', key, ' '.join(how)))
     for key in things:
@@ -337,21 +337,11 @@ def knowledge_line(read):
 
 
 def player_words(body):
-    """The top of the card: what the player said, exactly, and that asking them is always open."""
+    """The top of the card: what the player said, whole."""
     said = ' '.join(str(body.get('action') or '').split())
     if not said or (said.startswith('[') and said.endswith(']')):
         return None  # nothing the player said: an internal marker such as "[scene entry]"
-    return ('The player said, word for word: "%s" If what they mean is unclear and it matters to what happens, '
-            'you are free to ask them (ask_player, a short question in your own voice); asking is the whole turn '
-            'and nothing happens until they answer. When the meaning is clear enough, ruling on what they most '
-            'likely meant keeps the game moving.' % said[:600])
-
-
-YOUR_TOOLS = ('Everything on this card is information for you, not orders: what happens is your call. Whatever '
-              'the turn, you can ask the player what they mean (ask_player), call for a roll (roll_call), look '
-              'something up (look_up: a hidden thing, the book, the sheet, a creature\'s numbers, your notebook, '
-              'what you have already said), roll dice of your own (roll), or check your turn before it counts '
-              '("draft": true). None of those commits anything until you send your turn.')
+    return 'The player said: "%s"' % said  # whole: a DM hears the end of the message too
 
 
 def lines(source, state, body, planning_input, move_kind=None, notebook_state=None):
@@ -391,12 +381,7 @@ def lines(source, state, body, planning_input, move_kind=None, notebook_state=No
                        'words: ' + ' '.join(told))
     hidden = hidden_things(source or {}, state)
     if hidden:
-        intro = ('There are hidden things here. You are not told what they are yet; if the player passes the '
-                 'roll that finds one, you will be told then. If you want to know one now, put look_up: '
-                 '["hidden 1"] in your decision and send it; nothing is committed, the tools tell you what it is, '
-                 'and you send your turn again without look_up. Letting the player sense that something is there '
-                 'can work well; making up what it is tends to go wrong, and naming a hidden creature comes back to '
-                 'you.')
+        intro = 'Hidden here (what each is stays off your card until it is found or you look it up):'
         out.append(intro)
         grouped = {}
         for handle, kind, _, how in hidden:
@@ -409,10 +394,9 @@ def lines(source, state, body, planning_input, move_kind=None, notebook_state=No
                 out.append('%s (%ss): %s' % (names[0].upper() + names[1:], kind, how.replace('It ', 'Each ', 1)))
     notes = book_notes(source or {}, state)
     if notes:
-        out.append('The book has %d note%s for you about this place that the player has not learned (who people '
-                   'really are, what they hide, how things work). %s yours to read with look_up "notes"; they '
-                   'are not things to be found, and they stay unsaid until the player learns them.'
-                   % (notes, '' if notes == 1 else 's', 'It is' if notes == 1 else 'They are'))
+        out.append('Your room notes (dm_only) hold the book\'s %d note%s on this place that the player has not '
+                   'learned: who people really are, what they hide, how things work. They stay unsaid until the '
+                   'player learns them.' % (notes, '' if notes == 1 else 's'))
     craft = MOVE_CRAFT.get(move_kind or '')
     if craft:
         out.append('What usually works well here: ' + craft)

@@ -163,7 +163,7 @@ class ResubmitSameDecision(Stalls):
              'reacts_to': 'Can I make a check'}]}})
         self.assertTrue(result['spoken'])
 
-    def test_a_changed_engine_facing_key_is_kept_as_first_accepted(self):
+    def test_her_retry_stands_and_a_garbled_field_is_set_aside(self):
         from runtime.state_context import InvalidChange
         from kit_policy import RULES_MISS
         packet = self.bridge.prepare('Can I make a check?', 'c', one_pass=True)
@@ -171,12 +171,27 @@ class ResubmitSameDecision(Stalls):
         plan['public_brief'].update(reply_to='Can I make a check', scope='call')
         with self.assertRaises(InvalidChange):
             self.bridge.complete('c', {'decision': dict(plan), 'performance': RULES_MISS})
-        # Presentation keys may be corrected after a rejection (#129, REPLACEABLE_PLAN_KEYS); what
-        # the engine acts on is kept as first accepted, with a note (never a second rejection).
+        # Kit-first loop: her retry stands whole (#129's second rejection never returns: a garbled
+        # bookkeeping field is set aside with a note).
         result = self.bridge.complete('c', {'decision': {**plan, 'claims': [{'about': 'x'}]}, 'performance': {
             'segments': [{'speaker': 'Kit', 'text': 'No roll needed.', 'reacts_to': 'Can I make a check'}]}})
-        self.assertIn('Kept as first accepted', ' '.join(result.get('notes') or []))
+        self.assertRegex(' '.join(result.get('notes') or []), 'claims .*your turn counts')
         self.assertNotIn('claims', self.runtime.committed_kit_turn('c')['trace'])
+
+    def test_a_reveal_she_withdraws_on_the_retry_is_gone(self):
+        # Book A bench, 2026-12-19: the tools refused her reveal, she took it back, and the reveal
+        # from her first send was carried into every retry: five refusals, then a hang.
+        from runtime.state_context import InvalidChange
+        packet = self.bridge.prepare('I search the room.', 'r', one_pass=True)
+        plan = self.plan_for(packet, move='ruling', table_presence='brief')
+        plan['public_brief'].update(reply_to='I search the room', scope='call')
+        speech = {'segments': [{'speaker': 'Kit', 'text': 'Nothing turns up.', 'reacts_to': 'I search the room'}]}
+        with self.assertRaises(InvalidChange):
+            self.bridge.complete('r', {'decision': {**plan, 'reveals': [{'secret': 'no_such', 'how': 'found'}]},
+                                       'performance': speech})
+        result = self.bridge.complete('r', {'decision': plan, 'performance': speech})
+        self.assertTrue(result['spoken'])
+        self.assertNotIn('reveals', self.runtime.committed_kit_turn('r')['trace'])
 
 
 if __name__ == '__main__':

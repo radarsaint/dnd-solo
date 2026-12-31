@@ -8,7 +8,7 @@ import json
 import unittest
 
 from runtime import kit_combat_acts
-from runtime.kit_agent import KitAgent, KitChatBridge, PendingRuling, pending_ruling_result
+from runtime.kit_agent import KitAgent, KitChatBridge, PendingRuling, pending_ruling_result  # noqa: F401
 from runtime.state_context import HostSequenceError
 from test_kit_combat_acts_retarget import kiln
 from test_kit_combat_acts_slice2 import plan_for
@@ -103,21 +103,21 @@ class TheCallReachesKit(unittest.TestCase):
 
 
 class OmittedIsUndeclared(unittest.TestCase):
-    def test_an_omitted_required_key_is_mains_pending_ruling(self):
+    def test_an_omitted_required_key_is_her_turn_and_resolves_nothing(self):
+        # Kit-first loop: leaving combat_acts out declares nothing; her turn stands.
         arena, bridge, packet = offered(self)
+        fight = json.dumps(arena.runtime.load()[1].get('combat'), sort_keys=True)
         plan = plan_for(packet)
         plan.pop('combat_acts', None)
-        with self.assertRaises(PendingRuling) as caught:
-            bridge.complete('t', {'decision': plan, **SPOKEN})
-        self.assertEqual(pending_ruling_result(caught.exception)['stage'], 'pending_ruling')
-        with self.assertRaises(HostSequenceError):
-            arena.runtime.pending_kit_turn('t')
+        result = bridge.complete('t', {'decision': plan, **SPOKEN})
+        self.assertIn('You hold.', result['spoken'])
+        self.assertEqual(json.dumps(arena.runtime.load()[1].get('combat'), sort_keys=True), fight)
 
-    def test_the_api_path_falls_back_on_omitted_null_or_empty(self):
+    def test_the_api_path_resolves_nothing_on_omitted_null_or_empty(self):
         for declared in ('omitted', None, []):
             with self.subTest(declared=declared):
                 arena = kiln(self, warlock(hp=60, gear=['dagger']))
-                before = snapshot(arena.runtime)
+                fight = json.dumps(arena.runtime.load()[1].get('combat'), sort_keys=True)
 
                 class Model:
                     def plan(inner, planning_input):
@@ -128,11 +128,10 @@ class OmittedIsUndeclared(unittest.TestCase):
                         return plan
 
                     def perform(inner, payload, performance_variant=None):
-                        raise AssertionError('main holds the turn before any performance')
+                        return SPOKEN['performance']
 
-                with self.assertRaises(PendingRuling):
-                    KitAgent(arena.runtime, Model(), arena.adjudicator).turn('Dagger at the imp.', 't')
-                self.assertEqual(snapshot(arena.runtime), before)
+                KitAgent(arena.runtime, Model(), arena.adjudicator).turn('Dagger at the imp.', 't')
+                self.assertEqual(json.dumps(arena.runtime.load()[1].get('combat'), sort_keys=True), fight)
 
 
 class LateReactionMatchesItsEvent(unittest.TestCase):

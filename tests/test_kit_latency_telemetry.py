@@ -138,7 +138,8 @@ class AdventureOpening(unittest.TestCase):
             self.assertIsNone(TIMESTAMP.search(head), name)
             keys = list(json.loads(text))
             self.assertLess(keys.index('prepared'), keys.index('next_step'))
-            self.assertEqual(list(self.packet(name))[:3], ['session_manifest', 'room_manifest', 'manifest_rule'])
+            keys = [k for k in self.packet(name) if k != 'first_try']   # her card leads, then the copies
+            self.assertEqual(keys[:3], ['session_manifest', 'room_manifest', 'manifest_rule'])
 
 
 class TelemetrySwitches(unittest.TestCase):

@@ -1179,12 +1179,22 @@ def _needs_judgment(when):
     return any(_needs_judgment(part) for key in ('any', 'all') for part in when.get(key) or ())
 
 
+# A DM always knows when the story is over, whether or not the notes list an ending. When the book's
+# map names none (a read of a starter, 2026-12-31: three free games played to the dragon's return and
+# could never be recorded as finished), the ending is hers to declare in her own words.
+STORY_COMPLETE = {'id': 'story_complete', 'kind': 'judged',
+                  'text': 'its story has plainly reached its end in play: its main problem resolved, for good or '
+                          'ill (your notes list no ending for this book).'}
+
+
 def judged_offer(source, state):
     """The book's endings Kit may declare met (none once an ending is latched)."""
     mm = marker(source)
     if not mm or (state.get(BOOK_KEY) or {}).get('ending'):
         return []
     block = mm.get('book') or {}
+    if not block.get('endings'):
+        return [dict(STORY_COMPLETE)]
     return [{'id': e['id'], 'kind': e['kind'], 'text': e['text']}
             for e in block.get('endings') or () if _needs_judgment(e.get('when'))]
 
@@ -1215,7 +1225,10 @@ def apply_ending(source, state, event):
     from .state_context import require
     mm = marker(source)
     require(mm is not None, 'module_ending needs a Module Map room')
-    found = [e for e in (mm.get('book') or {}).get('endings') or () if e['id'] == event.get('ending')]
+    endings = (mm.get('book') or {}).get('endings') or ()
+    found = [e for e in endings if e['id'] == event.get('ending')]
+    if not endings and event.get('ending') == STORY_COMPLETE['id']:
+        found = [dict(STORY_COMPLETE, when={'judged': True})]
     require(found and _needs_judgment(found[0].get('when')), 'module_ending names a judged ending of this book')
     book = book_state(state, mm)
     if not book.get('ending'):

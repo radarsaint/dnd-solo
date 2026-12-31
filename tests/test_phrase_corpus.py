@@ -137,7 +137,7 @@ def outcome(case, line, turn='c'):
         packet = case.bridge.prepare(line, turn, one_pass=True)
     except PendingRuling:
         return REFUSED
-    if ((case.runtime.pending_kit_turn(turn)['body'].get('acts') or {}).get('go') or {}).get('fallback'):
+    if ((case.runtime.pending_kit_turn(turn)['body'].get('acts') or {}).get('go') or {}).get('tools_read'):
         return REFUSED  # main's refusal stands unless Kit declares go
     public = packet['input']['public']
     if public['accepted_public_event'].startswith(SIMPLE_ACT_LINE):

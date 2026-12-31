@@ -243,12 +243,12 @@ def check_declared(declared, action):
         problems.append('player_move.stance is one of: ' + ', '.join(STANCES))
     said = stance_of(action)
     if declared.get('stance') == 'advance' and said == 'hold':
-        problems.append('player_move.stance contradicts the player: he said the PC holds his position')
+        problems.append('player_move.stance contradicts the player: they said the PC holds their position')
     # The costly misreads: starting a fight or a rest the player never asked for.
     if declared.get('kind') == 'fight' and not _FIGHT_RE.search(_plain(action)) and classify(action) != 'fight':
-        problems.append('player_move.kind contradicts the player: he did not attack; never start a fight for him')
+        problems.append('player_move.kind contradicts the player: they did not attack; never start a fight for them')
     if declared.get('kind') == 'rest' and not _REST_RE.search(_plain(action)):
-        problems.append('player_move.kind contradicts the player: he did not ask to rest')
+        problems.append('player_move.kind contradicts the player: they did not ask to rest')
     if 'target' in declared and (not isinstance(declared['target'], str) or len(declared['target']) > 120):
         problems.append('player_move.target is a short name of what the move is aimed at')
     return problems
@@ -497,7 +497,7 @@ def shape_problems(text, player_action='', ask=None, call=False):
         for left, right in re.findall(r"(?i)\b(\w+) or (?:the )?(\w+)\?", sentence):
             said = left if left.casefold() in words else right if right.casefold() in words else None
             if said:
-                problems.append('Fix: the player already said which (%s). Do not ask him to choose again.' % said)
+                problems.append('Fix: the player already said which (%s). Do not ask them to choose again.' % said)
                 break
     return problems
 
@@ -506,7 +506,7 @@ def stance_problems(text, player_action='', stance=None):
     """Narration that moves the PC against the position the player said he holds."""
     stance = stance or stance_of(player_action)
     if stance == 'hold' and _MOVES_PC.search(_body(text)):
-        return ['Fix: the player said his character holds his position. Do not narrate him moving forward.']
+        return ['Fix: the player said their character holds their position. Do not narrate them moving forward.']
     return []
 
 

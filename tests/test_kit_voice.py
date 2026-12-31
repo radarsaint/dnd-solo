@@ -340,17 +340,17 @@ class HardeningGuardTests(VoiceTestCase):
     def test_overacting_is_not_a_licence_to_pad_or_to_feel_for_the_player(self):
         plan = self.showtime_plan()
         dealer = SHOWTIME_SPEECH['segments'][1:]
-        # Padding is advice (a note); the player's feelings and a private fact are refused.
+        # Padding and the player's feelings are advice (notes); a private fact is refused.
         for reason, kit_line in [
                 ('Padding: the turn repeats', 'Behold the lamplight on the old coins. Behold the lamplight on the old coins.'),
-                ('Padding: stock filler', 'Oh, the drama. The tension is palpable and every coin glitters.')]:
+                ('Padding: stock filler', 'Oh, the drama. The tension is palpable and every coin glitters.'),
+                ('It stands, as a note', 'Oh, the drama. Your heart pounds as the gamblers hold perfectly still.')]:
             with self.subTest(reason=reason):
                 notes = []
                 self.guarded({'segments': [{'speaker': 'Kit', 'text': kit_line, 'reacts_to': 'take in the whole room'}] + dealer},
                              plan, notes)
                 assert_advised(self, reason, notes)
         cases = [
-            ('Player agency', 'Oh, the drama. Your heart pounds as the gamblers hold perfectly still.'),
             ('paraphrases a private fact', 'Oh, the drama. Four pale gamblers, theatrically still.'),
         ]
         for reason, kit_line in cases:

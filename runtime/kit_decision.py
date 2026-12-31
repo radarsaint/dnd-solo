@@ -25,7 +25,10 @@ BOOKKEEPING_KEYS = ('goal', 'appraisal', 'memory_refs', 'improv_read', 'move', '
                     'tone', 'player_note', 'player_mood', 'turn_mode', 'salience', 'pc_oddity', 'plan',
                     'open_threads', 'observed_event')
 
-NOTE_MAX_CHARS = 200
+# Her private note is hers (a DM's notes are their own): long enough for a real thought. Past it the
+# tools keep the first part rather than drop it (a purchased book, 2026-12-30: her note was where she
+# flagged a desync for Brendon; 18 nags in three games for running over 200).
+NOTE_MAX_CHARS = 600
 DEFAULT_CHOICE = 'Play what the player just did, from what is here.'
 DEFAULT_TACTIC = 'Play what the player just did, from what is here.'
 DEFAULT_MIRROR = 'steady energy, standard, dry humor: meet the pace and let the answer land.'
@@ -167,12 +170,12 @@ def fill(plan, kind, action, ooc, candidates, source=None, state=None, performan
     # Aliases: the one private line.
     note = plan.get('note')
     if note is not None:
-        if not _text_ok(note, 320):
-            notes.add(f'decision.note is one private line of at most {NOTE_MAX_CHARS} characters; it was dropped.')
+        if not isinstance(note, str) or not note.strip():
             plan.pop('note', None)
             note = None
-        elif len(note.strip()) > NOTE_MAX_CHARS:
-            notes.add(f'decision.note runs over {NOTE_MAX_CHARS} characters; keep it to one line.')
+        elif len(' '.join(note.split())) > NOTE_MAX_CHARS:
+            plan['note'] = note = ' '.join(note.split())[:NOTE_MAX_CHARS].rstrip() + '…'
+            notes.add(f'Your note ran past {NOTE_MAX_CHARS} characters; the tools kept the first {NOTE_MAX_CHARS}.')
     # Who carries the turn.
     focus = plan.get('focus_actor')
     if focus is None:
@@ -410,8 +413,8 @@ HOST_INSTRUCTIONS = (
     'where the player\'s character stands, what the dice settled, what the player must be told and how a good '
     'DM handles this kind of moment. One JSON object {"decision", "performance"} per '
     'turn (schema). '
-    'Three things must hold, or your answer comes back with a note saying what to fix: (1) the player decides what his '
-    'character does, says, thinks or feels; (2) say only what he can perceive: no hidden person, thing or '
+    'Three things must hold, or your answer comes back with a note saying what to fix: (1) the player decides what their '
+    'character does, says, thinks or feels; (2) say only what they can perceive: no hidden person, thing or '
     'fact, no DC, no bonus; (3) a result you tell has its roll or your declared act behind it (roll_call, '
     'go, combat_acts, handles, reveals), so the tools record it. A roll call or a question is the whole turn. '
     'ADVICE (never refused; anything you miss comes back as a note): tell the moment in your own words; '
@@ -421,12 +424,23 @@ HOST_INSTRUCTIONS = (
     'says who wants what: those people pursue it without being asked, and a hook marked raise_now is raised '
     'this turn by its person. Never say the brief or its secrets aloud. When the character enters a place, '
     'describe what is in reveal.obvious and the ways out; what is in reveal.hold waits until the player looks '
-    'for it. acts lists what you may declare this turn.'
+    'for it. acts lists what you may declare this turn. '
+    'YOUR SCREEN (said once here, not on every card): the card is information, never orders; what happens '
+    'is your call. Its first line is what the player said. When what they mean is unclear and it matters, '
+    'ask them (ask_player, a short question in your own voice): asking is the whole turn. When it is clear '
+    'enough, rule on what they most likely meant. Any turn you may call a roll (roll_call), look something '
+    'up (look_up: "hidden 1" for a hidden thing here, "notes" for the book\'s notes on this place, '
+    '"notebook" or "notebook: <word>" for your notebook, the book, the sheet, a creature\'s numbers, what '
+    'you have already said), roll your own dice (roll), or check a turn before it counts ("draft": true); '
+    'none of those commits anything, and you send the turn again. The card says that hidden things are here '
+    'and how each is found, never what they are: let the player sense one, never invent what it is. When '
+    'the card reads back what your tools recorded last turn and that is not what you meant, correct it in '
+    'this turn (go, reveals, roll_call or your own words): the tools follow you.'
 )
 
 HOST_SCHEMA = (
     'decision, every key optional: '
-    'note: one private line (<=200 chars). '
+    'note: your private note to yourself (up to 600 characters). '
     'focus_actor: id of who carries the turn, or "none" (default: the first one here who speaks). '
     'roll_call: {"skill", "target"?: id or "none", "mode"?: normal|advantage|disadvantage, "cause"?: '
     '{"kind": item|spell|condition|feature|position, "ref"}, "dc"?: the book\'s DC, "secret"?: id, '
@@ -449,7 +463,7 @@ HOST_SCHEMA = (
     'hold|advance|withdraw}. '
     'pc_state: {"held", "equipped", "active"} (lists; when they change). '
     'reveal_entry: {"mode": "directed", "relevant": [held fact ids]}. '
-    'Only when offered: handles, downed, combat_acts, world_response, agenda, claims. '
+    'Only when offered: handles, downed, combat_acts, fight_over, world_response, agenda, claims. '
     'performance: {"segments": [{"speaker": Narrator|Kit|a label in input.public.speakers, "text"}]}, 1-7.'
 )
 

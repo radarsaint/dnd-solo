@@ -389,6 +389,22 @@ class Combatants(Base):
                              '**To Hit**: 1d20 (12) + 7 = `19`\n**Damage**: 2d10 (4, 5) [fire] = `9`')
         self.assertEqual(combat['hp']['reed_lurker'], 13)  # 22 from the book, minus 9
 
+    def test_the_player_sees_the_way_not_the_next_sections_title(self):
+        """At the table (a purchased starter, 2026-12-20): the next section's title, a monster's
+        name, sat in what the player could perceive ("The way to <title>."). What a good DM does:
+        "a path leads on"; the title stays behind the screen until they have been there. Who owns
+        it: the tools, which build what the player can perceive."""
+        from runtime.state_context import way_seen
+        started, runtime, act = self._session('1')
+        exits = {e['id']: e['description'] for e in runtime.player_view()['exits']}
+        self.assertEqual(exits.get('way_2'), 'A path leads on.')
+        self.assertNotIn('tollhouse', json.dumps(runtime.player_view()['exits']).casefold())
+        source, state = runtime.source(), runtime.load()[1]
+        self.assertEqual(way_seen(source, state, 'way_2', 'here'), 'A path leads on.')
+        link = source['areas']['to_2']['room_link']['room']
+        been = {**state, 'rooms': {'adv-x': {'state': {'room': {'path': link}}}}}
+        self.assertEqual(way_seen(source, been, 'way_2', 'here'), 'The way to Tollhouse.')
+
     def test_a_fight_in_a_compiled_room_runs_on_the_engine(self):
         started, runtime, act = self._session('3')
         self.assertNotIn('wight', self._public(started))

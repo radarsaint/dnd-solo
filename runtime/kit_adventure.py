@@ -65,6 +65,15 @@ _KEEP_HIDDEN = re.compile(
 _EXIT_NOUNS = frozenset(
     'path door doors ladder ladders stair stairs tunnel tunnels passage passages trail track '
     'lane hatch gate gates bridge road roads way steps'.split())
+def _way_seen(quote):
+    """The way as the player sees it, from the book's own word for it ("A trail leads on.")."""
+    noun = next((word for word in re.findall(r'[a-z]+', (quote or '').casefold()) if word in _EXIT_NOUNS
+                 and word not in ('way', 'doors', 'ladders', 'stairs', 'tunnels', 'passages', 'gates', 'roads')), None)
+    if not noun:
+        return 'A way on.'
+    return ('Steps lead on.' if noun == 'steps' else '%s %s leads on.' % ('An' if noun[0] in 'aeiou' else 'A', noun)).capitalize()
+
+
 _WAY_RE = re.compile(
     r'\b(?:leads?|leading|path|paths|door|doors|ladder|ladders|stair|stairs|tunnel|tunnels|'
     r'passage|passages|climbs?|runs?|return|returns|crosses?|crossing|drops?|trail|track|'
@@ -1685,7 +1694,8 @@ def draft_room(db, key, index, text, span=None, mapped=None):
             exits[way] = {
                 'name': f'the way to {label}', 'areas': [other, name], 'secret': False,
                 'aliases': [w for w in re.findall(r'[a-z0-9]+', label.casefold()) if len(w) >= 3][:8],
-                'labels': {other: f'The way to {label}.', name: f'The way back to {areas[other]["name"]}.'}}
+                'labels': {other: f'The way to {label}.', name: f'The way back to {areas[other]["name"]}.'},
+                'seen': {other: 'The way on.'}}
             prov[f'exits.{way}'] = {'offset': stage['from']['offset'], 'quote': stage['from']['quote']}
         prev = name
     seen_to = set()
@@ -1721,7 +1731,8 @@ def draft_room(db, key, index, text, span=None, mapped=None):
         exits[f'way_{_slug(c["to"])}'] = {
             'name': f'the way to {other["name"]}', 'areas': [near, side], 'secret': c['secret'],
             'aliases': aliases[:8],
-            'labels': {near: f'The way to {other["name"]}.', side: f'The way back to {loc["name"]}.'}}
+            'labels': {near: f'The way to {other["name"]}.', side: f'The way back to {loc["name"]}.'},
+            'seen': {near: _way_seen(c['quote'])}}
         for path in (f'areas.{side}', f'exits.way_{_slug(c["to"])}'):
             prov[path] = {'offset': c['offset'], 'quote': c['quote']}
     # The caps are per area: a staged location is several places' worth of text.

@@ -570,13 +570,20 @@ class PlayerAgencyTests(unittest.TestCase):
 
     def test_declared_actions_and_feelings_are_rejected(self):
         for speaker, line in (('Narrator', 'You nod and take the offered seat.'),
-                              ('Narrator', 'Your heart races as he turns the card.'),
-                              ('Kit', 'You feel the weight of every stare.'),
                               ('Narrator', 'He watches you hesitate at the door.'),
                               ('Dealer', 'So you agree, then. Ten gold.'),
                               ('Door-side player', 'You feel it too.')):
             with self.subTest(line=line), self.assertRaisesRegex(InvalidChange, 'Player agency'):
                 kit_guards.check_player_agency([seg(speaker, line)])
+
+    def test_his_inner_life_told_is_a_note_not_a_refusal(self):
+        # Brendon, 2026-12-31: taste guards commit and note. Acting for him is still refused.
+        for line in ('Your heart races as he turns the card.', 'You feel the weight of every stare.',
+                     'You remember the captain said as much.'):
+            with self.subTest(line=line):
+                kit_guards.check_player_agency([seg('Narrator', line)])
+                with self.assertRaisesRegex(InvalidChange, 'It stands, as a note'):
+                    kit_guards.check_inner_life([seg('Narrator', line)])
 
     def test_questions_conditions_and_perception_pass(self):
         kit_guards.check_player_agency([

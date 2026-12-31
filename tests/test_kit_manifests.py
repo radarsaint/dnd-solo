@@ -51,7 +51,11 @@ class Layers(Stalls):
 class StableFirst(Layers):
     def test_the_first_packet_carries_both_bodies_first(self):
         packet, _ = self.open_room()
-        self.assertEqual(list(packet)[:3], ['session_manifest', 'room_manifest', 'manifest_rule'])
+        # Her card leads, then the copies she keeps (card first, every packet).
+        keys = [k for k in packet if k != 'first_try']
+        self.assertEqual(keys[:3], ['session_manifest', 'room_manifest', 'manifest_rule'])
+        if 'first_try' in packet:
+            self.assertEqual(list(packet)[0], 'first_try')
         for layer in ('session_manifest', 'room_manifest'):
             self.assertEqual(packet[layer]['hash'], kit_manifest.digest(packet[layer]['body']))
         self.assertIn('personality_core', packet['session_manifest']['body'])   # the core, untrimmed
@@ -101,7 +105,10 @@ class EchoOrRehydrate(Layers):
         second, _ = self.bridge._layer('after-reload', changed)
         self.assertIn('body', second['room_manifest'])
         self.assertNotEqual(first['room_manifest']['hash'], second['room_manifest']['hash'])
-        self.assertIn('new_source_fact', second['room_manifest']['body']['dm_only']['unrevealed_facts'])
+        # The new hidden fact reaches her as one more handle, never its text (_unnamed_hidden).
+        self.assertEqual(len(second['room_manifest']['body']['dm_only']['hidden_here']),
+                         len(first['room_manifest']['body']['dm_only'].get('hidden_here') or ()) + 1)
+        self.assertNotIn('newly verified source condition', json.dumps(second))
 
     def test_same_id_changed_room_is_sent_and_rehydrated_then_cached(self):
         full = KitChatBridge(self.runtime).prepare(opening=True, one_pass=True, turn_id='source')

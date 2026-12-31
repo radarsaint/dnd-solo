@@ -439,10 +439,13 @@ class PlayTests(unittest.TestCase):
                          ['actor:uktarl/token']['truth'], 'waterdeep copper')
         changed_plan = RecordingModel().plan(packet['input']['private'])
         changed_plan['claims'] = [{**item, 'truth': 'silver piece', 'version': 'A silver piece.'}]
-        before = self.runtime.load()
-        with self.assertRaisesRegex(InvalidChange, 'already established'):
-            bridge.complete(packet['turn_id'], {'decision': changed_plan, 'performance': speech})
-        self.assertEqual(self.runtime.load(), before)
+        # Kit-first loop: the redefinition is set aside with a note; her turn counts and the
+        # established claim is unchanged.
+        result = bridge.complete(packet['turn_id'], {'decision': changed_plan, 'performance': speech})
+        self.assertIn('already established', json.dumps(result))
+        packet = bridge.prepare('I wait.', one_pass=True)
+        self.assertEqual(packet['input']['private']['claims_here']['established']
+                         ['actor:uktarl/token']['truth'], 'waterdeep copper')
 
 
 if __name__ == '__main__':

@@ -243,9 +243,9 @@ def _ahead(source, state, low, db=None):
             if not told.startswith('The book has no notes'):
                 out.append('The book\'s notes for you there: ' + told)
             if hidden:
-                out.append('%d hidden thing%s there; you will see %s on your card when he is there.' % (
+                out.append('%d hidden thing%s there; you will see %s on your card when they are there.' % (
                     len(hidden), '' if len(hidden) == 1 else 's', 'it' if len(hidden) == 1 else 'them'))
-        out.append('This is a place ahead of the player, %s; he has not been there.' % (
+        out.append('This is a place ahead of the player, %s; they have not been there.' % (
             'through %s' % name if name else 'one way on'))
         return ' '.join(out)
     return None

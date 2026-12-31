@@ -32,8 +32,8 @@ class AMoveWithMoreWordsIsFlagged(Variant):
         acts = packet['input']['private']['acts']
         self.assertEqual(acts['go']['hint'], 'way_3')
         card = '\n'.join(packet['first_try'])
-        self.assertIn('He goes to the Grinding Floor and stops at the way in', card)
-        self.assertIn('He goes on into the Grinding Floor.', card)
+        self.assertIn('They go to the Grinding Floor and stop at the way in', card)
+        self.assertIn('They go on into the Grinding Floor.', card)
 
     def pick(self, label, roll=False):
         bridge, packet = self.packet()
@@ -48,13 +48,13 @@ class AMoveWithMoreWordsIsFlagged(Variant):
         return bridge
 
     def test_inside_takes_him_inside(self):
-        self.pick('He goes on into')
+        self.pick('They go on into')
         self.assertEqual(where(self.runtime), ('adv-14f9a2c7-3', 'here'))
 
     def test_from_the_way_in_he_goes_inside_not_out(self):
         # Book A rerun (2026-12-15): stepping from the way in into the place read "You slip out
         # through the way to <a room beyond it>": the way in's exit is named from inside.
-        self.pick('He goes to the Grinding Floor and stops')
+        self.pick('They go to the Grinding Floor and stop')
         state = self.runtime.load()[1]
         tools = RoomAdjudicator()
         tools.source = self.runtime.source()
@@ -62,16 +62,16 @@ class AMoveWithMoreWordsIsFlagged(Variant):
         self.assertEqual(tools._exit_text('way_2', state, 'unseen'), 'You go into Grinding Floor unnoticed.')
 
     def test_the_door_stops_him_at_the_door(self):
-        self.pick('He goes to the Grinding Floor and stops')
+        self.pick('They go to the Grinding Floor and stop')
         room, area = where(self.runtime)
         self.assertEqual(room, 'adv-14f9a2c7-3')
         self.assertNotEqual(area, 'here')
 
     def test_inside_and_a_roll_in_one_turn(self):
-        bridge = self.pick('He goes on into', roll=True)
+        bridge = self.pick('They go on into', roll=True)
         self.assertEqual(where(self.runtime), ('adv-14f9a2c7-3', 'here'))
-        answered = bridge.prepare('14', one_pass=True)
-        self.assertEqual(answered.get('stage'), 'prepared_committed')
+        from kit_tells import answer_roll
+        _, answered = answer_roll(bridge, '14')
         self.assertIn('Boot shapes under the dust.', answered.get('spoken') or '')
 
 
@@ -116,6 +116,33 @@ class TheToolsRollIsAFlag(Variant):
                                                                           'text': 'Give me a Stealth roll for that.'}]}})
         self.assertEqual(self.runtime.load()[1]['pending_check']['skill'], 'stealth')
 
+    def test_her_roll_call_stands_whatever_she_made_of_the_rest_of_the_tools_line(self):
+        """A purchased starter, 2026-12-20: the tools' line was their summary and a roll call ("They
+        speak to the room. ... Roll Perception."). Her words call the roll when they tell the
+        sentence that calls it; the summary is hers to tell or leave."""
+        from runtime.kit_agent import _no_roll_unless_she_keeps
+        _, packet = self.packet()
+        body = {'acts': packet['input']['private']['acts'], 'action': self.LINE, 'events': [],
+                'public_event': 'They speak to the room. Roll Stealth for it.'}
+        kept = _no_roll_unless_she_keeps(body, {}, 'Shutter that lantern. Give me a Stealth roll.')
+        self.assertFalse(kept.get('no_roll'))
+        dropped = _no_roll_unless_she_keeps(body, {}, 'The stair creaks under you. Where do you look?')
+        self.assertTrue(dropped.get('no_roll'))
+
+    def test_no_roll_needed_and_they_go_on_is_one_ruling(self):
+        """A purchased starter adventure, 2026-12-30: "no roll needed" on the tools' roll flag and a go
+        in the same turn were refused at commit as a changed event, six times running, however she
+        rewrote her words. The move she named replaces the no-roll beat."""
+        bridge, packet = self.packet()
+        flag = kit_flags.build(packet['input']['private']['acts'])[0]
+        start = where(self.runtime)
+        exit_key = next(iter(packet['input']['private']['acts']['go']['exits']))
+        bridge.complete(packet['turn_id'], {'decision': {'flags': {flag['id']: 'b'},
+                                                         'go': {'exit': exit_key, 'how': 'walk'}},
+                                            'performance': SAID})
+        self.assertNotEqual(where(self.runtime), start)
+        self.assertFalse(self.runtime.load()[1].get('pending_check'))
+
     def test_call_it_keeps_the_roll(self):
         bridge, packet = self.packet()
         flag = kit_flags.build(packet['input']['private']['acts'])[0]
@@ -123,6 +150,30 @@ class TheToolsRollIsAFlag(Variant):
                                             'performance': {'segments': [{'speaker': 'Kit',
                                                                           'text': 'Roll Stealth for it.'}]}})
         self.assertEqual(self.runtime.load()[1]['pending_check']['skill'], 'stealth')
+
+
+class ASlipAnsweringAFlagIsANote(unittest.TestCase):
+    """Book A bench, 2026-12-19: "There is no flag 2 this turn" sent her turn back. The flags are
+    the tools' questions to her; a slip in answering one is a note, never her turn sent back."""
+    FLAG = {'id': '1', 'about': 'roll', 'options': [{'key': 'a', 'label': 'Call it', 'keep': True},
+                                                   {'key': 'b', 'label': 'Ask', 'ask': True}],
+            'silence': {'no_roll': True}}
+
+    def test_an_unknown_flag_or_option_is_set_aside_with_a_note(self):
+        plan = {'flags': {'2': 'a', '1': 'z'}}
+        chosen = kit_flags.apply(plan, [self.FLAG])
+        slips = ' '.join(item.get('slip') or '' for item in chosen)
+        self.assertIn('There was no flag 2 this turn', slips)
+        self.assertIn("Flag 1 has no option 'z'", slips)
+        self.assertEqual(plan.get('no_roll'), True)  # flag 1 counts as unanswered: its silence
+
+    def test_ask_without_a_question_counts_as_unanswered(self):
+        chosen = kit_flags.apply({'flags': {'1': 'b'}}, [self.FLAG])
+        self.assertIn('there was no ask_player', chosen[0]['slip'])
+        self.assertIsNone(chosen[0]['pick'])
+
+    def test_flags_that_are_not_an_object_are_set_aside(self):
+        self.assertIn('flags is an object', kit_flags.apply({'flags': ['a']}, [self.FLAG])[0]['slip'])
 
 
 class SheReadsAhead(Variant):
@@ -152,9 +203,12 @@ class TouchIsNotAFeeling(unittest.TestCase):
         for line in ('You feel under the stern seat for the plug.', 'You felt along the wall.',
                      'You feel cold water over your boots.'):
             check_player_agency([{'speaker': 'Narrator', 'text': line}])
+        from runtime.kit_guards import check_inner_life
+        for line in ('You feel under the stern seat for the plug.', 'You felt along the wall.'):
+            check_inner_life([{'speaker': 'Narrator', 'text': line}])
         for line in ('You feel afraid.', 'You feel relieved.', 'You feel the weight of every stare.'):
-            with self.assertRaises(InvalidChange):
-                check_player_agency([{'speaker': 'Narrator', 'text': line}])
+            with self.assertRaises(InvalidChange):   # a note now (check_inner_life), still caught
+                check_inner_life([{'speaker': 'Narrator', 'text': line}])
 
 
 class AWalkHomeIsOneMove(Variant):

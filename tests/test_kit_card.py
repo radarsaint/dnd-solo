@@ -53,12 +53,12 @@ class TheCardSays(unittest.TestCase):
                   'triggers': [{'id': 't', 'on': {'disturb': 'bed'}, 'actors': ['goblin_a']}]}
         state = {'area': 'hall', 'actors': {'goblin_a': {'conditions': ['hidden']}}}
         card = '\n'.join(kit_card.lines(source, state, {'kind': 'observe'}, {}))
-        self.assertIn('There are hidden things here. You are not told what they are yet', card)
+        self.assertIn('Hidden here (what each is stays off your card until it is found or you look it up):', card)
         self.assertIn('Hidden 1 (a creature): It stays hidden until the player disturbs the bed; then it '
-                      'attacks. If the player looks, his Perception roll has to beat its Stealth (+6) to notice '
-                      'it. While it sneaks and he is not looking, it makes a secret Stealth roll (d20+6) against '
-                      'his passive Perception, which works as his armor class: meet or beat it and it stays '
-                      'hidden; below it, he notices it.', card)
+                      'attacks. If the player looks, their Perception roll has to beat its Stealth (+6) to notice '
+                      'it. While it sneaks and they are not looking, it makes a secret Stealth roll (d20+6) against '
+                      'their passive Perception, which works as their armor class: meet or beat it and it stays '
+                      'hidden; below it, they notice it.', card)
         # Brendon, 2026-12-13: a passive never wins on its own.
         self.assertNotIn('without a roll', card)
         self.assertIn('Hidden 2 (a thing): It is in the bed: searching or opening the bed finds it.', card)
@@ -85,6 +85,19 @@ class OnThePacket(Stalls):
         self.assertIn('What usually works well here: If anyone would notice it just by being here', card)
         # Her eyes only: the card is never the public half of the packet.
         self.assertNotIn('Where things stand', json.dumps(packet['input'].get('public') or {}))
+
+    def test_the_card_is_the_situation_and_the_how_to_is_said_once(self):
+        """A DM's screen shows what is true now; how her tools work is in the session
+        instructions, not on every card, and the player's words come whole."""
+        self.go_in()
+        said = 'I look around the room. ' * 40 + 'And the last thing I say is this.'
+        self.bridge.manifests = True  # as a host is sent it: session and room bodies
+        packet = self.bridge.prepare(said, 'w', one_pass=True)
+        card = '\n'.join(packet['first_try'])
+        self.assertIn('And the last thing I say is this.', card)
+        self.assertNotIn('information for you, not orders', card)
+        self.assertNotIn('ask_player', card)
+        self.assertIn('information, never orders', packet['session_manifest']['body']['instructions'])
 
     def test_kit_can_recall_and_close_a_promise_she_made(self):
         self.go_in()
@@ -135,6 +148,26 @@ class Notebook(unittest.TestCase):
         self.assertNotIn('Lin', kit_notebook.look_up(source, state, 'revealed hollow'))
 
 
+class HerTellingStands(Stalls):
+    """At the table (a purchased starter, 2026-12-20): the tools wrote their own summary of the
+    player's act ("They speak to the room.", "Perception 8: failure.") and sent her turn back until
+    she repeated it. What a good DM does: tells the moment her way. Who owns it: her words; the
+    tools' summary is a reading, shown to her as a note."""
+
+    def test_the_tools_summary_she_left_out_is_a_note_and_her_turn_commits(self):
+        from unittest import mock
+        from runtime import kit_agent
+        from test_kit_combat_acts_slice2 import plan_for
+        self.go_in()
+        packet = self.bridge.prepare('I look around the room.', 'look', one_pass=True)
+        with mock.patch.object(kit_agent, '_engine_echo', return_value=False):  # the summary is not an echo here
+            done = self.bridge.complete('look', {'decision': plan_for(packet), 'performance': {'segments': [
+                {'speaker': 'Narrator', 'text': 'Lamplight finds the old stalls and the straw between them. What do you do?'}]}})
+        self.assertIn('Lamplight finds the old stalls', done['spoken'])
+        self.assertNotIn('You look around', done['spoken'])
+        self.assertTrue(any('Your tools recorded this' in note for note in done.get('notes') or ()), done.get('notes'))
+
+
 class SheAsks(unittest.TestCase):
     """look_up: a DM checking her notes. Nothing commits; she is told; she sends her turn again."""
 
@@ -153,6 +186,18 @@ class SheAsks(unittest.TestCase):
         self.assertIn('ghoul', told['for_kit_only']['hidden 1'].casefold())
         self.assertEqual(runtime.load()[0], before)
         self.assertIsNotNone(runtime.pending_kit_turn('q'), 'her turn still waits')
+
+    def test_what_is_hidden_is_nowhere_in_her_packet_only_its_handle(self):
+        """The card says hidden things are here and she is not told what; the room notes she is
+        sent agree: the hidden creature is a handle there too (a purchased starter, 2026-12-20:
+        the card said she was not told while her room notes held every hidden fact's text)."""
+        from test_kit_pending_rulings import crypt_bridge
+        runtime, bridge = crypt_bridge(self, start='nave')
+        bridge.manifests = True  # as a host is sent it: session and room bodies
+        packet = bridge.prepare('I look around the nave.', 'h', one_pass=True)
+        room = packet['room_manifest']['body']
+        self.assertIn('hidden 1', room['dm_only']['hidden_here'])
+        self.assertNotIn('ghoul', json.dumps(packet).casefold())
 
     def test_a_handle_not_on_her_card_is_refused_plainly(self):
         from runtime.state_context import InvalidChange

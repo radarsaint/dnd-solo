@@ -90,6 +90,42 @@ class Inward(unittest.TestCase):
 
 
 
+class GoIsAlwaysHers(GoInto):
+    """A purchased starter adventure, 2026-12-20 (three games, two refusals each): the player set off up the trail and
+    added "Kit, what does the forest look like?". The tools read the whole message as table talk and
+    left go off her screen, so her move was refused ("No exit is offered") and the character stayed
+    behind her words for turns."""
+
+    def test_play_with_an_aside_to_kit_offers_go_and_she_moves_him(self):
+        bridge = self.bridge()
+        start = self.runtime.source()['id']
+        packet = bridge.prepare('"Thanks for everything!" I wave and head off toward the mill yard. Kit, what does '
+                                'the road look like as I go?', one_pass=True)
+        offer = packet['input']['private']['acts']['go']
+        bridge.complete(packet['turn_id'], {'decision': {'go': {'exit': next(iter(offer['exits'])), 'how': 'walk'}},
+                                            'performance': SAID})
+        self.assertNotEqual(self.runtime.source()['id'], start)
+
+
+    def test_a_turn_read_as_table_talk_still_offers_go_and_she_moves_him(self):
+        """A purchased starter adventure, 2026-12-30: "Yes, Captain, I'll go" in a message with questions
+        in it was read as a question to the DM. That route skipped the offers, so her go was never on
+        her screen and the move she narrated was refused."""
+        for table_talk in (True, False):
+            with self.subTest(table_talk=table_talk):
+                self.setUp()
+                bridge = self.bridge()
+                start = self.runtime.source()['id']
+                said = ('Can I use my bonus action to grab my pack first? Then I head off toward the mill yard.'
+                        if not table_talk else 'Fine, I will go. What do you think, Kit?')
+                packet = bridge.prepare(said, one_pass=True, table_talk=table_talk)
+                self.assertTrue(packet.get('table_talk'), 'this turn is read as talk to Kit')
+                offer = packet['input']['private']['acts']['go']
+                bridge.complete(packet['turn_id'], {'decision': {'go': {'exit': next(iter(offer['exits'])), 'how': 'walk'}},
+                                                    'performance': SAID})
+                self.assertNotEqual(self.runtime.source()['id'], start)
+
+
 class TheMoveIsHers(GoInto):
     """Book A table test (2026-12-15): "I step out" read as leaving, she left go out, her words kept
     him where he was, and the engine moved him anyway. A read move is now her question to answer."""
@@ -128,7 +164,7 @@ class TheMoveIsHers(GoInto):
 
     def test_her_letter_moves_him(self):
         start, flag, _ = self.flagged('a')
-        self.assertTrue(flag['options'][0]['label'].startswith('He '))
+        self.assertTrue(flag['options'][0]['label'].startswith('They '))
         self.assertNotEqual(self.runtime.source()['id'], start)
 
     def test_a_misread_goes_on_the_list(self):
@@ -149,7 +185,7 @@ class TheMoveIsHers(GoInto):
 
     def test_unclear_words_she_asks_and_he_stays(self):
         def ask(flag):
-            return next(o['key'] for o in flag['options'] if 'ask him what he means' in o['label'])
+            return next(o['key'] for o in flag['options'] if 'ask them what they mean' in o['label'])
         bridge = self.bridge()
         start = self.runtime.source()['id']
         packet = bridge.prepare('I head for the mill yard.', one_pass=True)
@@ -162,17 +198,25 @@ class TheMoveIsHers(GoInto):
         self.assertEqual(self.runtime.source()['id'], start)
         self.assertTrue(self.runtime.committed_kit_turn(packet['turn_id'])['flags'][0]['asked'])
 
-    def test_unclear_without_a_question_says_where_it_goes(self):
-        from runtime.state_context import InvalidChange
-        with self.assertRaises(InvalidChange) as caught:
-            self.flagged(lambda flag: next(o['key'] for o in flag['options'] if o.get('ask')))
-        self.assertIn('put your question in ask_player', str(caught.exception))
+    def slipped(self, answer):
+        """Her flag answer slips: the turn commits, he stays, and her notes say what slipped."""
+        bridge = self.bridge()
+        start = self.runtime.source()['id']
+        packet = bridge.prepare('I head for the mill yard.', one_pass=True)
+        from runtime import kit_flags
+        flag = kit_flags.build(packet['input']['private']['acts'])[0]
+        result = bridge.complete(packet['turn_id'], {'decision': {'flags': {flag['id']: answer(flag)}},
+                                                     'performance': SAID})
+        self.assertEqual(self.runtime.source()['id'], start)
+        return ' '.join(result.get('notes') or [])
 
-    def test_a_letter_that_is_not_there_says_which_are(self):
-        from runtime.state_context import InvalidChange
-        with self.assertRaises(InvalidChange) as caught:
-            self.flagged('z')
-        self.assertIn('pick one of a,', str(caught.exception))
+    def test_unclear_without_a_question_is_a_note_and_he_stays(self):
+        notes = self.slipped(lambda flag: next(o['key'] for o in flag['options'] if o.get('ask')))
+        self.assertIn('there was no ask_player, so it counts as unanswered', notes)
+
+    def test_a_letter_that_is_not_there_is_a_note_naming_which_are(self):
+        notes = self.slipped(lambda flag: 'z')
+        self.assertIn("has no option 'z' (the options were a,", notes)
 
 if __name__ == '__main__':
     unittest.main()

@@ -435,11 +435,19 @@ def read_spoken(path):
     return found
 
 
+OWN_NUMBER = re.compile(r'\byour\s+(?:[\w-]+\s+){0,3}$', re.I)
+
+
 def leaks(spoken, said=''):
-    """Rules numbers or host tool talk in what the player saw (not counting his own words)."""
+    """Rules numbers or host tool talk in what the player saw (not counting his own words).
+
+    His own sheet is his: "your AC is 18" or "your spell save DC is 13" is the DM reading him his
+    own numbers, never a leak (a kf3 game flagged Kit answering "remind me my AC")."""
     hits = []
     for pattern in LEAKS:
         for match in pattern.finditer(spoken or ''):
+            if OWN_NUMBER.search((spoken or '')[max(0, match.start() - 40):match.start()]):
+                continue
             if match.group(0).casefold() not in (said or '').casefold() and match.group(0) not in hits:
                 hits.append(match.group(0))
     return hits
@@ -505,7 +513,14 @@ def cmd_record(args):
     if not rolled and (key_step.get('ending') is True or index == len(state['path']) - 1):
         # The script is done. Whether the adventure ended is the runtime's to say (report, #248).
         state['script_complete'] = True
-    state['pending_roll'] = roll_call(record['spoken'])  # Kit's words decide; prepare's stage names results too
+    # Whether a roll waits on the player is the runtime's record, not a guess from words: "check
+    # under the stool" is no roll call (Book A bench, 2026-12-19). Words only for a line that did not
+    # come from a runtime turn, or when the save is unreadable.
+    waiting = waiting_check(Path(state['db'])) if state.get('db') and record.get('turn_id') else None
+    state['pending_roll'] = (roll_call(record['spoken']) if waiting is None else
+                             ({'skill': waiting['skill'], 'save': bool(waiting.get('save')),
+                               'line': 'the runtime holds a called %s check' % waiting['skill']}
+                              if waiting else None))
     save(state)
     print(json.dumps({'recorded': index + 1, 'of': len(state['path']), 'roll_answer': bool(rolled),
                       'elapsed_s': elapsed, 'over_cap': record['over_cap'], 'silent': not record['spoken'],
@@ -621,12 +636,38 @@ def runtime_ending(state):
         return dict(evidence, verified=False, reason='the runtime ended on the wrong ending', failures=[{
             'kind': 'wrong_ending', 'reason': 'the runtime ended on %s (%s); the key expects %s' % (
                 module.get('ending'), module.get('kind'), json.dumps(want))}])
+    key_ending = state['key'].get('ending')
+    if not want and isinstance(key_ending, dict) and key_ending.get('any') is True:
+        # Free play: no script and no expected ending; any ending the save records is the game finished.
+        return dict(evidence, verified=True, failures=[],
+                    reason='the runtime ended on %s (%s); free play takes any ending' % (
+                        module.get('ending'), module.get('kind')))
     if not want:
         return dict(evidence, verified=None, failures=[],
                     reason='the runtime ended on %s (%s), but the key names no kind or id to match' % (
                         module.get('ending'), module.get('kind')))
     return dict(evidence, verified=True, failures=[],
                 reason='the runtime ended on %s (%s), as the key expects' % (module.get('ending'), module.get('kind')))
+
+
+def waiting_check(db):
+    """The check the runtime holds open for the player (its saved pending_check), {} when none,
+    or None when the save cannot be read."""
+    import sqlite3
+    if not db or not Path(db).is_file():
+        return None
+    try:
+        con = sqlite3.connect('file:%s?mode=ro' % Path(db).as_posix(), uri=True)
+        try:
+            row = con.execute('SELECT body FROM snapshots ORDER BY revision DESC LIMIT 1').fetchone()
+        finally:
+            con.close()
+        check = (json.loads(row[0]) if row else {}).get('pending_check')
+    except (sqlite3.Error, ValueError):
+        return None
+    if not isinstance(check, dict) or check.get('held') or not check.get('skill'):
+        return {}
+    return check
 
 
 def secret_reveals(db):

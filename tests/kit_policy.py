@@ -37,5 +37,7 @@ def decision_notes(runtime, turn_id, plan):
 # A narration that states rules no runtime procedure backs: a mechanics miss, refused with one
 # retry (style misses are only notes now). Machinery tests use it as their rejected performance.
 RULES_MISS = {'segments': [{'speaker': 'Narrator', 'text': 'The rules are simple: highest card takes the pot.'}]}
-# A decision the engine refuses: advantage from an item the PC is not holding (decision.roll_call).
-UNHELD_ADVANTAGE = {'skill': 'perception', 'mode': 'advantage', 'cause': {'kind': 'item', 'ref': 'brass spyglass'}}
+# A decision the engine refuses: a roll call no die can be rolled for (decision.roll_call, a door).
+# (Advantage from an item the tools read as not held was the sample; since the Kit-first loop that
+# is the tools' reading, a note, and her call stands.)
+MALFORMED_ROLL_CALL = {'skill': 'perception', 'mode': 'sideways', 'cause': {'kind': 'item', 'ref': 'brass spyglass'}}

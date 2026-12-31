@@ -318,6 +318,13 @@ class SpeedrunHarnessTests(unittest.TestCase):
         self.assertIn('outside the repo', out.getvalue())
         self.assertFalse((ROOT / 'speedrun-run').exists())
 
+    def test_his_own_sheet_numbers_are_his_not_a_leak(self):
+        # He asked "remind me my AC": the DM reads him his own sheet. A monster's AC still leaks.
+        self.assertEqual(speedrun.leaks('Your AC is 18 with the shield, but call it 16.'), [])
+        self.assertEqual(speedrun.leaks('Your spell save DC is 13.'), [])
+        self.assertEqual(speedrun.leaks("The ogre's AC is 11, and your AC is 18."), ['AC is 11'])
+        self.assertEqual(speedrun.leaks('Roll Perception, DC 15.'), ['DC 15'])
+
     def test_rules_numbers_and_tool_talk_the_player_sees_are_logged_as_leaks(self):
         self.init('nudged')
         self.sr('next')
@@ -476,12 +483,49 @@ class EndingsAreTheRuntimes(unittest.TestCase):
         self.assertNotClean(report)
         self.assertIsNone(report['ending_check']['verified'])
 
+    def test_free_play_takes_any_ending_the_save_records(self):
+        self.play_script()
+        report = self.report(self.map_save(barge_ticks=6), {'any': True})
+        self.assertTrue(report['ending_check']['verified'])
+
     def test_missing_status_is_a_failure(self):
         self.play_script()
         with mock.patch.object(speedrun, '_kit', return_value=(1, '', 'database is locked', 0.1)):
             report = self.report()
         self.assertNotClean(report)
         self.assertEqual(report['failures_by_kind'], {'missing_status': 1})
+
+
+class TheRuntimeSaysWhetherARollWaits(unittest.TestCase):
+    """Book A bench, 2026-12-19: "check under the stool" was read as a roll call and the player was
+    made to roll twice. A runtime turn's roll is the save's pending_check, not a word in her lines."""
+
+    def save(self, state):
+        import sqlite3
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        db = Path(temp.name) / 'kit.sqlite'
+        con = sqlite3.connect(db)
+        con.execute('CREATE TABLE snapshots (revision INTEGER, body TEXT)')
+        con.execute('INSERT INTO snapshots VALUES (1, ?)', (json.dumps(state),))
+        con.commit()
+        con.close()
+        return db
+
+    def test_a_called_check_waits(self):
+        check = {'skill': 'investigation', 'ability': 'int', 'target': 10, 'called_turn': 't'}
+        self.assertEqual(speedrun.waiting_check(self.save({'pending_check': check}))['skill'], 'investigation')
+
+    def test_no_check_means_no_roll_whatever_the_words(self):
+        self.assertEqual(speedrun.waiting_check(self.save({'area': 'x'})), {})
+        self.assertIsNotNone(speedrun.roll_call('Kit: You check under the stool.'))  # the words alone would
+
+    def test_a_held_description_is_no_roll(self):
+        held = {'skill': 'perception', 'ability': 'wis', 'target': 0, 'called_turn': 't', 'held': {'area': 'a'}}
+        self.assertEqual(speedrun.waiting_check(self.save({'pending_check': held})), {})
+
+    def test_an_unreadable_save_falls_back(self):
+        self.assertIsNone(speedrun.waiting_check(Path(tempfile.gettempdir()) / 'no-such-kit.sqlite'))
 
 
 if __name__ == '__main__':

@@ -131,7 +131,8 @@ def view(source, state, kind, table_talk=False, held=False, action=None):
     facts = source['facts']
     area = state.get('area')
     near = pointed(source, split['detail'], action)
-    exits = [str(((edge or {}).get('labels') or {}).get(area) or edge.get('name') or key)
+    from .state_context import way_seen
+    exits = [way_seen(source, state, key, area)
              for key, edge in (source.get('exits') or {}).items()
              if isinstance(edge, dict) and area in (edge.get('areas') or ()) and not edge.get('secret')]
     return {'rule': REVEAL_RULE, 'area': state.get('area'), 'exits': exits,
@@ -193,7 +194,7 @@ def check_spoken(reveal, segments, source=None, plan=None, action=None):
         unpointed = [key for key in sorted(relevant) if key in facts and
                      key.casefold() not in said and not (_cues(facts[key].get('text') or '') & said)]
         require(not unpointed, 'Room entry, progressive reveal: the player did not point at ' +
-                ', '.join(unpointed) + '; hold it, or give it only where his words direct')
+                ', '.join(unpointed) + '; hold it, or give it only where their words direct')
     # What the obvious layer may name: the shown facts, who is here, the area and its ways on.
     here = [' '.join(str(a.get(k) or '') for k in ('name', 'label', 'title'))
             for a in (source.get('actors') or {}).values()

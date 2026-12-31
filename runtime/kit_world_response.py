@@ -40,6 +40,11 @@ def offer(source, state, body):
 def check(value, offered, plan):
     if value is None:
         return None
+    named = {v for v in value.values() if isinstance(v, str)} if isinstance(value, dict) else set()
+    if 'wait' in named and not named & {'reveal', 'start_combat'}:
+        # The world waits: nothing moves, so nothing here can send her turn back (Book A bench,
+        # 2026-12-19: {"choice": "wait", ...} for a miller who only talked was refused for its form).
+        return None
     require(offered, 'world_response was not offered on this turn')
     require(isinstance(value, dict) and set(value) == {'act', 'actors', 'why'},
             'world_response was sent without all three of its parts. It works as '
