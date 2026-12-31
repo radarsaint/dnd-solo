@@ -123,6 +123,26 @@ def keeps_pending_check(event):
 FIGHT_ON = ('awaiting_initiative', 'running')
 
 
+def way_seen(source, state, key, area):
+    """An exit as the player sees it from ``area``: the way itself ("A trail leads on.") until they
+    have been where it goes, then its label. A book's next section is a DM's title, not something
+    on a signpost (a purchased starter, 2026-12-20: the next chapter's title, a monster's name, sat
+    in what the player could perceive). Exits without a ``seen`` line keep their label."""
+    edge = (source.get('exits') or {}).get(key) or {}
+    label = str((edge.get('labels') or {}).get(area) or edge.get('name') or key)
+    seen = (edge.get('seen') or {}).get(area)
+    other = next((a for a in edge.get('areas') or () if a != area), None)
+    if not seen or other in set((state or {}).get('visited') or ()):
+        return label
+    # A way into another room file: been there when that room is in this session's archive.
+    link = str((((source.get('areas') or {}).get(other) or {}).get('room_link') or {}).get('room') or '')
+    norm = lambda path: str(path).replace('\\', '/').casefold()
+    if link and any(norm((((room or {}).get('state') or {}).get('room') or {}).get('path') or '') == norm(link)
+                    for room in ((state or {}).get('rooms') or {}).values()):
+        return label
+    return str(seen)
+
+
 def in_combat(state):
     """The one engine-owned answer to "is a fight on?". ON when initiative is called (the
     engine or a book trigger: state['combat'] awaiting initiative or running) or a record step
@@ -1737,7 +1757,7 @@ class Runtime:
             if state['area'] not in edge['areas']:
                 continue
             other = next(a for a in edge['areas'] if a != state['area'])
-            exits.append({'id': key, 'description': edge['labels'][state['area']],
+            exits.append({'id': key, 'description': way_seen(source, state, key, state['area']),
                           'known_destination': source['areas'][other]['name'] if other in state['visited'] else None})
         return {
             'area': source['areas'][state['area']]['name'],

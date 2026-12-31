@@ -131,7 +131,8 @@ def view(source, state, kind, table_talk=False, held=False, action=None):
     facts = source['facts']
     area = state.get('area')
     near = pointed(source, split['detail'], action)
-    exits = [str(((edge or {}).get('labels') or {}).get(area) or edge.get('name') or key)
+    from .state_context import way_seen
+    exits = [way_seen(source, state, key, area)
              for key, edge in (source.get('exits') or {}).items()
              if isinstance(edge, dict) and area in (edge.get('areas') or ()) and not edge.get('secret')]
     return {'rule': REVEAL_RULE, 'area': state.get('area'), 'exits': exits,

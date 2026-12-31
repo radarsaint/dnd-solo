@@ -378,8 +378,8 @@ def _visible_here(source, state, area):
 def _ways_on(source, state, area):
     exits = source.get('exits') or {}
     known = (state or {}).get('known_exits') or [key for key, edge in exits.items() if not edge.get('secret')]
-    return [((exits[key].get('labels') or {}).get(area) or exits[key].get('name') or key)
-            for key in known if area in (exits.get(key) or {}).get('areas', ())]
+    from .state_context import way_seen
+    return [way_seen(source, state, key, area) for key in known if area in (exits.get(key) or {}).get('areas', ())]
 
 
 def approach_frame(source, state, story=None):

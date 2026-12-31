@@ -101,7 +101,10 @@ class EchoOrRehydrate(Layers):
         second, _ = self.bridge._layer('after-reload', changed)
         self.assertIn('body', second['room_manifest'])
         self.assertNotEqual(first['room_manifest']['hash'], second['room_manifest']['hash'])
-        self.assertIn('new_source_fact', second['room_manifest']['body']['dm_only']['unrevealed_facts'])
+        # The new hidden fact reaches her as one more handle, never its text (_unnamed_hidden).
+        self.assertEqual(len(second['room_manifest']['body']['dm_only']['hidden_here']),
+                         len(first['room_manifest']['body']['dm_only'].get('hidden_here') or ()) + 1)
+        self.assertNotIn('newly verified source condition', json.dumps(second))
 
     def test_same_id_changed_room_is_sent_and_rehydrated_then_cached(self):
         full = KitChatBridge(self.runtime).prepare(opening=True, one_pass=True, turn_id='source')

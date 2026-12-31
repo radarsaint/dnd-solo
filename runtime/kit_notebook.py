@@ -57,8 +57,7 @@ def card_lines(source, state):
             by_topic[topic] = _sentence(prefix, text, _CARD_TEXT_LIMIT)
     if not by_topic:
         return []
-    return [*by_topic.values(), 'You can check these notes with `look_up` using "notebook" or a search like '
-            '"notebook: bridge". Reading the notebook keeps your turn open.']
+    return [*by_topic.values()]  # how to read more: said once, in the session instructions
 
 
 def look_up(source, state, query=''):

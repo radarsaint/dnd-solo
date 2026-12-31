@@ -7792,7 +7792,17 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
     if body.get('story_due') and not ask:
         # An undelivered primary hook is overdue: its NPC raises it now (runtime/kit_brief.py).
         advise(kit_brief.check_raised, body['story_due'], source, {'area': body['story_area']}, spoken)
-    untold = []  # results she left out: back to her once, never said for her
+    untold = []  # results of her declared acts she has not seen: back to her once, never said for her
+    recorded = []  # the tools' own summary she left out: a note, never a refusal
+    played_out = bool((body.get('declared') or {}).get('public')) or bool(body.get('combat_acts')) or bool(body.get('go'))
+    # What the dice settled and the player is owed (a find, a learned claim, a knowledge answer, blows
+    # and damage) keeps narration's one retry; so do her own moves, resolved after she wrote. The
+    # tools' summary of the player's own act ("They speak to the room.", a failed roll's bare
+    # "Perception 8: failure") is a note: her telling of it stands.
+    owed = played_out or bool(body.get('rewind')) or bool(body.get('knowledge_answer')) or any(
+        event.get('type') in ('reveal_fact', 'claim_learned', 'combat_state', 'pc_resources', 'damage')
+        for event in body.get('events') or ())
+    unseen = untold if owed else recorded
     if ask:
         advise(kit_agenda.check_ask_spoken, speech['segments'], ask)
     elif _engine_echo(body):
@@ -7805,7 +7815,7 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
         # line never follows Kit's closing remark (watchroom T6): it goes before her handoff.
         floor = untold_sentences(spoken, body['public_event'])
         if floor:
-            untold.append(floor)
+            unseen.append(floor)
     elif body['kind'] == 'kit_ruling':
         # The engine decided nothing: its line ("How are you doing that...?") is a prompt for
         # Kit, not something the player hears over her (a purchased-book playtest: printed above
@@ -7814,7 +7824,13 @@ def checked_record(body, plan, speech, performance_variant, source=None, degrade
     elif body['kind'] not in ('social', 'opening', 'feature_act'):
         floor = untold_sentences(spoken, body['public_event'])
         if floor:
-            untold.append(floor)
+            unseen.append(floor)
+    if recorded:
+        # The tools' own summary of the turn is a reading, never lines she must echo (Kit-first
+        # loop; a purchased starter, 2026-12-20: "They speak to the room." and "You hold your
+        # ground and wait for them to come to you." sent her turn back until she repeated them).
+        notes.append('Your tools recorded this, and your words did not tell it: "%s" If it matters to the '
+                     'player, tell it next turn in your own way.' % ' '.join(recorded))
     declared = body.get('declared')
     if declared and declared.get('public'):
         # Kit performed the attempt; the engine's outcome of her declared act follows it, and
@@ -8426,8 +8442,7 @@ def last_turn_readback(runtime):
         told.append(f'{"an" if waiting[:1] in "aeiou" else "a"} {waiting} roll is waiting on them')
     if not told:
         told.append(f'nothing in the world changed; they are still in {here}')
-    return ('Last turn, your tools recorded: ' + '; '.join(dict.fromkeys(told)) + '. If that is not what you '
-            'meant, correct it this turn (go, reveals, roll_call or your own words) and the tools follow you.')
+    return 'Last turn, your tools recorded: ' + '; '.join(dict.fromkeys(told)) + '.'
 
 
 def roll_reading_line(reading):
@@ -8523,7 +8538,6 @@ def first_try_lines(runtime, body, planning_input):
         knowing = kit_card.knowledge_line(body.get('knowledge_read'))
         if knowing:
             lines.append(knowing)
-        lines.append(kit_card.YOUR_TOOLS)
         said = kit_card.player_words(body)
         if said:
             lines.insert(0, said)  # a DM starts from what the player said
@@ -9509,11 +9523,39 @@ class KitChatBridge:
                    if (turn.get('trace') or {}).get('move') == 'window_ask' and
                    (turn.get('interstitial') or {}).get('deferred_action_id') == deferred_action_id)
 
+    def _unnamed_hidden(self, room):
+        """Her room notes without the identity of what is hidden here (kit-sees-that-not-what): her
+        card says hidden things are here, how each is found, and gives each a handle; what one is
+        comes on a passed roll or her own look_up. The book's notes (who people really are, how
+        things work) stay: a DM knows her book. A purchased starter, 2026-12-20: the card said "You
+        are not told what they are yet" while the room body held every hidden fact's text."""
+        dm_only = room.get('dm_only')
+        source = self.runtime.source() or {}
+        if not isinstance(dm_only, dict) or str(room.get('source_id') or '') not in ('', str(source.get('id') or '')):
+            return room  # a room ahead (arrival preview): its own source decides, as before
+        from . import kit_card
+        _, state = self.runtime.load()
+        hidden = kit_card.hidden_things(source, state)
+        handles = {key: handle for handle, _, key, _ in hidden}
+        if not handles:
+            return room
+        guarded = dict(dm_only)
+        facts = guarded.get('unrevealed_facts')
+        if isinstance(facts, dict):
+            guarded['unrevealed_facts'] = {key: fact for key, fact in facts.items() if key not in handles}
+        actors = guarded.get('actors')
+        if isinstance(actors, dict):
+            guarded['actors'] = {key: actor for key, actor in actors.items() if key not in handles}
+        guarded['hidden_here'] = sorted(handles.values(), key=lambda h: int(h.split()[-1]))
+        return {**room, 'dm_only': guarded}
+
     def _layer(self, turn_id, packet):
         """SessionManifest, RoomManifest, TurnDelta (kit_manifest). A body the host was sent
         recently is replaced by its hash."""
         parts = kit_manifest.split(packet)
         session, room, delta = parts
+        room = self._unnamed_hidden(room)
+        parts = (session, room, delta)
         full_room = room
         scene, fighting = self._scene_now(room, delta)
         if self.compact:
