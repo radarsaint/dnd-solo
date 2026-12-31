@@ -116,6 +116,19 @@ class TheToolsRollIsAFlag(Variant):
                                                                           'text': 'Give me a Stealth roll for that.'}]}})
         self.assertEqual(self.runtime.load()[1]['pending_check']['skill'], 'stealth')
 
+    def test_her_roll_call_stands_whatever_she_made_of_the_rest_of_the_tools_line(self):
+        """A purchased starter, 2026-12-20: the tools' line was their summary and a roll call ("They
+        speak to the room. ... Roll Perception."). Her words call the roll when they tell the
+        sentence that calls it; the summary is hers to tell or leave."""
+        from runtime.kit_agent import _no_roll_unless_she_keeps
+        _, packet = self.packet()
+        body = {'acts': packet['input']['private']['acts'], 'action': self.LINE, 'events': [],
+                'public_event': 'They speak to the room. Roll Stealth for it.'}
+        kept = _no_roll_unless_she_keeps(body, {}, 'Shutter that lantern. Give me a Stealth roll.')
+        self.assertFalse(kept.get('no_roll'))
+        dropped = _no_roll_unless_she_keeps(body, {}, 'The stair creaks under you. Where do you look?')
+        self.assertTrue(dropped.get('no_roll'))
+
     def test_call_it_keeps_the_roll(self):
         bridge, packet = self.packet()
         flag = kit_flags.build(packet['input']['private']['acts'])[0]

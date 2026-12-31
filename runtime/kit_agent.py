@@ -6980,7 +6980,11 @@ def _no_roll_unless_she_keeps(body, plan, spoken=None):
     if kit_flags.keeps_roll(chosen):
         return body
     unanswered = any(item.get('about') == 'roll' and item.get('pick') is None for item in chosen)
-    if unanswered and (spoken is None or not untold_sentences(spoken, body.get('public_event') or '')):
+    # Her words call the roll when they tell the tools' sentence that calls it ("Roll Perception."),
+    # whatever she made of the rest of their line ("They speak to the room.").
+    calls = ' '.join(part for part in _SENTENCE_END.split(body.get('public_event') or '')
+                     if re.search(r'\broll\b', part, re.I)) or body.get('public_event') or ''
+    if unanswered and (spoken is None or not untold_sentences(spoken, calls)):
         return body
     event = {'type': 'beat', 'tags': ['no_roll'],
              'evidence': 'Player declared: %s. Resolution: the tools called a roll; Kit ruled without it.'
