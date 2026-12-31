@@ -9677,11 +9677,11 @@ class KitChatBridge:
             loaded_id = None
         notice = kit_manifest.rejection_notice(recent, hashes['session'])
         if notice:
-            layered = {**{k: layered[k] for k in ('session_manifest', 'room_manifest', 'manifest_rule')
+            layered = {**{k: layered[k] for k in ('first_try', 'session_manifest', 'room_manifest', 'manifest_rule')
                           if k in layered},
                        'rejection_notice': notice,
                        **{k: v for k, v in layered.items()
-                          if k not in ('session_manifest', 'room_manifest', 'manifest_rule')}}
+                          if k not in ('first_try', 'session_manifest', 'room_manifest', 'manifest_rule')}}
         # Persona refresh: a cached session leaves the core with the host's earliest context, where
         # it drifts. The whole core comes again once per scene (a room left, a fight over), and a
         # short voice anchor rides every packet.

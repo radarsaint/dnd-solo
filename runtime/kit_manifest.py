@@ -85,9 +85,14 @@ def layered(packet, cached_session=False, cached_room=False, parts=None, hashes=
     ``parts``/``hashes``: a split(packet) and its digests the caller already made."""
     session, room, delta = parts or split(packet)
     hashes = hashes or {'session': digest(session), 'room': digest(room)}
-    out = {'session_manifest': {'hash': hashes['session'], **({'cached': True} if cached_session else {'body': session})},
+    # Her card leads (the cue card first, every packet): what she reads first is the turn, then the
+    # copies she keeps. Order inside one message does not change what a host can cache across
+    # messages; a resent room body (6k characters) once stood between her and her card.
+    card = {'first_try': delta['first_try']} if 'first_try' in delta else {}
+    out = {**card,
+           'session_manifest': {'hash': hashes['session'], **({'cached': True} if cached_session else {'body': session})},
            'room_manifest': {'hash': hashes['room'], **({'cached': True} if cached_room else {'body': room})},
-           'manifest_rule': MANIFEST_RULE, **delta}
+           'manifest_rule': MANIFEST_RULE, **{k: v for k, v in delta.items() if k != 'first_try'}}
     return out, hashes, room
 
 
