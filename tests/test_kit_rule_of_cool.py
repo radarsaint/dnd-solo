@@ -20,9 +20,15 @@ class TheLedgerLetsTheMomentThrough(unittest.TestCase):
         kit_guards.check_public_numbers(said('A nat 1. Your boot finds the one loose stone.'))
 
     def test_the_numbers_themselves_still_stay_in_the_ledger(self):
-        for line in ('That is a DC 15 check.', 'Roll 1d20+4 for it.', 'You need a d20 for this.'):
+        for line in ('That is a DC 15 check.', 'Roll 1d20+4 for it.', 'Roll a d20 + 5.', 'It does 2d6.'):
             with self.subTest(line=line), self.assertRaises(InvalidChange):
                 kit_guards.check_public_numbers(said(line))
+
+
+    def test_naming_the_die_is_how_a_dm_teaches_the_roll(self):
+        # kf3: refused once in every game; the die is not the math.
+        kit_guards.check_public_numbers(said('Roll a d20 for Perception and tell me the total.'))
+        kit_guards.check_public_numbers(said("Grab a d20: that's your Stealth roll."))
 
 
 class HerDiceSayIt(unittest.TestCase):

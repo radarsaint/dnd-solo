@@ -881,7 +881,9 @@ PUBLIC_NUMBER_PATTERNS = (
     ('a DC', re.compile(r"\bdc ?\d+|\bdifficulty (?:class )?(?:of )?\d+", re.I)),
     ('an opposed number', re.compile(r"\bvs\.? ?(?:dc ?|passive \w+ ?)?\d+|\bversus \d+|\bmeets (?:dc ?)?\d+", re.I)),
     ('a roll total', re.compile(r"\(\s*(?:passive\s+)?" + _SKILL_NAMES + r"\s+\d+", re.I)),
-    ('a die expression', re.compile(r"\bd(?:4|6|8|10|12|20|100)\s*[+-]\s*\d+|\b\d+d\d+\b|\bd20\b", re.I)),
+    # Die math, not the die: "roll a d20 and add your Perception" is how a DM teaches a new
+    # player to roll (kf3, 2026-12-30: refused once in every game). "d20 + 5" or "2d6" stays here.
+    ('a die expression', re.compile(r"\bd(?:4|6|8|10|12|20|100)\s*[+-]\s*\d+|\b\d+d\d+\b", re.I)),
 )
 SIGNED_MODIFIER = _lazy.regex(
     _SKILL_NAMES + r"(?:\s+(?:check|roll|save|saving throw|bonus|modifier))?[,:]?\s*(?:at |of |is )?[+\u2212-]\s?\d+"
