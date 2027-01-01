@@ -78,7 +78,7 @@ Code older than the Module Map is still on the live path. `kit_scenes` scores pl
 decides whether a boxed read-aloud may be spoken (`opening_screen`), waits for the player's Yes
 (`awaits_yes`), and hands a Map place with no read-aloud to Kit to narrate (`host_opens`). The skim's
 own preparation path (a host skim of the opening pages, `kit_labels`, `kit_rulings`, `kit_links`) is
-offered only when a save already chose it. New preparation work belongs in the Module Map.
+offered only when a save already chose it. New preparation work belongs in the Module Map. Starting a prepared but unmapped book returns the map route (`awaiting_map`), never the legacy skim.
 
 ## 4. A turn
 
@@ -132,8 +132,8 @@ opens in this room from wherever the PC stands, and reveals its fact here; arriv
 opens that room's ways too. Every route produces it: Kit's `roll_call.secret` (a pass reveals it and
    the player hears its `player_text`), the engine's own check, a truth told by someone who knows it,
 the narrator showing a perceivable clue, Kit's `decision.reveals` (found, told, or judged with a
-   why), and the host's `record` with `secrets`. A hidden secret is never merely "found": it takes a
-   roll, a teller, or a ruling. A reveal no route allows is refused with the routes open here.
+   why; she may name the handle her card shows her, resolved against the state the card was built from, for a secret, an unowned fact, or a hidden creature), and the host's `record` with `secrets`. A hidden secret is never merely "found": it takes a
+   roll, a teller, or a ruling. A reveal no route allows is refused with the routes open here. A hidden creature she rules into view by its handle commits `actor_revealed` (seen only; no other status change); the speech guards treat it as seen in her telling of the same turn. Look-up of a hidden creature says how to bring it into view; the reveal's form error names handles.
 
 **Judgment stays the host's.** The host may rule a secret earned (`judged`, with why) for anything in
 scope, and when a secret an ending needs is still unearned after several turns here, the packet says
