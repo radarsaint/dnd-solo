@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 140,
+  "state_revision": 141,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
-    "last_semantic_commit": "0666434318045c38f748a5ba42247f9886f85eed",
+    "last_semantic_commit": "ff30bb4f9489d09092a2497487db677285793f81",
     "last_reviewed_on": "2027-01-01"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "0666434318045c38f748a5ba42247f9886f85eed",
+      "radarsaint/dnd-solo": "ff30bb4f9489d09092a2497487db677285793f81",
       "radarsaint/bfdm-corpus": "667a8d21616abb156e0cc78f1f572ac2a22debaa"
     },
     "context_inbox": {
@@ -25,9 +25,9 @@
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
     "completed_on": "2027-01-01",
-    "scope": "Triggered by dnd-solo PR #316 merge (reveal by card handle, merge commit 4f78592e... / live main d85324d2... then brain 0666434). Also inspected #315. No new #115 comments beyond 6598407850. BFDM main unchanged at 667a8d21616abb156e0cc78f1f572ac2a22debaa.",
-    "result": "Accept #315 and #316. Both change what a collaborator should believe. #315: start on prepared unmapped book returns awaiting_map with map route, never legacy skim. #316: decision.reveals accepts the handle her card shows (resolved against card state) for secret, unowned fact, or hidden creature; actor_revealed for creatures ruled into view. Smallest brain corrections committed on main. No unresolved semantic contradiction from this pass.",
-    "resulting_brain_commit": "0666434318045c38f748a5ba42247f9886f85eed",
+    "scope": "Triggered by dnd-solo PR #317 merge (room never refused for size; clues slimmed never dropped; merge commit 9cf7f1de... then brain ff30bb4). No new #115 comments beyond 6598407850. BFDM main unchanged at 667a8d21616abb156e0cc78f1f572ac2a22debaa.",
+    "result": "Accept #317. Changes what a collaborator should believe: a room is never refused for its size; over-budget supporting detail is slimmed from the last clue up (quote, bands, passives) and the clue truth/DC/band stay; clues are never dropped. Overall context budget unchanged. Smallest brain correction committed on main. No unresolved semantic contradiction from this pass.",
+    "resulting_brain_commit": "ff30bb4f9489d09092a2497487db677285793f81",
     "reconciled_comment_id": 6598407850
   },
   "active_pass": null,
