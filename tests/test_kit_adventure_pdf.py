@@ -322,12 +322,16 @@ class Layout(PdfCase):
         self.assertEqual(report['start_location'], '1')
         self.assertGreater(report['first_scene_bytes'], 0)
 
-    def test_not_a_pdf(self):
+    def test_not_a_pdf_is_read_in_its_own_form(self):
+        # Kit prepares from any source (Brendon, 2027-01-01): a text file is read as text.
         path = self.folder / 'notes.txt'
         path.write_text('1. Not a pdf\n', encoding='utf-8')
+        self.assertEqual(kit_adventure.read_pdf(path, reader='stdlib'), ('1. Not a pdf\n', 'text'))
+        junk = self.folder / 'junk.zip'
+        junk.write_bytes(b'PK\x03\x04' + b'\x00' * 64)
         with self.assertRaises(kit_adventure.IngestError) as caught:
-            kit_adventure.read_pdf(path, reader='stdlib')
-        self.assertIn('not a PDF', ' '.join(caught.exception.problems))
+            kit_adventure.read_pdf(junk, reader='stdlib')
+        self.assertIn('could not read this file as a book', ' '.join(caught.exception.problems))
 
 
 class Ingest(PdfCase):
