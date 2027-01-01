@@ -589,18 +589,22 @@ def arrive(old_source, state, link, inside=False, db=None):
     return source, new
 
 
-# Room context caps (Claude's review of #87): the room file's own share of Kit's private input,
-# dm_only without play-grown canon and procedure state, and claims_here. 6c, the richest room,
-# peaks at 9,554 B and 3,057 B in the suite; the caps sit just above, so 6c plays and a room
-# materially richer than 6c is refused, naming the block, instead of the budget quietly trimming
-# Kit's memory to make room. They bound the room's share; they cannot buy headroom the budget
-# does not have.
+# Room context budgets (Claude's review of #87): the room file's own share of Kit's private input,
+# dm_only without play-grown canon and procedure state, and claims_here. They were set just above
+# the richest suite room (6c) and refused anything richer; a real book's opening came in 71 bytes
+# over and the book never opened (free play, 2026-12-31). Brendon: "right now the cap is
+# arbitrary". A room is never refused for its size. The budget still bounds the room's share so
+# Kit's memory is not trimmed to make room: over it, the clues furthest down the room lose their
+# supporting detail (fit_claims_here), never a truth; what is still over is noted, not refused.
 DM_ONLY_ROOM_MAX_BYTES = 9700
 CLAIMS_HERE_MAX_BYTES = 3150
 PLAY_GROWN_DM_ONLY = ('canon_here', 'procedures_private')  # bounded by their own limits
+# What every clue keeps, however rich the room: what it is about, its truth, its DC and the PC's band.
+CLAIM_CORE = ('about', 'truth', 'dc', 'pc_band', 'player_roll')
 
 
-def check_context(source, state, dm_only=None, claims=None, ref=None):
+def context_over(source, state, dm_only=None, claims=None):
+    """The room's parts over their budget, as plain notes ([] when it fits). Never raises."""
     from . import kit_claims
     from .state_context import Runtime, encode
     if dm_only is None:
@@ -608,16 +612,38 @@ def check_context(source, state, dm_only=None, claims=None, ref=None):
     if claims is None and source.get('claims'):
         claims = kit_claims.claims_here(source, state, state.get('player_sheet'))
     room_part = {k: v for k, v in dm_only.items() if k not in PLAY_GROWN_DM_ONLY}
-    problems = []
+    over = []
     for name, value, cap in (('dm_only', room_part, DM_ONLY_ROOM_MAX_BYTES),
                              ('claims_here', claims or {}, CLAIMS_HERE_MAX_BYTES)):
         size = len(encode(value).encode())
         if size > cap:
-            problems.append(f"room context over its cap: {name} is {size} bytes in area {state['area']} "
-                            f'(cap {cap}). Trim or split the room file; Kit\'s memory is not trimmed to make '
-                            'room for it (kit_rooms.check_context)')
-    if problems:
-        raise RoomMountError(ref or source.get('id'), problems)
+            over.append('%s is %d bytes in area %s (budget %d)' % (name, size, state.get('area'), cap))
+    return over
+
+
+def check_context(source, state, dm_only=None, claims=None, ref=None):
+    """Kept for callers that checked a room's size at mount: a room is never refused for its size
+    (context_over says what is over; fit_claims_here makes the packet's share fit)."""
+    return context_over(source, state, dm_only=dm_only, claims=claims)
+
+
+def fit_claims_here(packet, cap=CLAIMS_HERE_MAX_BYTES):
+    """Fit Kit's claims_here to its budget in place: from the last clue up, drop the supporting
+    detail (the book's quote, each NPC's band, passives) and keep CLAIM_CORE. Returns the ids
+    slimmed. A clue is never dropped; a room still over after this goes out as it is."""
+    from .state_context import encode
+    slimmed = []
+    claims = (packet or {}).get('claims') or {}
+    for key in reversed(list(claims)):
+        if len(encode(packet).encode()) <= cap:
+            break
+        entry = claims[key]
+        core = {field: entry[field] for field in CLAIM_CORE if field in entry}
+        if core != entry:
+            core['detail'] = 'slimmed to fit; look up its place for the rest'
+            claims[key] = core
+            slimmed.append(key)
+    return slimmed
 
 
 def outside(source, area):

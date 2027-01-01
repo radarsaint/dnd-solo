@@ -389,23 +389,9 @@ def overlay(db, key, room, sidecar, index, text, doc=None):
 
 
 def fit(room):
-    """I3: the projected room's DM context fits kit_rooms' caps; trims known-here claims (then
-    the rest past four) until it does. Raises RoomMountError when it still cannot fit."""
-    from . import kit_rooms
-    for _ in range(MAX_CLAIMS + 1):
-        try:
-            kit_rooms.check_context(room, _mount_state(room))
-            return room
-        except kit_rooms.RoomMountError:
-            claims = room.get('claims') or {}
-            spare = [k for k, c in claims.items() if not c.get('fact')] or \
-                [k for k in list(claims)[4:]]
-            if not spare:
-                raise
-            claims.pop(spare[-1])
-            if not claims:
-                room.pop('claims', None)
-    kit_rooms.check_context(room, _mount_state(room))
+    """I3: a projected room is never cut to fit a size budget: every clue the Map gives this place
+    stays (dropping them lost the book's secrets). The packet fits the room's share at play time
+    (kit_rooms.fit_claims_here)."""
     return room
 
 
