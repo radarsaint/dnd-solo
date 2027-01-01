@@ -472,29 +472,32 @@ class StagesNotARail(Base):
 
 
 class RoomContextIsCapped(Base):
-    def test_an_oversized_room_fails_loudly_instead_of_trimming_memory(self):
+    def test_an_oversized_room_opens_and_its_overage_is_noted(self):
+        # Free play, 2026-12-31: a real book's opening room came in 71 bytes over the claims cap,
+        # a number set just above the richest suite room, and the book never opened. Brendon:
+        # "right now the cap is arbitrary". A room is never refused for its size: it opens and
+        # plays, what is over its budget is noted, and Kit's memory is not trimmed for it here.
         body = kit_rooms.read_room(WATCH)
         for n in range(40):
             body['facts'][f'hidden_{n}'] = {'area': 'landing', 'visible': False, 'text': 'A hidden thing. ' * 20}
-        with self.assertRaises(kit_rooms.RoomMountError) as caught:  # at start: the opening packet
-            self.start(self.write(body))
-        self.assertEqual(caught.exception.table_line, kit_rooms.TABLE_LINE)
-        self.assertIn('dm_only', str(caught.exception))
-        self.assertIn(f'(cap {kit_rooms.DM_ONLY_ROOM_MAX_BYTES})', str(caught.exception))
-        # Mid-chain, the same: Kit's plain line and the named block, not a trimmed memory.
-        folder = self.folder / 'chain'
-        folder.mkdir()
-        chain.build_chain(folder)
-        heavy = json.loads((folder / 'watchroom.json').read_text(encoding='utf-8'))
-        heavy['facts'].update({k: v for k, v in body['facts'].items() if k.startswith('hidden_')})
-        (folder / 'watchroom.json').write_text(json.dumps(heavy), encoding='utf-8')
-        runtime = self.start(folder / '6c.json')
-        revision, _ = runtime.load()
-        with self.assertRaises(PendingRuling) as caught:  # refused before the move: the session stays
-            self.resolve(runtime, 'I walk out the south door.')
-        self.assertTrue(str(caught.exception).startswith(kit_rooms.TABLE_LINE))
-        self.assertIn('dm_only', ' '.join(caught.exception.host_error['problems']))
-        self.assertEqual((runtime.load()[0], runtime.source()['id']), (revision, 'dotmm-level-01-area-06c-testbed-v1'))
+        runtime = self.start(self.write(body))
+        packet = KitChatBridge(runtime, RoomAdjudicator(roll=lambda: 10)).prepare('I look around.', one_pass=True)
+        self.assertEqual(packet.get('stage'), 'one_pass', packet)
+        self.assertNotIn('context_warning', packet)  # nothing of her memory went to make room
+        over = kit_rooms.context_over(runtime.source(), runtime.load()[1])
+        self.assertTrue(any(line.startswith('dm_only is') for line in over), over)
+
+    def test_clues_over_their_budget_are_slimmed_never_dropped(self):
+        packet = {'claims': {'c%d' % n: {'about': 'secret:c%d/truth' % n, 'truth': 'Truth %d.' % n, 'dc': 12,
+                                         'pc_band': 'blind', 'source': 'A book quote. ' * 30,
+                                         'npc_bands': {'guard': 'knows'}} for n in range(8)}}
+        slimmed = kit_rooms.fit_claims_here(packet, cap=2000)
+        self.assertTrue(slimmed)
+        self.assertEqual(len(packet['claims']), 8)  # every clue stays
+        for key in slimmed:
+            self.assertEqual(packet['claims'][key]['truth'], 'Truth %s.' % key[1:])
+            self.assertNotIn('source', packet['claims'][key])
+        self.assertIn('source', packet['claims']['c0'])  # the first clues keep their detail
 
     def test_trimmed_memory_is_reported_to_the_host(self):
         runtime = self.start(WATCH)

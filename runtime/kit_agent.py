@@ -5781,9 +5781,15 @@ def _bytes(value):
 
 
 def check_room_context(planning_input, source, state):
-    """The room's own share of this packet within its caps (kit_rooms.check_context)."""
-    kit_rooms.check_context(source, state, dm_only=planning_input['dm_context']['dm_only'],
-                            claims=planning_input.get('claims_here'))
+    """The room's own share of this packet within its budget: its clues slimmed to fit, never a
+    room refused (kit_rooms.fit_claims_here). Returns notes for the turn's receipt, or []."""
+    notes = []
+    if planning_input.get('claims_here'):
+        slimmed = kit_rooms.fit_claims_here(planning_input['claims_here'])
+        if slimmed:
+            notes.append('clues slimmed to fit: %s' % ', '.join(slimmed))
+    return notes + kit_rooms.context_over(source, state, dm_only=planning_input['dm_context']['dm_only'],
+                                          claims=planning_input.get('claims_here'))
 
 
 def fit_to_budget(planning_input, drop_order, reserve_bytes=0, budget=CONTEXT_BUDGET_BYTES,
@@ -6204,7 +6210,9 @@ def prepare_inputs(runtime, revision, state, action, resolution, use_memory, one
         # Public: the player saw these pending rulings. Both stages may refer to them.
         body['refused_attempts'] = attempts
         planning_input['refused_attempts'] = attempts
-    check_room_context(planning_input, source, post_event_state)
+    room_fit = check_room_context(planning_input, source, post_event_state)
+    if room_fit:
+        body['room_fit'] = room_fit  # the receipt: what the room's budget changed, or what is over it
     reserve = _bytes(public_performance_base(runtime, body, one_pass=True)) if one_pass else 0
     kept = fit_to_budget(planning_input, memory['drop_order'], reserve)
     if 'memory_trimmed' in planning_input['kit_state']:
