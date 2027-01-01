@@ -311,6 +311,8 @@ def look_up(source, state, handles):
             spec = (source.get('actors') or {}).get(key) or {}
             told[handle] = ' '.join(filter(None, (str(spec.get('name') or key.replace('_', ' ')) + '.',
                                                    'It wants: %s' % spec['motive'] if spec.get('motive') else '')))
+            told[handle] += (' When the fiction brings it into view, decision.reveals [{"secret": "%s", "how": '
+                             '"judged", "why": "<what brought it out>"}] shows it.' % handle)
         else:
             told[handle] = str(((source.get('facts') or {}).get(key) or {}).get('text') or key.replace('_', ' '))
             secret = _secret_of(source, key)

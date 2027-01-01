@@ -5578,10 +5578,12 @@ def turn_events(runtime, body, plan, turn_id, record=None):
     if plan.get('reveals'):
         # The one reveal (kit_secrets), checked against the gate as it stands after this turn's events.
         from . import kit_secrets
-        revision, _ = runtime.load()
+        revision, before = runtime.load()
         after = runtime.preview_state(revision, events)
+        # Her card's handles ("hidden 2") name what the state she was shown held, before this turn.
+        reveals = kit_secrets.resolve_handles(runtime.source(), before, plan['reveals'])
         try:
-            events += kit_secrets.declared_events(runtime.source(), after, plan['reveals'],
+            events += kit_secrets.declared_events(runtime.source(), after, reveals,
                                                   f'Kit declared the reveal on turn {turn_id}.')
         except ValueError as exc:
             raise InvalidChange(str(exc)) from None
@@ -7051,8 +7053,15 @@ def _declare_existing(runtime, adjudicator, body, plan):
     if told:
         claims = runtime.source().get('claims') or {}
         body = {**body, 'told_facts': [claims[key]['fact'] for key in told if claims[key].get('fact')]}
-    revision, _ = runtime.load()
+    revision, shown_to_her = runtime.load()
     after = runtime.preview_state(revision, body['events'])
+    seen = []
+    if plan.get('reveals'):
+        # A hidden creature her reveal brings into view (by its card handle) is seen in her telling.
+        from . import kit_secrets
+        seen = kit_secrets.creatures_seen(runtime.source(), shown_to_her, after, plan['reveals'])
+        if seen:
+            after = runtime.preview_state(revision, list(body['events']) + seen)
     if plan.get('reveals') and runtime.source().get('_module_map'):
         # Her own reveal this turn: what it uncovers is hers to say in the same telling
         # (Book A table test: a passed roll's find was refused as hidden in its own turn).
@@ -7146,7 +7155,7 @@ def _declare_existing(runtime, adjudicator, body, plan):
             return {**body, 'hidden_actors': hidden_actor_words(runtime.source(), after, body),
                     **({'sealed': sealed} if sealed else {})}
     result = adjudicator.declared_acts(acts, body['action'], revision, after)
-    final = runtime.preview_state(revision, list(body['events']) + list(result.events))
+    final = runtime.preview_state(revision, list(body['events']) + list(result.events) + seen)
     shown = {field: ({k: v for k, v in value.items() if v} if field == 'handles' else
                      {'why': value['why']} if field == 'fight_over' else {'act': value['act']})
              for field, value in acts.items()}
@@ -10852,7 +10861,8 @@ def record_hand_beat(db, beat):
         reveals = []
         if beat.get('secrets'):
             from . import kit_secrets
-            reveals = kit_secrets.declared_events(runtime.source(), _state, beat['secrets'],
+            reveals = kit_secrets.declared_events(runtime.source(), _state,
+                                                  kit_secrets.resolve_handles(runtime.source(), _state, beat['secrets']),
                                                   'Recorded by the host from a beat resolved by hand.')
         committed = runtime.commit('record-%d' % revision, revision, [event] + reveals)
         from . import kit_opening, kit_skim
