@@ -64,7 +64,7 @@ These outrank any older design document, including KRABS where they conflict.
    version), clocks and endings. `kit_map_prep` validates each batch and notes gaps; it never invents
    content. `adventure prepare` reports `map_state` not_started, partial, ready or invalid.
 3. **Map onto rooms.** `kit_module_map` projects the whole-book Map onto each compiled room: who is
-   here, what they want and know, what can be found, where the exits lead. After an accepted
+   here, what they want and know, what can be found, where the exits lead. A room is never refused for its size. When the projected room exceeds the context budget, `context_over` notes it and supporting detail is slimmed from the last clue up (the book quote, NPC bands, passives); the clue's truth, DC and band stay. Clues are never dropped to fit. The overall context budget and its memory-trimmed warning are unchanged. After an accepted
    `map-submit`, `kit_map_prep.refresh_rooms` recompiles every room from the new Map. If a game is
    in progress and no turn is waiting, the current room reloads in place through `Runtime.reload_room`
    (keeping known facts, exits, visited areas and actors); otherwise the reload is skipped and noted.
