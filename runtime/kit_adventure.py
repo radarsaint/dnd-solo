@@ -128,7 +128,8 @@ NO_TEXT_LAYER = ('this PDF has no text layer (it looks scanned or image-only); '
 POOR_TEXT = ('this PDF has a text layer but the built-in reader could not read it '
              '(often a custom font encoding); extract it with pdftotext -layout or pypdf, '
              'or paste the text and pass --text-file')
-NOT_PDF = 'this file is not a PDF; pass a .pdf or --text-file'
+NOT_PDF = ('Kit could not read this file as a book: it is not a PDF, EPUB, Word document, web page '
+           'or text; pass one of those, or paste the text and pass --text-file')
 
 
 def pdf_text(data):
@@ -256,19 +257,30 @@ def optional_pdf_text(path, reader='auto', max_pages=None):
     return None, None
 
 
+def _read_document(path, max_pages=None):
+    """A book that is not a PDF (EPUB, Word, HTML, plain text): read by kit_documents into the
+    same text contract. Kit takes the adventure in whatever form it comes."""
+    from . import kit_documents
+    got = kit_documents.read_document(path)
+    if not got or not got[0].strip():
+        raise IngestError([NOT_PDF])
+    text, name = got
+    return (_cap_pages(text, max_pages) if max_pages else text), name
+
+
 def read_pdf(path, reader='auto', max_pages=None):
     """``(text, reader_name)`` from a PDF. Refuses a missing file, a non-PDF, a scan, or
     a text layer the chosen reader cannot decode. ``reader`` is auto, stdlib, pdftotext, or pypdf."""
     path = Path(path)
     if not path.is_file():
         raise IngestError(['no PDF at %s' % path])
+    data = path.read_bytes()
+    if not data.startswith(b'%PDF'):
+        return _read_document(path, max_pages)  # its own form decides how it is read, not ``reader``
     from . import kit_readers
     known = ('auto', 'stdlib', 'pdftotext', 'pypdf') + tuple(r.name for r in kit_readers.READERS)
     if reader not in known:
         raise IngestError(['unknown PDF reader %r (%s)' % (reader, ', '.join(known))])
-    data = path.read_bytes()
-    if not data.startswith(b'%PDF'):
-        raise IngestError([NOT_PDF])
     # A layout library (runtime/kit_readers.py) reads columns and boxes first. If it is not
     # installed or fails on this file, the stdlib reader and host tools below still run.
     if reader == 'auto' or reader not in ('stdlib', 'pdftotext', 'pypdf'):
@@ -954,6 +966,29 @@ def build_index(text, title=None):
     listed = contents_ranges(text)
     chapters, heads = [], []
     current = None
+    seen, sections = set(), 1  # area numbers heard in this part; implicit sections opened
+
+    def restart(at, number):
+        """A room number heard again in the same part starts a new section (a megadungeon's
+        next level, a doc with no level headings): a DM reading it knows "1." again is a new
+        place, not the first room twice."""
+        nonlocal current, seen, sections
+        if number not in seen:
+            seen.add(number)
+            return
+        if not chapters:
+            # The rooms before the first restart are section 1, or they would share its keys.
+            first = next(i for i, h in enumerate(heads) if h[0] == 'location')
+            at0 = heads[first][1]
+            chapters.append({'title': 'Part 1: Section 1', 'offset': at0, 'page': page_of(at0), 'implicit': True})
+            heads[first:first] = [('chapter', at0, None, None, 'Part 1: Section 1')]
+            heads[:] = [h[:4] + ('Part 1: Section 1',) if h[0] == 'location' and h[4] is None else h for h in heads]
+        sections += 1
+        title = 'Part %d: Section %d' % (sections, sections)
+        chapters.append({'title': title, 'offset': at, 'page': page_of(at), 'implicit': True})
+        heads.append(('chapter', at, None, None, title))
+        current, seen = title, {number}
+
     for off, line in _lines(text.replace('\f', '\n')):
         stripped = line.strip()
         if not stripped or stripped.startswith('>') or _toc_line(stripped):
@@ -979,11 +1014,13 @@ def build_index(text, title=None):
                 prior['title'] = _preferred_chapter_title(prior['title'], stripped)
                 current = prior['title']
             heads.append(('chapter', at, None, None, current))
+            seen = set()
             continue
         loc = LOCATION_RE.match(stripped)
         if loc and _location_name_ok(stripped) and (not stripped.endswith('.') or len(stripped) < 40):
             name = loc.group(2).strip().rstrip('.').replace('|', ' ')
             name = re.sub(r'\s+', ' ', name).strip()
+            restart(off, _book_number(loc.group(1)))
             heads.append(('location', off, _book_number(loc.group(1)), name, current))
             continue
         labeled = _LABELED_RE.match(stripped)
@@ -2217,9 +2254,9 @@ def read_opening(path, reader='auto'):
     path = Path(path)
     if not path.is_file():
         raise IngestError(['no PDF at %s' % path])
-    if not path.read_bytes()[:5].startswith(b'%PDF'):
-        raise IngestError([NOT_PDF])
     from .kit_skim import OPENING_PAGES
+    if not path.read_bytes()[:5].startswith(b'%PDF'):
+        return _read_document(path, OPENING_PAGES)
     started = time.monotonic()
     budget = 7.0
     if reader not in ('stdlib', 'pdftotext', 'pypdf'):
@@ -2693,7 +2730,7 @@ def main(argv=None):
         elif args.action == 'prepare':
             pdf = args.pdf or args.path
             if not pdf:
-                raise IngestError(['prepare needs a PDF path'])
+                raise IngestError(['prepare needs the book: a PDF, EPUB, Word, web page or text file'])
             from . import kit_prep
             result = kit_prep.prepare(args.db, pdf, reader=args.reader, root=args.cache)
         elif args.action == 'label':
