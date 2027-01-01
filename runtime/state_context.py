@@ -1835,7 +1835,8 @@ class Runtime:
                     'player model beyond evidence-cited notes', 'character patterns'],
             },
         }
-        require(len(encode(packet).encode()) <= max_bytes, 'Context budget exceeded; narrow the source adapter')
+        # Over max_bytes, the packet still goes (Brendon, 2027-01-01: a room matches what's true);
+        # kit_agent.fit_to_budget trims memory and notes any overage on Kit's screen.
         return packet
 
 

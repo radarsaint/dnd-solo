@@ -92,9 +92,8 @@ class StateContextTests(unittest.TestCase):
         finally:
             other.close()
 
-    def test_context_fails_explicitly_when_over_budget(self):
-        with self.assertRaisesRegex(InvalidChange, 'Context budget exceeded'):
-            self.runtime.context(max_bytes=100)
+    def test_context_over_budget_still_returns_the_whole_packet(self):
+        self.assertIn('dm_context', self.runtime.context(max_bytes=100))
 
     def test_ledger_rejects_in_place_rewriting_and_deletion(self):
         self.runtime.commit('time', 0, [event('advance_time', seconds=6)])

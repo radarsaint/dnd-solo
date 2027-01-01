@@ -655,11 +655,11 @@ def _text(ctx, value, path, anchor=None, prefer=None):
             if sources is not None:
                 if not isinstance(sources, list):
                     sources = [sources]
-                for i, item in enumerate(sources[:4]):
+                for i, item in enumerate(sources):
                     span = _span(ctx, item, '%s.from[%d]' % (path, i), prefer)
                     if span is not None:
                         spans.append(span)
-                if len(spans) != len(sources[:4]):
+                if len(spans) != len(sources):
                     return None
             return _interp(ctx, value['text'], path, spans, anchor)
         ctx.err(path, 'is a string (your reading or a book quote), {"text": ..., "src": "<quote>"} for the '
@@ -698,7 +698,7 @@ def _interp(ctx, text, path, spans, anchor):
             ctx.err(path, 'your reading needs a quote to stand on: add "from": ["<a sentence from text>"]')
             return None
         spans = [ground]
-    return {'text': text, 'basis': 'interpretation', 'from': spans[:4]}
+    return {'text': text, 'basis': 'interpretation', 'from': spans}
 
 
 def _id(value, path, ctx):
@@ -1031,7 +1031,7 @@ def _norm_scene(ctx, lid, raw, path, anchor, prefer):
     if raw.get('about') is not None:
         out['about'] = _text(ctx, raw['about'], path + '.about', anchor, prefer)
     purposes = []
-    for i, item in enumerate((raw.get('purposes') or [])[:6]):
+    for i, item in enumerate(raw.get('purposes') or []):
         ppath = '%s.purposes[%d]' % (path, i)
         if not isinstance(item, dict):
             ctx.err(ppath, 'is {"what": ..., "for": ...}')
@@ -1046,7 +1046,7 @@ def _norm_scene(ctx, lid, raw, path, anchor, prefer):
         out['purposes'] = purposes
     hooks = []
     raw_hooks = raw.get('hooks') or []
-    for i, item in enumerate(raw_hooks[:6]):
+    for i, item in enumerate(raw_hooks):
         hpath = '%s.hooks[%d]' % (path, i)
         if not isinstance(item, dict):
             ctx.err(hpath, 'is {"by": person, "text": "what they raise"}')
@@ -1075,7 +1075,7 @@ def _norm_scene(ctx, lid, raw, path, anchor, prefer):
     if hooks:
         out['hooks'] = hooks
     thresholds = []
-    for i, item in enumerate((raw.get('thresholds') or [])[:6]):
+    for i, item in enumerate(raw.get('thresholds') or []):
         tpath = '%s.thresholds[%d]' % (path, i)
         if not isinstance(item, dict):
             ctx.err(tpath, 'is {"when": ..., "then": ...}')
@@ -1110,7 +1110,7 @@ def _norm_scene(ctx, lid, raw, path, anchor, prefer):
     if thresholds:
         out['thresholds'] = thresholds
     endings = []
-    for i, item in enumerate((raw.get('endings') or [])[:6]):
+    for i, item in enumerate(raw.get('endings') or []):
         got = _text(ctx, item, '%s.endings[%d]' % (path, i), anchor, prefer)
         if got:
             endings.append(got)
@@ -1203,10 +1203,10 @@ def _norm_person(ctx, pid, raw, path):
     out['kind'] = _enum(ctx, raw.get('kind'), path + '.kind', ('npc', 'creature'),
                         'creature' if stats and not re.search(r'[A-Z][a-z]+ [A-Z]', name) else 'npc')
     if raw.get('count') is not None:
-        if type(raw['count']) is int and 1 <= raw['count'] <= 12:
-            out['count'] = raw['count']
+        if type(raw['count']) is int and raw['count'] >= 1:
+            out['count'] = raw['count']  # as many as the book says are here (Brendon, 2027-01-01)
         else:
-            ctx.err(path + '.count', 'is how many, 1 to 12')
+            ctx.err(path + '.count', 'is how many the book says are here, a whole number')
     out['hidden'] = bool(raw.get('hidden', False))
     out['stats'] = stats
     if raw.get('faction'):
@@ -1220,7 +1220,7 @@ def _norm_person(ctx, pid, raw, path):
     if traits is not None:
         traits = [traits] if isinstance(traits, str) else traits
         out['traits'] = [t for t in (_text(ctx, item, '%s.traits[%d]' % (path, i), presence, prefer)
-                                     for i, item in enumerate((traits or [])[:6])) if t]
+                                     for i, item in enumerate(traits or [])) if t]
     if raw.get('voice') is not None:
         voice = raw['voice']
         if isinstance(voice, str):
@@ -1394,7 +1394,7 @@ def _norm_encounter(ctx, eid, raw, path, people):
     procs = raw.get('on_combat_start') or []
     if procs:
         out['on_combat_start'] = []
-        for i, proc in enumerate(procs[:8]):
+        for i, proc in enumerate(procs):
             ppath = '%s.on_combat_start[%d]' % (path, i)
             if not isinstance(proc, dict):
                 ctx.err(ppath, 'is {"person", "to", "after_rounds", "src"}')
@@ -1443,7 +1443,7 @@ def _norm_clue(ctx, cid, raw, path):
         found = [found]
     if found:
         out['found_at'] = []
-        for i, where in enumerate(found[:4]):
+        for i, where in enumerate(found):
             fpath = '%s.found_at[%d]' % (path, i)
             if not isinstance(where, dict):
                 ctx.err(fpath, 'is {"location", "how": search|talk|recall|passive, "skills": [...], "dc"?}')
@@ -1453,8 +1453,8 @@ def _norm_clue(ctx, cid, raw, path):
                    'skills': _skills(ctx, where.get('skills'), fpath + '.skills', DEFAULT_SKILLS.get(how, ['investigation']))}
             words = where.get('words')
             words = [words] if isinstance(words, str) else words
-            got['words'] = [str(w).strip()[:30] for w in (words or _content_words(truth['text'])) if len(str(w).strip()) >= 2][:12] \
-                or [cid.replace('_', ' ')[:30]]
+            got['words'] = [str(w).strip()[:30] for w in (words or _content_words(truth['text'])[:12])
+                            if len(str(w).strip()) >= 2] or [cid.replace('_', ' ')[:30]]
             if where.get('dc') is not None:
                 got['dc'] = _dc(ctx, where['dc'], fpath + '.dc', [truth['src']])
                 if got['dc'] is None:
@@ -1746,7 +1746,7 @@ def _merge_entry(old, new):
         if key == 'connections':
             out[key] = _union(out.get(key) or [], value, lambda c: c['to'])
         elif key == 'found_at':
-            out[key] = _union(out.get(key) or [], value, lambda f: (f['location'], f['how']))[:4]
+            out[key] = _union(out.get(key) or [], value, lambda f: (f['location'], f['how']))
         elif key in ('knows', 'known_by', 'moves') and isinstance(value, dict):
             merged = dict(out.get(key) or {})
             merged.update(value)
@@ -1755,18 +1755,14 @@ def _merge_entry(old, new):
             scene = dict(out.get('scene') or {})
             for part, items in value.items():
                 if part == 'hooks':
-                    scene[part] = _union(scene.get(part) or [], items, lambda h: h['id'])[:6]
+                    scene[part] = _union(scene.get(part) or [], items, lambda h: h['id'])
                 elif isinstance(items, list):
-                    scene[part] = _union(scene.get(part) or [], items, lambda x: json.dumps(x, sort_keys=True))[:6]
+                    scene[part] = _union(scene.get(part) or [], items, lambda x: json.dumps(x, sort_keys=True))
                 else:
                     scene[part] = items
             out['scene'] = scene
         elif key in ('traits', 'members', 'people', 'guard_words', 'leads_to') and isinstance(value, list):
             out[key] = _union(out.get(key) or [], value, lambda x: json.dumps(x, sort_keys=True))
-            if key == 'traits':
-                out[key] = out[key][:6]
-            if key == 'guard_words':
-                out[key] = out[key][:8]
         else:
             out[key] = copy.deepcopy(value)
     return out
@@ -1820,9 +1816,6 @@ def _settle(mp, notes):
             for conn in mp['locations'][rc['from']].get('connections') or ():
                 if conn['to'] == rc['to'] and conn.get('secret') and not conn.get('found_by'):
                     conn['found_by'] = cid
-    mp['endings'] = mp['endings'][:8]
-    if len(mp['unresolved']) > 32:
-        mp['unresolved'] = mp['unresolved'][:31] + ['(more gaps were noted than the Map keeps)']
     return mp
 
 

@@ -530,10 +530,11 @@ class RoomContextIsCapped(Base):
         for size in (worst, CONTEXT_BUDGET_BYTES):
             kit_agent.fit_to_budget(self.padded(size), [], combined_budget=10 ** 7)
 
-    def test_past_the_budget_still_fails_loudly(self):
+    def test_past_the_budget_the_turn_goes_and_the_screen_says_so(self):
         from runtime.state_context import CONTEXT_BUDGET_BYTES
-        with self.assertRaisesRegex(InvalidChange, 'Context budget exceeded'):
-            kit_agent.fit_to_budget(self.padded(CONTEXT_BUDGET_BYTES + 1), [], combined_budget=10 ** 7)
+        packet = self.padded(CONTEXT_BUDGET_BYTES + 1)
+        kit_agent.fit_to_budget(packet, [], combined_budget=10 ** 7)
+        self.assertIn('past the usual', packet['kit_state']['context_over'])
 
     def test_the_caps_admit_6c_at_its_largest(self):
         # 6c's peaks across the suite (measured at 999d4cd and here): 9,554 B and 3,057 B.

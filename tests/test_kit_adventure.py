@@ -305,6 +305,24 @@ class Combatants(Base):
         self.assertEqual(room['actors']['bandit_1']['stat_block'], {'srd': 'bandit'})
         self.assertNotIn('lantern_wight', room['actors'])  # a passing mention in the ledger
 
+    def test_a_room_holds_every_creature_sentence_and_note_the_book_gives_it(self):
+        # Brendon, 2027-01-01: the room matches what's true, not an "at most" listing.
+        read = ''.join('> Lamp %d gutters on its hook by the wall.\n' % i for i in range(20))
+        notes = ''.join('Under board %d the bandits keep a tally of the week in knotted cord and chalk marks, '
+                        'with a note of who paid and who still owes the toll at the crossing.\n' % i for i in range(60))
+        text = self.text.replace('Two bandits sit', 'Ten bandits sit').replace(
+            '> The tollhouse smells of wet wool and lamp oil.', read + '> The tollhouse smells of wet wool and lamp oil.')
+        text = text.replace('The ledger records a payment', notes + 'The ledger records a payment')
+        kit_adventure.import_adventure(self.db, text=text)
+        room, side = self.room('2')
+        self.assertEqual(len([k for k in room['actors'] if k.startswith('bandit_')]), 10)
+        said = [f['text'] for f in room['facts'].values() if f.get('visible')]
+        self.assertTrue(all(any('Lamp %d gutters' % i in t for t in said) for i in range(20)))
+        kept = [f['text'] for f in room['facts'].values() if not f.get('visible')]
+        self.assertTrue(all(any('Under board %d ' % i in t for t in kept) for i in range(60)))
+        self.assertTrue(any('forty gold' in t for t in kept))
+        self.assertFalse([f for f in side['flags'] if 'left out' in f])
+
     def test_unsupported_features_are_flagged(self):
         room, side = self.room('4')
         self.assertEqual(len(room['actors']['reed_lurker']['stat_block']['attacks']), 2)

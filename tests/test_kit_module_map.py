@@ -610,6 +610,48 @@ class ArrivingInALocation(Book):
         self.assertEqual(self.runtime.load()[1]['pending_check']['target'], 'none')
 
 
+class TheRoomHoldsWhatTheBookSays(unittest.TestCase):
+    """Brendon, 2027-01-01: "the room and clues should match what's true, not be an at most
+    listing. There are definitely more monsters or NPCs in certain rooms." A Map with fourteen
+    thugs, eleven clues in one place and a knower of nine secrets loads every one of them."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.db = Path(self.tmp) / 'kit.sqlite'
+        m = json.loads(MAP.read_text(encoding='utf-8'))
+        m['people']['thug']['count'] = 14
+        base = m['clues']['sister_pays_brannoc']
+        for i in range(10):
+            m['clues']['sister_pays_brannoc_%d' % i] = copy.deepcopy(base)
+            for who, how in base['known_by'].items():
+                m['people'][who]['knows']['sister_pays_brannoc_%d' % i] = how
+        self.map = Path(self.tmp) / 'big.map.json'
+        self.map.write_text(json.dumps(m), encoding='utf-8')
+        kit_adventure.import_adventure(self.db, text=SOURCE)
+        kit_module_map.install(self.db, self.map)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def room(self, loc):
+        path = kit_adventure.room_file(self.db, loc)
+        if not path.is_file():
+            kit_adventure.compile_location(self.db, loc, neighbours=False)
+        return json.loads(path.read_text(encoding='utf-8'))
+
+    def test_every_thug_the_book_puts_here_is_here(self):
+        thugs = [k for k in self.room('2')['actors'] if k.startswith('thug_')]
+        self.assertEqual(len(thugs), 14)
+
+    def test_every_clue_in_a_place_is_a_claim_there(self):
+        claims = self.room('1').get('claims') or {}
+        self.assertEqual(len([c for c in claims if c.startswith('sister_pays_brannoc')]), 11)
+
+    def test_a_knower_keeps_every_secret(self):
+        ilsa = self.room('3')['actors']['ilsa_marrow']
+        self.assertEqual(len(ilsa['secrets']), 14)
+
+
 class VisibleActorsAreNotSealed(Book):
     """#246: a sealed feature's trigger may name actors the PC already sees (room 2's cart wakes
     the thugs standing in the yard). Addressing or describing them is not a peek inside it."""

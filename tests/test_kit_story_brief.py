@@ -124,15 +124,15 @@ class ReviewFixes(Base):
         hook.update(primary=False, delivered_when={'fact_known': 'cache_door'})
         kit_brief.compile_story(source)  # a secondary hook is only tracked, never forced
 
-    def test_the_brief_is_capped_and_fight_rounds_are_not_beats(self):
+    def test_the_brief_keeps_everything_and_fight_rounds_are_not_beats(self):
         self.start()
         source = self.runtime.source()
         state = copy.deepcopy(self.runtime.load()[1])
         for actor in state['actors'].values():
             actor['traits'] = ['x' * 290] * 6
         made = kit_brief.brief(source, state)
-        self.assertLessEqual(len(json.dumps(made, ensure_ascii=False).encode()), kit_brief.BRIEF_MAX_BYTES)
-        self.assertTrue(made.get('trimmed'))
+        self.assertFalse(made.get('trimmed'))
+        self.assertTrue(all(len(p.get('traits') or ()) == 6 for p in made['present'] if p.get('traits')))
         self.assertEqual(len(made['hooks']), len(source['story']['area_06c']['hooks']))
         fighting = dict(state, combat={'status': 'running'})
         self.assertIsNone(kit_brief.beat_event(self.runtime.source(), fighting, '', 'round'))

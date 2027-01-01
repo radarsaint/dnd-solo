@@ -55,7 +55,6 @@ import re
 from .state_context import InvalidChange, require
 
 TEXT_MAX = 300
-BRIEF_MAX_BYTES = 5000  # the compiled brief; longer lists are trimmed from the end
 MAX_ITEMS = 6  # per list (purposes, hooks, thresholds, endings, an actor's traits): the brief stays ~5 KB
 DEFAULT_WITHIN = 3
 MAX_WITHIN = 12
@@ -438,27 +437,9 @@ def _size(made):
 
 
 def _capped(made):
-    """The brief within BRIEF_MAX_BYTES: trim endings, thresholds, purposes, then each person's
-    traits and wants from the end. Hooks and raise_now are never trimmed."""
-    while _size(made) > BRIEF_MAX_BYTES:
-        for key in ('endings', 'thresholds', 'purposes'):
-            # A threshold crossing now is never trimmed: drop the last one that is not.
-            spare = [i for i, item in enumerate(made[key])
-                     if not (key == 'thresholds' and item.get('crossing_now'))]
-            if len(made[key]) > 1 and spare:
-                made[key].pop(spare[-1])
-                made['trimmed'] = True
-                break
-        else:
-            longest = max(made['present'], key=lambda p: len(p.get('traits', ())) + len(p.get('wants', ())),
-                          default=None)
-            if longest and len(longest.get('traits', ())) > 1:
-                longest['traits'].pop()
-            elif longest and len(longest.get('wants', ())) > 1:
-                longest['wants'].pop()
-            else:
-                break
-            made['trimmed'] = True
+    """The whole brief. Nothing is trimmed (Brendon, 2027-01-01: the room matches what's true):
+    the book's endings, thresholds, purposes and each person's traits and wants all stay. The
+    packet's size is the table's to note (kit_agent.fit_to_budget), never the book's to lose."""
     return made
 
 

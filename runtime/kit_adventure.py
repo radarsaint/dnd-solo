@@ -45,8 +45,6 @@ from pathlib import Path
 INDEX_VERSION = 1
 MAP_PAGE_MAX_CHARS = 200     # a page with less text than this is treated as mostly map/image
 FACT_MAX_CHARS = 400         # prefer a fact under this; a sentence is never cut in half
-HIDDEN_BUDGET_BYTES = 6000   # well under kit_rooms.DM_ONLY_ROOM_MAX_BYTES; the rest is flagged
-VISIBLE_MAX = 12
 READINESS = ('none', 'source_available', 'location_executable', 'campaign_playable')
 
 CHAPTER_RE = re.compile(r'^(?:(?:chapter|part)\s+[\w-]+|appendix(?:\s+[\w-]+)?)\s*[:.\-]?\s*(.*)$', re.I)
@@ -1151,8 +1149,9 @@ ATTACK_DICE_RE = re.compile(r'([A-Z][A-Za-z\' ]{1,30})\. (?:Melee|Ranged) (?:Wea
                             r'(?:\.[^.]*?)*?Hit: (\d+)d(\d+)(?:\s*([+−-])\s*(\d+))? ([a-z]+) damage')
 UNSUPPORTED_RE = re.compile(r'^(Multiattack|Spellcasting|Innate Spellcasting|Legendary Actions?|[A-Z][\w ]*\(Recharge[^)]*\))',
                             re.M)
-COUNTS = {'a': 1, 'an': 1, 'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5, 'six': 6}
-ACTOR_MAX = 6
+# As many as the book says are here (Brendon, 2027-01-01): no cap on a room's creatures.
+COUNTS = {'a': 1, 'an': 1, 'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5, 'six': 6, 'seven': 7,
+          'eight': 8, 'nine': 9, 'ten': 10, 'eleven': 11, 'twelve': 12, 'a dozen': 12, 'a pair of': 2}
 DISTURB_RE = re.compile(r"anyone who (?:touches|disturbs|opens|moves|takes|reads) (?:the |a |an )?([a-z]+)", re.I)
 
 
@@ -1255,12 +1254,13 @@ def _present(span, name):
     """(count, offset) of the first mention that puts the creature here: a count or article
     before it ("two bandits", "a reed lurker"), or a "(see ...)" right after it. A passing
     mention ("someone called the Lantern Wight") is not a creature present."""
-    pattern = rf'\b(?:(a|an|one|two|three|four|five|six|\d)\s+)?(?:the\s+)?({_plural_re(name)})\b(\s*\(see)?'
+    words = '|'.join(sorted((re.escape(w) for w in COUNTS), key=len, reverse=True))
+    pattern = rf'\b(?:({words}|\d+)\s+)?(?:the\s+)?({_plural_re(name)})\b(\s*\(see)?'
     for m in re.finditer(pattern, span, re.I):
         if m.group(1) or m.group(3):
             word = (m.group(1) or 'one').lower()
             count = int(word) if word.isdigit() else COUNTS.get(word, 1)
-            return min(count, ACTOR_MAX), m.start()
+            return max(count, 1), m.start()
     return None
 
 
@@ -1735,15 +1735,11 @@ def draft_room(db, key, index, text, span=None, mapped=None):
             'seen': {near: _way_seen(c['quote'])}}
         for path in (f'areas.{side}', f'exits.way_{_slug(c["to"])}'):
             prov[path] = {'offset': c['offset'], 'quote': c['quote']}
-    # The caps are per area: a staged location is several places' worth of text.
-    shown, left_out = {}, 0
+    # Every read-aloud sentence and every DM sentence is kept (Brendon, 2027-01-01: the room
+    # matches what's true). A room over its context budget is noted at the table, not cut here.
     n = 0
     for off, sentence in read:
         where = area_at(off)
-        if shown.get(where, 0) >= VISIBLE_MAX:
-            left_out += 1
-            continue
-        shown[where] = shown.get(where, 0) + 1
         n += 1
         fact = {'area': where, 'visible': True, 'layer': 'obvious', 'text': _cut(sentence)}
         row = _outcome_row(sentence, n)
@@ -1751,31 +1747,17 @@ def draft_room(db, key, index, text, span=None, mapped=None):
             fact['row'] = row
         facts[f'seen_{n}'] = fact
         prov[f'facts.seen_{n}'] = {'offset': off, 'quote': sentence}
-    if left_out:
-        flags.append(f'{left_out} read-aloud sentences left out (cap {VISIBLE_MAX})')
     if not read:
         flags.append('no boxed read-aloud: the scene\'s own sentences are what the player hears')
-    # The room's DM budget is shared by its areas, so each stage keeps its own first lines
-    # (where its checks are stated). One area: the whole budget, as before.
-    share = HIDDEN_BUDGET_BYTES // len(bounds)
-    used, dropped, full = {}, 0, set()
     for n, (off, sentence) in enumerate(dm, 1):
         cut = _cut(sentence)
         where = area_at(off)
-        cost = len(cut.encode()) + 60
-        if where in full or used.get(where, 0) + cost > share:
-            full.add(where)  # an area's budget closes at its first overflow, as the room's did
-            dropped += 1
-            continue
-        used[where] = used.get(where, 0) + cost
         fact = {'area': where, 'visible': False, 'text': cut}
         row = _outcome_row(sentence, n)
         if row:
             fact['row'] = row
         facts[f'dm_{n}'] = fact
         prov[f'facts.dm_{n}'] = {'offset': off, 'quote': sentence}
-    if dropped:
-        flags.append(f'{dropped} DM sentences left out to stay inside the room context cap')
     if not facts:
         raise IngestError([f'location {key} has no text to compile'])
     page = next((p for p in index['pages'] if p['page'] == loc['page']), None)
