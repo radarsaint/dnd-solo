@@ -173,6 +173,25 @@ class PrepareRoutesToTheMap(unittest.TestCase):
         self.assertNoSkimOffered(report)
         self.assertEqual(report['table_line'], kit_skim.READING_LANDING)
 
+    def test_start_before_the_map_points_at_the_map_never_the_skim(self):
+        # A host that runs start before mapping a prepared book is told to map it, not to skim.
+        from runtime import kit_map_prep
+        from runtime.kit_agent import start_session
+        sheet = Path(__file__).resolve().parent / 'fixtures' / 'pc_sheets' / 'ilsevel.json'
+        db, _ = self._prepare('a')
+        opened = start_session(str(db), str(sheet))
+        self.assertEqual(opened['stage'], 'awaiting_map', opened)
+        self.assertIn('adventure map-plan', opened['map_command'])
+        self.assertNotIn('skim_request', opened)
+        self.assertFalse(opened['committed'])
+        self.assertTrue(opened['sheet_kept'])
+        self.assertEqual(opened['table_line'], kit_skim.READING_LANDING)
+        kit_map_prep.plan_view(db)
+        opened = start_session(str(db), str(sheet))
+        self.assertEqual(opened['map_state'], 'partial', opened)
+        self.assertTrue(opened['map_command'].endswith('--batch open'), opened['map_command'])
+        self.assertNotIn('skim_request', opened)
+
     def test_cli_output_for_a_cold_pdf(self):
         import subprocess
         import sys
