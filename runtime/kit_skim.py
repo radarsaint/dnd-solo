@@ -3063,6 +3063,15 @@ def player_start(db, sheet_path=None, table=None):
             'table_line': data.get('table_line') or picker_line(alts),
             'executable_starts': book_starts(db),
         }
+    from . import kit_prep
+    from .kit_adventure import folder_for
+    if (folder_for(db) / kit_prep.META).is_file():
+        # A prepared book's one next step is its Module Map, never the legacy skim (kit_prep.map_route).
+        route = kit_prep.map_route(db)
+        if route.get('map_state') != 'ready' and not route.get('legacy_start'):
+            return dict(route, stage=route.get('stage') or 'awaiting_map', committed=False, opened_room=None,
+                        character_loaded=False, sheet=sheet, sheet_kept=bool(sheet),
+                        table_line=kit_prep.landing_line(route))
     from .kit_campaign import book_starts
     return {
         'stage': 'awaiting_skim', 'committed': False, 'opened_room': None,
