@@ -220,6 +220,43 @@ class KitsRoll(Book):
         self.assertNotIn('way_4', state['known_exits'])
         self.assertNotIn('secret_revealed', self.ledger_types())
 
+    def bridge_at(self, loc):
+        from runtime.kit_agent import KitChatBridge, RoomAdjudicator, start_session
+        session = str(Path(self.tmp) / ('at%s.sqlite' % loc))
+        self.assertTrue(start_session(session, str(SHEET), room=str(self.rooms[loc])).get('committed'))
+        self.runtime = Runtime(session)
+        return KitChatBridge(self.runtime, RoomAdjudicator(roll=lambda: 10, npc_roll=lambda: 10))
+
+    def test_a_reveal_by_the_handle_on_her_card_reveals_what_it_names(self):
+        # Free play, 2026-12-31: the player read a posted notice; Kit looked up "hidden 5", ruled it
+        # plain to anyone who reads it, and revealed "hidden 5". Her card names hidden things only by
+        # handle, and the reveal took only the secret's inner id, which she is never shown: six
+        # tries, no turn. The handle she was given now reveals what it names.
+        bridge = self.bridge_at('3')
+        packet = bridge.prepare('I pry up the loose floorboards.', one_pass=True)
+        done = bridge.complete(packet['turn_id'], {'decision': {'reveals': [
+            {'secret': 'hidden 2', 'how': 'judged', 'why': 'She pried the loose boards up with her own hands.'}]},
+            'performance': {'segments': [{'speaker': 'Narrator', 'text': TRAPDOOR}]}})
+        self.assertIn(TRAPDOOR, done['spoken'])
+        state = self.runtime.load()[1]
+        self.assertIn('trapdoor_to_cellar', state['book']['learned'])
+        self.assertIn('way_4', state['known_exits'])
+
+    def test_a_hidden_creature_she_rules_into_view_by_its_handle_is_seen(self):
+        # Free play, 2026-12-31: a goblin broke cover as the player ran past; Kit revealed its
+        # handle with her reason and was told it "is not one of the book's secrets". A hidden
+        # creature she rules into view is seen: the observed reveal, with her why as the evidence.
+        from runtime import state_context
+        bridge = self.bridge_at('4')
+        packet = bridge.prepare('I wade into the water.', one_pass=True)
+        done = bridge.complete(packet['turn_id'], {'decision': {'reveals': [
+            {'secret': 'hidden 1', 'how': 'judged', 'why': 'It strikes at anyone who wades in, and she waded in.'}]},
+            'performance': {'segments': [{'speaker': 'Narrator', 'text': 'A sluice eel surges out from under the barge.'}]}})
+        self.assertIn('sluice eel', done['spoken'])
+        source, state = self.runtime.source(), self.runtime.load()[1]
+        eel = {**(source['actors'].get('sluice_eel') or {}), **state['actors']['sluice_eel']}
+        self.assertFalse(state_context.unperceived(eel))
+
     def test_a_secret_sealed_from_here_is_dropped_from_the_call(self):
         bridge = self.bridge()
         self.call(bridge, secret='abbey_grain_in_cart')  # found in the yard, not here

@@ -205,7 +205,9 @@ COMMIT_APPENDED_EVENTS = ('canon_entry', 'oracle_draw', 'claim_said', 'agenda_tu
                           # A Module Map ending that is Kit's call, declared in the decision.
                           'module_ending',
                           # Someone joins or leaves the party, declared in the decision.
-                          'with_party')
+                          'with_party',
+                          # A hidden creature Kit's reveal brings into view (kit_secrets, by its card handle).
+                          'actor_revealed')
 # A turn whose decision asks the player a question resolves nothing: its only event is a
 # rhythm beat tagged 'asked' whose evidence is the question.
 ASKED_EVENT_PREFIX = 'Kit asks before resolving: '
@@ -1236,6 +1238,17 @@ class Runtime:
             from . import kit_with_party
             kit_with_party.follow_move(state)  # whoever travels with the PC comes along
             self._observe(state, source)
+        elif kind == 'actor_revealed':
+            # Seen, nothing else: the observed reveal of a hidden creature here (kit_secrets).
+            key = event.get('actor')
+            require(key in state['actors'], 'Unknown actor')
+            actor = state['actors'][key]
+            require(actor['location'] == state['area'], 'Remote actor update unsupported')
+            require(actor.get('status') not in GONE_STATUSES, 'A creature that is gone cannot be seen')
+            earned = state.setdefault('room', {}).setdefault('earned_actors', [])
+            if key not in earned:
+                earned.append(key)
+            reveal_actor(actor, (source.get('actors') or {}).get(key))
         elif kind == 'actor_status':
             earned = state.setdefault('room', {}).setdefault('earned_actors', [])
             if event.get('actor') not in earned:

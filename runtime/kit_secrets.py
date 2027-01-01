@@ -264,8 +264,9 @@ def check_form(items):
     against the state after the turn's own events). Raises ValueError."""
     for item in items or ():
         if not isinstance(item, dict) or not isinstance(item.get('secret'), str):
-            raise ValueError('each reveal is {"secret": id, "how": "found", "told" or "judged", '
-                             '"by"?: who told it, "why"?: the ruling\'s reason}')
+            raise ValueError('each reveal is {"secret": a handle from your card such as "hidden 2", or a '
+                             'secret id; "how": "found", "told" or "judged"; "by"?: who told it; '
+                             '"why"?: the ruling\'s reason}')
         how = item.get('how')
         if how not in DECLARABLE:
             raise ValueError(f'{item["secret"]}: how is "found", "told" or "judged"; a roll reveals '
@@ -277,16 +278,78 @@ def check_form(items):
                              'fiction earned it')
 
 
+def resolve_handles(source, state, items):
+    """Kit's card names what is hidden here by handle ("hidden 2"), never by name (she sees that,
+    not what). A reveal may use the handle she was given: a hidden thing becomes the secret that
+    uncovers it (or, owned by none, the fact itself); a hidden creature becomes that creature.
+    Resolve against the state her card was built from, before this turn's events renumber it.
+    Anything else passes through unchanged."""
+    import re
+    from . import kit_card
+    if not any(isinstance(item, dict) and isinstance(item.get('secret'), str)
+               and re.fullmatch(r'hidden \d+', item['secret'].strip(), re.I) for item in items or ()):
+        return items
+    handles = {handle: (kind, key) for handle, kind, key, _ in kit_card.hidden_things(source, state)}
+    owners = fact_owners(source)
+    out = []
+    for item in items or ():
+        name = item.get('secret').strip().casefold() if isinstance(item, dict) and \
+            isinstance(item.get('secret'), str) else None
+        if name in handles:
+            kind, key = handles[name]
+            if kind == 'creature':
+                item = dict(item, secret=name, creature=key)
+            elif key in owners:
+                item = dict(item, secret=owners[key])
+            else:
+                item = dict(item, secret=name, fact=key)
+        out.append(item)
+    return out
+
+
+def _handle_events(source, state, item, evidence):
+    """A hidden creature or an unowned hidden fact Kit brings out by her ruling: the creature is
+    seen (the explicit observed reveal), the fact is found. A roll is still the dice's."""
+    if item['how'] == 'told':
+        raise ValueError(f'{item["secret"]}: a creature or a hidden thing comes out "found" or "judged", '
+                         'not "told"')
+    why = item.get('why') or 'Kit ruled it is out in the open now.'
+    if item.get('creature'):
+        actor = (state.get('actors') or {}).get(item['creature']) or {}
+        if actor.get('location') != state.get('area'):
+            raise ValueError(f'{item["secret"]}: that creature is not here to be seen')
+        return [{'type': 'actor_revealed', 'actor': item['creature'], 'evidence': '%s %s' % (evidence, why)}]
+    if item['fact'] in set(state.get('known_facts') or ()):
+        return []
+    return [{'type': 'reveal_fact', 'fact': item['fact'], 'evidence': '%s %s' % (evidence, why)}]
+
+
+def creatures_seen(source, before, after, items):
+    """The observed reveals of the hidden creatures her reveal names by handle this turn, for the
+    guards' view of the table after the turn (so her telling of it is not "still hidden")."""
+    events = []
+    for item in resolve_handles(source, before, items) or ():
+        if isinstance(item, dict) and item.get('creature') and item.get('how') in ('found', 'judged'):
+            try:
+                events += _handle_events(source, after, item, 'Kit declared the reveal.')
+            except ValueError:
+                continue
+    return events
+
+
 def declared_events(source, state, items, evidence):
     """decision.reveals and record's secrets: [{secret, how: found|told|judged, by?, why?}], each
     through the one reveal. Raises ValueError naming the secret and its open routes; then nothing
-    commits."""
+    commits. Items resolve_handles turned into a creature or an unowned fact come out directly."""
     check_form(items)
     events, seen = [], set()
     for item in items or ():
         if item['secret'] in seen:
             continue
         seen.add(item['secret'])
+        if item.get('creature') or item.get('fact'):
+            events += _handle_events(source, state, item, evidence)
+            continue
         events += reveal_events(source, state, item['secret'], item['how'], evidence, by=item.get('by'),
                                 why=item.get('why'))
     return events
