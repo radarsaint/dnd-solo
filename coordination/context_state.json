@@ -2,16 +2,16 @@
   "schema": "kit_project_gardener_state/v1",
   "purpose": "RESUMABILITY_CURSOR_NOT_KNOWLEDGE_STORE",
   "canonical_location": "radarsaint/dnd-solo/coordination/context_state.json",
-  "state_revision": 138,
+  "state_revision": 139,
   "semantic_brain": {
     "repo": "radarsaint/dnd-solo",
     "path": "docs/PROJECT_UNDERSTANDING.md",
     "last_semantic_commit": "62e7ed76dbc7a73810a1f9cbcee59ed1c59f0c54",
-    "last_reviewed_on": "2026-12-31"
+    "last_reviewed_on": "2027-01-01"
   },
   "checkpoint": {
     "reviewed_against_main": {
-      "radarsaint/dnd-solo": "62e7ed76dbc7a73810a1f9cbcee59ed1c59f0c54",
+      "radarsaint/dnd-solo": "d85324d2f3d778ce036097b728e298291b57504e",
       "radarsaint/bfdm-corpus": "667a8d21616abb156e0cc78f1f572ac2a22debaa"
     },
     "context_inbox": {
@@ -24,9 +24,9 @@
   },
   "last_completed_pass": {
     "kind": "BOUNDED_SEMANTIC_RECONCILIATION",
-    "completed_on": "2026-12-31",
-    "scope": "Triggered by dnd-solo PR #314 merge (Kit-first loop: the Python is her screen, never the player's voice, merge commit 98af1e136c3da0e718ebb2cd1f29229ade164295, live main 7f508f70... then brain 62e7ed7). No new #115 comments beyond 6598407850. BFDM main unchanged at 667a8d21616abb156e0cc78f1f572ac2a22debaa.",
-    "result": "Accept #314: kit-first loop landed. Python never speaks to the player or holds her turn; only three hard rules (perceive, told result, agency) send her turn back; her screen reads back; typed number is a reading she rules; mains_if_undeclared removed. Aligns with and reinforces the mental model. Smallest brain correction committed on main. No unresolved semantic contradiction from this pass.",
+    "completed_on": "2027-01-01",
+    "scope": "Triggered by dnd-solo PR #315 merge (Start on a prepared, unmapped book points the host at the Module Map, not the legacy skim, merge commit 020837090c930dd7316d5aac216b5defcafbea7f / 5f98b98f..., live main advanced further by #316 to d85324d2...). No new #115 comments beyond 6598407850. BFDM main unchanged at 667a8d21616abb156e0cc78f1f572ac2a22debaa.",
+    "result": "Accept #315 and #316: both reinforce the existing mental model. #315 makes player_start for prepared unmapped books return awaiting_map with the map route (skim remains only for pasted text / legacy). #316 lets a reveal take a card handle for a hidden thing or hidden creature. No contradiction with the Project Brain; no brain edit required. No unresolved semantic contradiction from this pass.",
     "resulting_brain_commit": "62e7ed76dbc7a73810a1f9cbcee59ed1c59f0c54",
     "reconciled_comment_id": 6598407850
   },
