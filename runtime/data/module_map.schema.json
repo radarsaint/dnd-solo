@@ -52,13 +52,11 @@
     },
     "endings": {
       "type": "array",
-      "maxItems": 8,
       "items": {"$ref": "#/definitions/Ending"}
     },
     "unresolved": {
       "description": "What prep could not settle from the book (a missing stat block, an unclear exit). Kit asks or plays around these; it never invents them.",
       "type": "array",
-      "maxItems": 32,
       "items": {"type": "string", "minLength": 1, "maxLength": 300}
     }
   },
@@ -96,7 +94,7 @@
       "properties": {
         "text": {"type": "string", "minLength": 1, "maxLength": 300},
         "basis": {"const": "interpretation"},
-        "from": {"type": "array", "minItems": 1, "maxItems": 4, "items": {"$ref": "#/definitions/Span"}}
+        "from": {"type": "array", "minItems": 1, "items": {"$ref": "#/definitions/Span"}}
       }
     },
     "Text": {"oneOf": [{"$ref": "#/definitions/Sourced"}, {"$ref": "#/definitions/Interp"}]},
@@ -186,12 +184,12 @@
       "additionalProperties": false,
       "properties": {
         "about": {"$ref": "#/definitions/Text"},
-        "purposes": {"type": "array", "maxItems": 6, "items": {
+        "purposes": {"type": "array", "items": {
           "type": "object", "additionalProperties": false, "required": ["what", "for"],
           "properties": {"what": {"$ref": "#/definitions/Text"}, "for": {"$ref": "#/definitions/Text"}}}},
-        "hooks": {"type": "array", "maxItems": 6, "items": {"$ref": "#/definitions/Hook"}},
-        "thresholds": {"type": "array", "maxItems": 6, "items": {"$ref": "#/definitions/Threshold"}},
-        "endings": {"type": "array", "maxItems": 6, "items": {"$ref": "#/definitions/Text"}}
+        "hooks": {"type": "array", "items": {"$ref": "#/definitions/Hook"}},
+        "thresholds": {"type": "array", "items": {"$ref": "#/definitions/Threshold"}},
+        "endings": {"type": "array", "items": {"$ref": "#/definitions/Text"}}
       }
     },
     "Location": {
@@ -204,7 +202,7 @@
         "situation": {"$ref": "#/definitions/Text", "description": "What is going on here right now (projects to level_context.pressure_here)."},
         "pace": {"type": "integer", "minimum": 1, "maximum": 12, "description": "Agenda advance due every N turns here (default 1)."},
         "scene": {"$ref": "#/definitions/Scene"},
-        "places": {"type": "array", "minItems": 1, "maxItems": 12, "items": {"$ref": "#/definitions/Place"}, "description": "Places inside this location (a challenge on a path, a balcony over a hall), in book order. Each becomes its own area with its own read-aloud."}
+        "places": {"type": "array", "minItems": 1, "items": {"$ref": "#/definitions/Place"}, "description": "Places inside this location (a challenge on a path, a balcony over a hall), in book order. Each becomes its own area with its own read-aloud."}
       }
     },
     "Place": {
@@ -250,14 +248,14 @@
         "kind": {"type": "string", "enum": ["npc", "creature"]},
         "location": {"$ref": "#/definitions/LocId"},
         "presence": {"$ref": "#/definitions/Span", "description": "The source sentence that puts them at this location."},
-        "count": {"type": "integer", "minimum": 1, "maximum": 12},
+        "count": {"type": "integer", "minimum": 1},
         "hidden": {"type": "boolean", "description": "Starts unperceived; an encounter trigger must wake them."},
         "faction": {"$ref": "#/definitions/Id"},
         "stats": {"oneOf": [{"$ref": "#/definitions/StatsRef"}, {"type": "null"}]},
         "disposition": {"type": "string", "enum": ["hostile", "friendly", "neutral"]},
         "wants": {"$ref": "#/definitions/Text"},
         "goal_now": {"$ref": "#/definitions/Text"},
-        "traits": {"type": "array", "maxItems": 6, "items": {"$ref": "#/definitions/Text"}},
+        "traits": {"type": "array", "items": {"$ref": "#/definitions/Text"}},
         "voice": {"type": "object", "additionalProperties": false,
                   "properties": {"rhythm": {"type": "string", "maxLength": 120}, "humor": {"type": "string", "maxLength": 120}}},
         "attitude": {"type": "object", "additionalProperties": false, "required": ["start", "why"],
@@ -314,7 +312,7 @@
         ]},
         "reveal": {"$ref": "#/definitions/Text", "description": "One public line when they show themselves (public-safe)."},
         "leader": {"$ref": "#/definitions/Id"},
-        "on_combat_start": {"type": "array", "maxItems": 8, "items": {
+        "on_combat_start": {"type": "array", "items": {
           "type": "object", "additionalProperties": false, "required": ["kind", "person", "to", "after_rounds", "src"],
           "properties": {"kind": {"const": "warn_and_return"},
                          "person": {"$ref": "#/definitions/Id"},
@@ -331,13 +329,13 @@
         "about": {"type": "string", "pattern": "^[a-z]+:[^/]+/.+$", "description": "<kind>:<thing>/<facet>, as kit_claims requires."},
         "truth": {"$ref": "#/definitions/Sourced"},
         "exposure": {"type": "string", "enum": ["hidden", "perceivable", "public"]},
-        "found_at": {"type": "array", "maxItems": 4, "items": {
+        "found_at": {"type": "array", "items": {
           "type": "object", "additionalProperties": false, "required": ["location", "how", "skills", "words"],
           "properties": {"location": {"$ref": "#/definitions/LocId"},
                          "how": {"type": "string", "enum": ["search", "talk", "recall", "passive"]},
                          "skills": {"type": "array", "minItems": 1, "items": {"$ref": "#/definitions/Skill"}},
                          "dc": {"$ref": "#/definitions/Dc"},
-                         "words": {"type": "array", "minItems": 1, "maxItems": 12, "items": {"type": "string", "minLength": 2, "maxLength": 30}}}}},
+                         "words": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 2, "maxLength": 30}}}}},
         "known_by": {"type": "object", "propertyNames": {"$ref": "#/definitions/Id"}, "additionalProperties": {"$ref": "#/definitions/Band"}},
         "concealed_by": {"type": "object", "additionalProperties": false, "required": ["person", "skill"],
                          "properties": {"person": {"$ref": "#/definitions/Id"}, "skill": {"$ref": "#/definitions/Skill"}}},
@@ -345,7 +343,7 @@
                                "properties": {"from": {"$ref": "#/definitions/LocId"}, "to": {"$ref": "#/definitions/LocId"}}},
         "learned_text": {"$ref": "#/definitions/Text"},
         "fingerprint": {"$ref": "#/definitions/Text"},
-        "guard_words": {"type": "array", "maxItems": 8, "items": {"type": "string", "minLength": 3, "maxLength": 60},
+        "guard_words": {"type": "array", "items": {"type": "string", "minLength": 3, "maxLength": 60},
                         "description": "Phrases that would leak this secret if narrated before it is learned (projects to leak_phrases)."},
         "leads_to": {"type": "array", "items": {"$ref": "#/definitions/LocId"}}
       }

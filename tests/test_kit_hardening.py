@@ -460,9 +460,11 @@ class ContextBudgetTests(BridgeCase):
         self.assertNotIn('t2', kept)
         self.assertLessEqual(len(encode(packet).encode()), 9000)
         self.assertGreater(packet['kit_state']['memory_trimmed']['episodes_dropped'], 0)
-        with self.assertRaisesRegex(InvalidChange, 'Context budget exceeded'):
-            fit_to_budget({'kit_state': {'episodes': []}, 'dialogue_history': [],
-                           'dm_context': {'recent_rhythm': [], 'big': 'q' * 5000}}, [], budget=1000)
+        big = {'kit_state': {'episodes': []}, 'dialogue_history': [],
+               'dm_context': {'recent_rhythm': [], 'big': 'q' * 5000}}
+        fit_to_budget(big, [], budget=1000)  # past the budget the turn still goes, and says so
+        self.assertEqual(len(big['dm_context']['big']), 5000)
+        self.assertIn('Nothing from the book or the player was cut', big['kit_state']['context_over'])
 
     def test_a_detail_turn_after_a_long_game_fits_both_budgets(self):
         class LongTalk(RecordingModel):

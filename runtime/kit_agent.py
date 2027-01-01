@@ -5829,9 +5829,14 @@ def fit_to_budget(planning_input, drop_order, reserve_bytes=0, budget=CONTEXT_BU
             episode['spoken'] = (episode.get('spoken') or '')[-EPISODE_SPOKEN_TRIM_CHARS:]
         report['excerpts_shortened'] = True
         note()
-    require(not over(), f'Context budget exceeded ({_bytes(planning_input)} private + {reserve_bytes} '
-            f'public bytes; budgets {budget} and {combined_budget}) even after trimming memory; '
-            'narrow the source adapter')
+    if over():
+        # Past the budget even after memory is trimmed: the turn still goes (flip, not patch;
+        # Brendon, 2027-01-01). The book and the player keep everything; the screen notes it.
+        size = _bytes(planning_input)
+        shown, usual = (size, budget) if size > budget else (size + reserve_bytes, combined_budget)
+        kit_state['context_over'] = (
+            'These notes run to %d bytes, past the usual %d, even after older memory was trimmed. '
+            'Nothing from the book or the player was cut.' % (shown, usual))
     return [episode['turn_id'] for episode in kit_state['episodes']]
 
 

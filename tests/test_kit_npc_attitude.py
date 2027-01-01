@@ -97,12 +97,12 @@ class TwoMoreRealTriggers(Base):
     def crossing(self):
         return kit_brief.brief(SOURCE, self.runtime.load()[1])['thresholds'][1].get('crossing_now')
 
-    def test_the_cap_keeps_every_crossing_threshold(self):
+    def test_the_brief_keeps_every_threshold(self):
         made = {'endings': ['e'], 'purposes': [{'what': 'p', 'for': 'q'}], 'present': [],
                 'thresholds': [{'when': 'a', 'then': 'b', 'crossing_now': True}, {'when': 'x' * 5200, 'then': 'y'},
                                {'when': 'c', 'then': 'd', 'crossing_now': True}, {'when': 'z' * 5200, 'then': 'y'}]}
         capped = kit_brief._capped(made)
-        self.assertEqual([t['when'] for t in capped['thresholds']], ['a', 'c'])
+        self.assertEqual(len(capped['thresholds']), 4)
 
 
 class GeneralMechanism(unittest.TestCase):

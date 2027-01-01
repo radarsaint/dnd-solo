@@ -215,7 +215,7 @@ roots to cite this room's facts, actors or claims.
 | Map | Room JSON in `R'` | Rule |
 |---|---|---|
 | `locations[L]` areas, exits, facts | unchanged from `R` | Compiled, already verified |
-| `locations[L].places` | areas of `R` (applied at compile, `kit_adventure.draft_room`) | One heading can hold several places the book walks through (a challenge on a path, a balcony over a hall). Each place is an area from its `from` sentence to the next place's; `here` is the lead-in. Read-aloud, DM text, actors and triggers go to the area whose text holds them, and the caps (12 read-aloud lines, the DM budget) count per area. A place joins the places in `joins`, else the one before it. A way out of the location leaves from the place whose text states it. The player hears only the read-aloud of the place they stand in. Checked at prep: `from` sits inside the location, ids are new, `joins` names only `here` or earlier places. |
+| `locations[L].places` | areas of `R` (applied at compile, `kit_adventure.draft_room`) | One heading can hold several places the book walks through (a challenge on a path, a balcony over a hall). Each place is an area from its `from` sentence to the next place's; `here` is the lead-in. Read-aloud, DM text, actors and triggers go to the area whose text holds them, and every read-aloud and DM sentence is kept (no per-area cap). A place joins the places in `joins`, else the one before it. A way out of the location leaves from the place whose text states it. The player hears only the read-aloud of the place they stand in. Checked at prep: `from` sits inside the location, ids are new, `joins` names only `here` or earlier places. |
 | `locations[L].connections` | ways of `R`, **added** to the indexer's | Applied at compile too: a way the indexer missed ("proceed to the next encounter") is still a way, cited by its `src`. The indexer's own ways stay. A Map that adds places or ways recompiles the room at install. |
 | `people[p]` with `location == L` | `actors[key]` | `key` = person id, plus `_n` per head when `count > 1`. The compiler's actor for the same creature (`slug(name)`, `_n`) is rebound and renamed, keeping its parsed `stat_block`. Compiled actors no person claims are dropped and listed in `_module_map.dropped_actors`. `status` = `hidden` if `hidden`, else `alive`. `visible` = not hidden. |
 | `p.stats` | `actors[key].stat_block` | `{"srd": x}` becomes `{"srd": x.lower()}`, or the resolved SRD line with `hp` when `hp` is given. `{"book": n}` uses the compiler's parse (`kit_adventure.parse_stat_block`). `null` drops the stat block and sets `role: "speaker"` (a non-combatant). If the SRD line carries `abilities`, also set `actors[key].stats` for `kit_claims`. |
@@ -238,7 +238,7 @@ roots to cite this room's facts, actors or claims.
 | `scene.about / purposes` | `story.here.about / purposes[{what, for, roots: []}]` | |
 | `scene.hooks` | `story.here.hooks[{id, text, primary, by: key, within_beats (default 3), delivered_when, roots: [key]}]` | Hook text is said to the performer when overdue, so it must be public-safe. Prefer Interp wording without book jargon ("area 2"). |
 | `scene.thresholds` | `story.here.thresholds[{when, then, roots: [], trigger?, shift? {actors, to\|by}}]` | `trigger` only if the condition is room-local (below). Otherwise the text alone goes in. |
-| `scene.endings` + `endings[]` whose `where` contains `L` | `story.here.endings` (text, de-duplicated, at most 6) | |
+| `scene.endings` + `endings[]` whose `where` contains `L` | `story.here.endings` (text, de-duplicated, every one) | |
 | `locations[L].situation` | `level_context = {active_here: true, pressure_here}` | |
 | always | `_module_map = {version, location, source_sha256, added_facts, dropped_actors}` | Marks a projected room (I2) |
 
@@ -257,9 +257,10 @@ engine today. They project as text only (thresholds and endings). E3 adds the ev
   defers every trigger and overwrites goals, and the Map is the whole-book, checked-once replacement for that
   reading. Likewise `kit_skim._stamp_beat` (opening) must not prune Map actors or defer Map triggers. Both are
   one-line gates in prep code.
-* **I3.** Context caps: `kit_rooms.check_context` allows `dm_only` 9,700 B and `claims_here` 3,150 B per area.
-  The four projected example rooms are 4.7–8.0 KB whole, and all pass. On a big book, the projector must cap
-  claims per room (found-here first, then known-here) and stop adding `mm_` facts past the cap.
+* **I3.** A room holds what the book says is in it (Brendon, 2027-01-01): every person at the count the book
+  gives, every clue, every secret a knower holds, every ending. Nothing is capped at load. The context budgets
+  (`dm_only` 9,700 B, `claims_here` 3,150 B per area, the 107 KB packet) are notes on Kit's screen: an area over
+  its clue budget is slimmed (`kit_rooms.fit_claims_here`), and a packet past its budget still goes, with a note.
 
 ### B.5 Original pre-rebuild engine gaps and their current disposition
 

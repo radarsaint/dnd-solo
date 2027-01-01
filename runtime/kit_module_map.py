@@ -47,9 +47,10 @@ from pathlib import Path
 
 MAP_FILE = 'module_map.json'
 SCHEMA_PATH = Path(__file__).resolve().parent / 'data' / 'module_map.schema.json'
-MAX_CLAIMS = 8          # I3: claims per room (found here first, then known here)
-MAX_ADDED_FACTS = 12    # I3: hidden mm_ facts a room may gain for roots
-MAX_SECRETS = 6         # per actor (knowledge / secrets lists in dm_only)
+# A room holds what the book says is in it: every clue, every person and all they know, every
+# ending (Brendon, 2027-01-01: "the room and clues should match what's true, not be an at most
+# listing"). Nothing here is capped; a room over its context budget is slimmed and noted at the
+# table (kit_rooms.fit_claims_here, context_over), never cut at load.
 ROOM_LOCAL = ('said', 'clue_learned', 'person_damaged', 'attitude_at_most', 'any')
 
 
@@ -560,10 +561,8 @@ class Projector:
         key = 'mm_%s' % hashlib.sha256(span['quote'].encode('utf-8')).hexdigest()[:8]
         if key in room['facts']:
             return key
-        if len(extra) >= MAX_ADDED_FACTS:
-            return next(iter(room['facts']))  # I3: past the cap, root on the room itself
         room['facts'][key] = {'area': room.get('starting_area', 'here'), 'visible': False,
-                              'text': span['quote'][:300]}
+                              'text': span['quote']}
         extra.append(key)
         return key
 
@@ -572,7 +571,7 @@ class Projector:
         return [field['src']] if 'src' in field else list(field.get('from') or ())
 
     def roots_for(self, room, prov, field, extra):
-        return [self.fact_for(room, prov, s, extra) for s in self.spans_of(field)[:2]]
+        return [self.fact_for(room, prov, s, extra) for s in self.spans_of(field)]
 
     # -- conditions --------------------------------------------------------------------
     def condition(self, cond, loc, claims):
@@ -720,9 +719,9 @@ class Projector:
                     actor['communication_profile'] = dict(p['voice'])
                 known = p.get('knows') or {}
                 actor['knowledge'] = [m['clues'][c]['truth']['text'] for c in known
-                                      if m['clues'][c]['exposure'] != 'hidden'][:MAX_SECRETS]
+                                      if m['clues'][c]['exposure'] != 'hidden']
                 actor['secrets'] = [m['clues'][c]['truth']['text'] for c in known
-                                    if m['clues'][c]['exposure'] == 'hidden'][:MAX_SECRETS]
+                                    if m['clues'][c]['exposure'] == 'hidden']
                 if (p.get('morale') or {}).get('line'):
                     actor['retreat_condition'] = p['morale']['line']['text']
                 guards = [exits_to[c['to']] for c in m['locations'][loc]['connections']
@@ -834,7 +833,7 @@ class Projector:
                 claim['reveals_exit'] = exits_to[rc['to']]  # E2: learning it reveals the way
             (found_here if found else known_here).append((cid, claim, c))
         claims = {}
-        for cid, claim, c in (found_here + known_here)[:MAX_CLAIMS]:
+        for cid, claim, c in found_here + known_here:
             claims[cid] = claim
             if c['exposure'] == 'hidden':
                 guard += list(c.get('guard_words') or ())
@@ -857,14 +856,14 @@ class Projector:
         pressures = {}
         for kid, clock in (m.get('clocks') or {}).items():
             if clock['scope'] == 'book' or loc in clock['scope']:
-                pressures[kid] = {'segments': clock['segments'], 'ticks_on': clock['ticks_on']['text'][:200],
-                                  'when_full': clock['when_full']['text'][:200],
+                pressures[kid] = {'segments': clock['segments'], 'ticks_on': clock['ticks_on']['text'],
+                                  'when_full': clock['when_full']['text'],
                                   'roots': self.roots_for(room, prov, clock['when_full'], extra), 'areas': '*'}
 
         def moves_of(owner, roots):
             out = {}
             for mid, mv in (owner.get('moves') or {}).items():
-                item = {'does': mv['does']['text'][:200], 'trigger': mv['trigger'],
+                item = {'does': mv['does']['text'], 'trigger': mv['trigger'],
                         'roots': roots + self.roots_for(room, prov, mv['does'], extra)[:1]}
                 needs = [c for c in mv.get('needs') or () if c in claims]
                 if len(needs) != len(mv.get('needs') or ()):
@@ -881,7 +880,7 @@ class Projector:
             if moves and (p.get('wants') or p.get('goal_now')):
                 agents[pid] = {'kind': 'npc' if p['kind'] == 'npc' else 'monster', 'actor': bound[pid][0],
                                'disposition': p.get('disposition', 'neutral'),
-                               'wants': (p.get('wants') or p['goal_now'])['text'][:200],
+                               'wants': (p.get('wants') or p['goal_now'])['text'],
                                'roots': [bound[pid][0]], 'moves': moves}
         for fid, f in (m.get('factions') or {}).items():
             members = [bound[pid][0] for pid in f['members'] if pid in people]
@@ -892,7 +891,7 @@ class Projector:
             if moves:
                 agents[fid] = {'kind': 'faction', 'areas': '*', 'disposition': 'hostile' if any(
                     m['people'][pid].get('disposition') == 'hostile' for pid in f['members']) else 'neutral',
-                    'wants': f['wants']['text'][:200], 'roots': roots, 'moves': moves}
+                    'wants': f['wants']['text'], 'roots': roots, 'moves': moves}
         if agents or pressures:
             room['agenda'] = {'every': 1, 'agents': agents, 'pressures': pressures}
             if m['locations'][loc].get('pace'):
@@ -934,7 +933,7 @@ class Projector:
         endings += [e['text']['text'] for e in m['endings'] if loc in (e.get('where') or ())]
         endings = list(dict.fromkeys(endings))
         if endings:
-            story['endings'] = endings[:6]
+            story['endings'] = endings
         if story:
             room['story'] = {room.get('starting_area', 'here'): story}
         if m['locations'][loc].get('situation'):
